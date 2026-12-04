@@ -941,26 +941,10 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-switch.on::after{transform:translateX(18px);background:var(--surface)}
 .td-switch[disabled]{cursor:not-allowed}
 .td-switch:focus-visible{outline:0;box-shadow:0 0 0 4px var(--tint)}
-.td-palettes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:6px 0 22px}
-.td-pal{border-radius:16px;padding:8px;border:1.5px solid var(--line-soft);background:var(--surface);text-align:left;transition:border-color var(--fast) var(--ease),transform var(--fast) var(--ease);color:var(--ink);cursor:pointer;font:inherit}
-.td-pal:hover{transform:translateY(-2px)}
-.td-pal.on{border-color:var(--accent)}
-.td-pal .pv{height:86px;border-radius:12px;background:var(--canvas);padding:10px;display:flex;gap:8px;overflow:hidden}
-.td-pal .pv .sb{width:22%;display:flex;flex-direction:column;gap:4px}
-.td-pal .pv .sb i{height:6px;border-radius:4px;background:var(--line)}
-.td-pal .pv .sb i:first-child{background:var(--accent)}
-.td-pal .pv .cd{flex:1;border-radius:8px;background:var(--surface);border:1px solid var(--line-soft);padding:8px;display:flex;flex-direction:column;gap:6px}
-.td-pal .pv .cd i{height:5px;border-radius:4px;background:var(--surface-2)}
-.td-pal .pv .cd i:first-child{width:45%;height:9px;background:var(--ink);opacity:.85}
-.td-pal .pv .cd u{margin-top:auto;align-self:flex-start;width:42%;height:12px;border-radius:4px;background:var(--accent)}
-.td-pal .nm{display:flex;align-items:center;justify-content:space-between;padding:10px 6px 4px;font-weight:500}
-.td-pal .ck{width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;opacity:0;transition:opacity var(--fast) var(--ease)}
-.td-pal.on .ck{opacity:1}
-.td-pal .ck svg{width:12px;height:12px;stroke-width:2.4}
 /* 说明文案全站统一版式（同 VPN .md-note）：无背景，顶部虚线与内容隔开 */
 .td-hint{display:block;padding:10px 0 0;margin:12px 0 0;border-top:1px dashed var(--line);background:none;border-radius:0;color:var(--ink-2);font-size:13px;line-height:1.6}
 .td-hint svg{display:none}
-.td-actions{margin:-6px 0 20px}
+.td-actions{margin:8px 0 20px}
 .td-actions .btn{min-width:120px}
 .tm-btns{display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%}
 .tm-btns .btn{flex:0 0 auto}

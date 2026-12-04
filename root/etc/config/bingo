@@ -1,4 +1,4 @@
 config theme 'main'
-	option palette 'mist'
+	option palette 'indigo'
 	option mode 'light'
 	option brand 'Immortalwrt'

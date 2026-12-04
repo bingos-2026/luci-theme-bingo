@@ -18,7 +18,7 @@ return baseclass.extend({
 	__init__() {
 		td.loadMenu().then(L.bind(this.render, this));
 		this.bindKeys();
-		this.bindMode();
+		/* bindMode 已随显示模式下线移除（固定浅色） */
 		this.bindVisibility();
 	},
 
@@ -345,7 +345,6 @@ return baseclass.extend({
 			<div class="td-pop-list">${body}</div>
 			<div class="td-sheet-tools">
 				<button class="btn" type="button" data-act="search">${icon('search')}${esc(T('搜索', 'Search'))}</button>
-				<button class="btn" type="button" data-act="mode">${icon('moon')}${esc(T('深浅色', 'Theme'))}</button>
 				<a class="btn" href="${L.url('admin/logout')}">${icon('logout')}${esc(T('退出', 'Log out'))}</a>
 			</div></div></div>`);
 
@@ -354,7 +353,6 @@ return baseclass.extend({
 			const b = ev.target.closest('[data-act]');
 			if (ev.target === pop) td.leave(pop);
 			else if (b && b.dataset.act == 'search') { pop.remove(); this.openSearch() }
-			else if (b && b.dataset.act == 'mode') this.toggleMode();
 		});
 	},
 
@@ -373,30 +371,6 @@ return baseclass.extend({
 				if (pop) (pop._close || (() => td.leave(pop)))();
 			}
 		});
-	},
-
-	bindMode() {
-		const btn = document.getElementById('td-mode');
-		const sync = () => {
-			if (!btn) return;
-			const dark = document.documentElement.getAttribute('data-theme') == 'dark';
-			btn.innerHTML = icon(dark ? 'sun' : 'moon');
-			btn.title = dark ? T('切换到浅色', 'Light mode') : T('切换到深色', 'Dark mode');
-		};
-
-		if (btn) btn.addEventListener('click', () => this.toggleMode());
-		document.addEventListener('td-look', sync);
-		matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-			if (document.documentElement.getAttribute('data-mode') == 'auto')
-				td.applyLook({ palette: document.documentElement.getAttribute('data-palette'), mode: 'auto' });
-		});
-		sync();
-	},
-
-	toggleMode() {
-		const r = document.documentElement;
-		const mode = r.getAttribute('data-theme') == 'dark' ? 'light' : 'dark';
-		td.applyLook({ palette: r.getAttribute('data-palette') || 'clay', mode: mode });
-		td.saveSettings({ mode: mode }).catch(() => {});
+	/* 显示模式已下线（固定浅色）：原 bindMode/toggleMode/深浅色切换入口一并移除 */
 	}
 });

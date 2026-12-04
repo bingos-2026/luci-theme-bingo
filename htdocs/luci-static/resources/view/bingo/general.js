@@ -31,16 +31,13 @@ return view.extend({
 		this.conf = conf;
 		const usingUs = /\/bingo$/.test((luci || {}).mediaurlbase || L.env.media || '');
 
-		const pal = td.PALETTES.map(([ id, name ]) => `<button type="button" class="td-pal" data-palette="${id}" data-pick="${id}">
-			<div class="pv"><div class="sb"><i></i><i></i><i></i><i></i></div><div class="cd"><i></i><i></i><i style="width:70%"></i><u></u></div></div>
-			<div class="nm"><span>${esc(name)}</span><span class="ck">${icon('tick')}</span></div></button>`).join('');
-
 		const cards = CARDS.map(([ k, n, d, need, why ]) => need && !need(tree)
 			? `<div class="td-row off"><div class="lb"><b>${esc(n)} <span class="td-chip mute">${esc(T('未检测到', 'Not found'))}</span></b><small>${esc(why)}</small></div><button type="button" class="td-switch" disabled aria-label="${esc(n)}"></button></div>`
 			: `<div class="td-row"><div class="lb"><b>${esc(n)}</b><small>${esc(d)}</small></div><button type="button" class="td-switch" data-card="${k}" aria-label="${esc(n)}"></button></div>`).join('');
 
 		/* 语言与主题下拉：语言取 luci.languages（已安装语言包），主题取 luci.themes（名 → 路径） */
-		const langOpts = [ `<option value="auto">${esc(T('自动', 'Auto'))}</option>` ].concat(
+		const langOpts = [ `<option value="en">${esc(T('English', 'English'))}</option>`,
+			`<option value="auto">${esc(T('自动', 'Auto'))}</option>` ].concat(
 			Object.keys(langs || {}).filter(k => k.charAt(0) != '.').sort()
 				.map(k => `<option value="${esc(k)}">${esc(String(langs[k] || k))}</option>`)).join('');
 
@@ -68,13 +65,6 @@ return view.extend({
 					<select class="net-i" id="gd-lang">${langOpts}</select></div>
 				<div class="td-row"><div class="lb"><b>${esc(T('主题', 'Design'))}</b></div>
 					<select class="net-i" id="gd-theme">${themeOpts}</select></div>
-			</section>
-
-			<section class="td-card td-sect">
-				<h3 class="td-sect-t">${esc(T('配色', 'Palette'))}</h3>
-				<div class="td-palettes">${pal}</div>
-				<div class="td-row"><div class="lb"><b>${esc(T('显示模式', 'Mode'))}</b></div>
-					<div class="td-seg" id="td-modes"><button type="button" data-m="light">${esc(T('浅色', 'Light'))}</button><button type="button" data-m="dark">${esc(T('深色', 'Dark'))}</button><button type="button" data-m="auto">${esc(T('跟随系统', 'Auto'))}</button></div></div>
 			</section>
 
 			<section class="td-card td-sect">
@@ -146,8 +136,6 @@ return view.extend({
 		});
 
 		/* 外观即时保存（与原外观页一致） */
-		root.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => this.update({ palette: b.dataset.pick })));
-		root.querySelectorAll('#td-modes button').forEach(b => b.addEventListener('click', () => this.update({ mode: b.dataset.m })));
 		root.querySelectorAll('#td-units button').forEach(b => b.addEventListener('click', () => this.update({ rate_unit: b.dataset.m })));
 		root.querySelectorAll('[data-card]').forEach(b => b.addEventListener('click', () => {
 			const k = b.dataset.card, field = td.OPT_IN.indexOf(k) > -1 ? 'shown_cards' : 'hidden_cards';
@@ -162,8 +150,6 @@ return view.extend({
 
 	sync() {
 		const c = this.conf;
-		this.root.querySelectorAll('.td-pal').forEach(b => td.press(b, b.dataset.pick == c.palette));
-		this.root.querySelectorAll('#td-modes button').forEach(b => td.press(b, b.dataset.m == c.mode));
 		this.root.querySelectorAll('#td-units button').forEach(b => td.press(b, b.dataset.m == c.rate_unit));
 		this.root.querySelectorAll('[data-card]').forEach(b => td.press(b, td.cardOn(c, b.dataset.card)));
 	},
@@ -173,7 +159,7 @@ return view.extend({
 		Object.assign(this.conf, patch);
 		this._dirty = Object.assign({}, this._dirty, patch);
 		this.sync();
-		if (td.active && ('palette' in patch || 'mode' in patch))
+		if (td.active && 'palette' in patch)
 			td.applyLook(this.conf);
 	},
 

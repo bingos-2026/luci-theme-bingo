@@ -9,16 +9,16 @@
 
 	const boardinfo = ubus.call('system', 'board') ?? {};
 	const conf = uci.get_all('bingo', 'main') ?? {};
-	const palette = (conf.palette in [ 'indigo', 'clay', 'celadon', 'mist', 'dusk', 'graphite' ]) ? conf.palette : 'indigo';
-	const mode = (conf.mode in [ 'light', 'dark', 'auto' ]) ? conf.mode : 'auto';
+	const palette = 'indigo'; /* 配色已下线，固定星蓝 */
+	const mode = 'light'; /* 显示模式已下线，固定浅色 */
 	const zh = !!match(dispatcher.lang ?? '', /^zh/);
 	const T = (z, e) => zh ? z : e;
-	const ver = '20261204ah'; /* 跟随 PKG_RELEASE 递增，确保升级后浏览器强制拉取新 CSS/图标 */
+	const ver = '20261204ak'; /* 跟随 PKG_RELEASE 递增，确保升级后浏览器强制拉取新 CSS/图标 */
 	const hostname = striptags(boardinfo.hostname ?? 'OpenWrt');
 	/* 品牌文案：与主机名解耦，读 bingo.main.brand；uci 为空时回退 Immortalwrt。此区域后续可换 LOGO 图片 */
 	const brand = striptags(conf.brand || 'BingOS');
 	const model = striptags(boardModel(boardinfo));
-	const sprite = `${media}/icons.svg?v=20261204ah`;
+	const sprite = `${media}/icons.svg?v=20261204ak`;
 
 	http.prepare_content('text/html; charset=UTF-8');
 -%}
@@ -31,7 +31,7 @@
 		<meta name="view-transition" content="same-origin">
 		<title>{{ striptags(`${hostname}${node ? ` · ${node.title}` : ''}`) }}</title>
 		<script>
-			(function(r){if(r.getAttribute('data-mode')!=='auto')return;var d=window.matchMedia('(prefers-color-scheme: dark)').matches;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-darkmode',d)})(document.documentElement);
+			/* 显示模式已下线（固定浅色），原 data-mode=auto 跟随系统脚本已移除 */
 		</script>
 		<link rel="stylesheet" href="{{ media }}/cascade.css?v={{ ver }}">
 		<link rel="icon" href="{{ media }}/icon.svg?v={{ ver }}" type="image/svg+xml">
@@ -66,8 +66,7 @@
 				</button>
 				<nav class="td-nav" id="td-nav" aria-label="{{ T('主菜单', 'Main menu') }}"></nav>
 				<div class="td-side-foot">
-					<button class="td-icon-btn" type="button" id="td-mode" title="{{ T('切换深浅色', 'Toggle dark mode') }}"><svg class="i" aria-hidden="true"><use href="{{ sprite }}#moon"></use></svg></button>
-					<a class="td-icon-btn" href="{{ dispatcher.build_url('admin/logout') }}" title="{{ T('退出登录', 'Log out') }}"><svg class="i" aria-hidden="true"><use href="{{ sprite }}#logout"></use></svg></a>
+				<a class="td-icon-btn" href="{{ dispatcher.build_url('admin/logout') }}" title="{{ T('退出登录', 'Log out') }}"><svg class="i" aria-hidden="true"><use href="{{ sprite }}#logout"></use></svg></a>
 				</div>
 			</aside>
 

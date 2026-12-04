@@ -12,7 +12,7 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261204u';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261204ak';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -36,7 +36,7 @@ const callInfo = rpc.declare({ object: 'system', method: 'info' });
 const callServices = rpc.declare({ object: 'service', method: 'list', expect: { '': {} } });
 const callMounts = rpc.declare({ object: 'luci', method: 'getMountPoints', expect: { result: [] } });
 
-const DEFAULTS = { palette: 'mist', mode: 'light', hidden_cards: '', shown_cards: '', rate_unit: 'bit' };
+const DEFAULTS = { palette: 'indigo', mode: 'light', hidden_cards: '', shown_cards: '', rate_unit: 'bit' };
 const OPT_IN = [ 'apps' ];   // cards that are off until switched on (they show plugin information)
 
 const words = s => String(s || '').split(/[\s,]+/).filter(Boolean);
@@ -344,7 +344,13 @@ function service(services, path) {
 /* ---------------- settings (stored in /etc/config/bingo) ---------------- */
 
 function loadSettings() {
-	return L.resolveDefault(callUciGet('bingo', 'main'), {}).then(v => Object.assign({}, DEFAULTS, v || {}));
+	return L.resolveDefault(callUciGet('bingo', 'main'), {}).then(v => {
+		v = Object.assign({}, DEFAULTS, v || {});
+		/* 配色选择与显示模式已下线，固定星蓝 + 浅色（旧配置里存的其它值一律忽略） */
+		v.palette = 'indigo';
+		v.mode = 'light';
+		return v;
+	});
 }
 
 function saveSettings(values) {
