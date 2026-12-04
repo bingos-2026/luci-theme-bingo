@@ -121,8 +121,8 @@ return view.extend({
 				});
 				const tr = E('tr', { 'data-sid': r.sid }, [
 					E('td', { 'data-label': T('设备', 'Device') }, [ipField('adv-qos-ip-' + r.sid, r.ip)]),
-					E('td', { 'data-label': T('下载上限 (Mbps)', 'Down (Mbps)') }, [E('input', { 'class': 'net-i', type: 'text', value: r.down, placeholder: '如 50' })]),
-					E('td', { 'data-label': T('上传上限 (Mbps)', 'Up (Mbps)') }, [E('input', { 'class': 'net-i', type: 'text', value: r.up, placeholder: '如 20' })]),
+					E('td', { 'data-label': T('下载上限 (Mbps)', 'Down (Mbps)') }, [E('input', { 'class': 'net-i', type: 'text', value: r.down, placeholder: T('如 50', 'e.g. 50') })]),
+					E('td', { 'data-label': T('上传上限 (Mbps)', 'Up (Mbps)') }, [E('input', { 'class': 'net-i', type: 'text', value: r.up, placeholder: T('如 20', 'e.g. 20') })]),
 					E('td', { 'data-label': T('启用', 'Enabled') }, [sw]),
 					E('td', { 'data-label': T('操作', 'Actions') }, (function () {
 						/* 编辑态（草稿）不显示「修改」；锁定态才有 */
@@ -167,7 +167,7 @@ return view.extend({
 		};
 		rows();
 
-		const head = ['设备', '下载上限 (Mbps)', '上传上限 (Mbps)', '启用', '操作'];
+		const head = [T('设备', 'Device'), T('下载上限 (Mbps)', 'Down (Mbps)'), T('上传上限 (Mbps)', 'Up (Mbps)'), T('启用', 'Enabled'), T('操作', 'Actions')];
 		const tbl = E('table', { 'class': 'adv-tbl', id: 'adv-qos-tbl' }, [
 			E('thead', {}, [E('tr', {}, head.map(h => E('th', {}, [h])))])
 		]);

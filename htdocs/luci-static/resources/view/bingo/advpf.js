@@ -137,7 +137,7 @@ return view.extend({
 				});
 				const tr = E('tr', { 'data-sid': r.sid }, [
 					E('td', { 'data-label': T('名称', 'Name') }, [E('input', { 'class': 'net-i', value: r.name, placeholder: T('名称', 'Name') })]),
-					E('td', { 'data-label': T('外部端口', 'External port') }, [E('input', { 'class': 'net-i', value: r.ext, placeholder: '8080 或 5000-6000' })]),
+					E('td', { 'data-label': T('外部端口', 'External port') }, [E('input', { 'class': 'net-i', value: r.ext, placeholder: T('8080 或 5000-6000', '8080 or 5000-6000') })]),
 					E('td', { 'data-label': T('内网主机', 'Host') }, [ipField('adv-pf-ip-' + r.sid, r.ip)]),
 					E('td', { 'data-label': T('内部端口', 'Internal port') }, [E('input', { 'class': 'net-i', value: r.int, placeholder: T('同外部端口可留空', 'Optional') })]),
 					E('td', { 'data-label': T('协议', 'Protocol') }, [
@@ -193,7 +193,7 @@ return view.extend({
 		};
 		rows();
 
-		const head = ['名称', '外部端口', '内网主机', '内部端口', '协议', '启用', '操作'];
+		const head = [T('名称', 'Name'), T('外部端口', 'External port'), T('内网主机', 'Host'), T('内部端口', 'Internal port'), T('协议', 'Protocol'), T('启用', 'Enabled'), T('操作', 'Actions')];
 		const tbl = E('table', { 'class': 'adv-tbl', id: 'adv-pf-tbl' }, [
 			E('thead', {}, [E('tr', {}, head.map(h => E('th', {}, [h])))])
 		]);

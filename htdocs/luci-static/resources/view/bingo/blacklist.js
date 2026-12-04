@@ -8,10 +8,9 @@
 'require dom';
 'require ui';
 'require fs';
+'require bingo.common as td';
 
-var td = window.bingo || {};
-const T = td.T || ((zh, en) => zh);
-const esc = td.esc || ((s) => String(s == null ? '' : s));
+const T = td.T, esc = td.esc;
 
 return view.extend({
 	root: null,

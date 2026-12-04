@@ -92,20 +92,22 @@ return baseclass.extend({
 			});
 	},
 
-	/* 实时监控：接口名翻译成普通用户能懂的话 + 防溢出 */
+	/* 实时监控：接口名翻译成普通用户能懂的话（双语，按界面语言取词）+ 防溢出 */
 	beautifyRealtime() {
 		if (!/\/status\/realtime/.test(location.pathname)) return;
-		const MAP = { 'br-lan': '局域网', 'wan': '外网口', 'eth0': '总流量', 'eth1': '扩展口',
-			'lan1': 'LAN1', 'lan2': 'LAN2', 'lan3': 'LAN3', 'lan4': 'LAN4',
-			'phy0-ap0': '无线 2.4G', 'phy1-ap0': '无线 5G', 'phy2-ap0': '无线 6G', 'pppoe-wan': '拨号外网',
-			'wwan': '无线中继' };
-		/* 接口标签固定顺序 */
-		const ORDER = ['总流量', '外网口', '局域网', 'LAN1', 'LAN2', 'LAN3', 'LAN4', '无线 2.4G', '无线 5G', '无线 6G'];
+		/* [中文, 英文] 对照；键为接口名（dataset.orig 记录键，排序按键不按译文） */
+		const MAP = { 'br-lan': ['局域网', 'LAN'], 'wan': ['外网口', 'WAN'], 'eth0': ['总流量', 'Total'],
+			'eth1': ['扩展口', 'Extension'],
+			'lan1': ['LAN1', 'LAN1'], 'lan2': ['LAN2', 'LAN2'], 'lan3': ['LAN3', 'LAN3'], 'lan4': ['LAN4', 'LAN4'],
+			'phy0-ap0': ['无线 2.4G', '2.4G Wi-Fi'], 'phy1-ap0': ['无线 5G', '5G Wi-Fi'], 'phy2-ap0': ['无线 6G', '6G Wi-Fi'],
+			'pppoe-wan': ['拨号外网', 'PPPoE WAN'], 'wwan': ['无线中继', 'Wireless Repeater'] };
+		/* 接口标签固定顺序（按接口键） */
+		const ORDER = ['eth0', 'wan', 'br-lan', 'lan1', 'lan2', 'lan3', 'lan4', 'phy0-ap0', 'phy1-ap0', 'phy2-ap0'];
 		document.querySelectorAll('#view a').forEach(a => {
 			const t = a.textContent.trim().replace(/\s+Openwrt-\S+$/, '');
 			if (MAP[t] && a.dataset.rt !== '1') {
 				a.dataset.orig = t;
-				a.textContent = a.textContent.replace(t, MAP[t]).replace(/\s*Openwrt-\S+$/, '');
+				a.textContent = a.textContent.replace(t, T(MAP[t][0], MAP[t][1])).replace(/\s*Openwrt-\S+$/, '');
 				a.dataset.rt = '1';
 			}
 		});
@@ -115,7 +117,7 @@ return baseclass.extend({
 			const idx = li => {
 				const a = li.querySelector('a');
 				if (!a) return 999;
-				const i = ORDER.indexOf(a.textContent.trim());
+				const i = ORDER.indexOf(a.dataset.orig);
 				return i >= 0 ? i : 999;
 			};
 			[...menu.children].sort((p, q) => idx(p) - idx(q)).forEach(li => menu.appendChild(li));
@@ -141,7 +143,8 @@ return baseclass.extend({
 			if (flat && !hint) {
 				hint = document.createElement('div');
 				hint.className = 'rt-empty';
-				hint.textContent = '暂无数据：当前没有无线客户端连接，信号/速率均为 0';
+				hint.textContent = T('暂无数据：当前没有无线客户端连接，信号/速率均为 0',
+					'No data yet: no wireless clients are connected, so signal and rate are all 0');
 				par.insertBefore(hint, s.nextSibling);
 			} else if (!flat && hint) {
 				hint.remove();

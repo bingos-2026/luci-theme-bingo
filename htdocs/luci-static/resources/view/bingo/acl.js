@@ -179,7 +179,7 @@ return view.extend({
 				E('table', { id: 'acl-tbl' }, [
 					E('thead', {}, [E('tr', {}, [
 						E('th', { style: 'width:40%' }, [T('设备名', 'Device name')]),
-						E('th', { style: 'width:40%' }, ['MAC 地址']),
+						E('th', { style: 'width:40%' }, [T('MAC 地址', 'MAC address')]),
 						E('th', { style: 'width:20%' }, [T('操作', 'Action')])
 					])]),
 					tbody

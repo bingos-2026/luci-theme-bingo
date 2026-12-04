@@ -12,12 +12,12 @@ function callExec(params) {
 	return L.resolveDefault(fs.exec(HELPER, params), { code: -1, stdout: '', stderr: 'helper exec failed' });
 }
 
-function tr(s, en) { return _('' + s, en); }
+const T = (zh, en) => (/^zh/i.test(document.documentElement.getAttribute('lang') || '') ? zh : en);
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 
 /* 星期文案：cron 1-7 = 周一~周日 */
-var WEEKS = [ [1, '周一', 'Mon'], [2, '周二', 'Tue'], [3, '周三', 'Wed'], [4, '周四', 'Thu'],
-	[5, '周五', 'Fri'], [6, '周六', 'Sat'], [7, '周日', 'Sun'] ];
+var WEEKS = [ [1, T('周一', 'Mon')], [2, T('周二', 'Tue')], [3, T('周三', 'Wed')], [4, T('周四', 'Thu')],
+	[5, T('周五', 'Fri')], [6, T('周六', 'Sat')], [7, T('周日', 'Sun')] ];
 
 /* seg 分段按钮组：点击互斥选中（点一下即切换，非下拉） */
 function seg(values, id) {
@@ -64,17 +64,17 @@ return view.extend({
 		}
 
 		/* 开关：分段按钮点一下即切换（不用下拉） */
-		var enSeg = seg([ ['0', tr('关', 'Off')], ['1', tr('开', 'On')] ], 'rb-en');
+		var enSeg = seg([ ['0', T('关', 'Off')], ['1', T('开', 'On')] ], 'rb-en');
 		enSeg.pick(en);
 		/* 周期：每天 / 每周 / 每月 */
-		var modeSeg = seg([ ['day', tr('每天', 'Daily')], ['week', tr('每周', 'Weekly')], ['month', tr('每月', 'Monthly')] ], 'rb-mode');
+		var modeSeg = seg([ ['day', T('每天', 'Daily')], ['week', T('每周', 'Weekly')], ['month', T('每月', 'Monthly')] ], 'rb-mode');
 		modeSeg.pick(mode);
 		/* 每周：星期分段按钮 */
 		var weekSeg = seg(WEEKS, 'rb-week');
 		weekSeg.pick(day);
 		/* 每月：几号下拉（1-28，避开月末缺号） */
 		var mdaySel = E('select', { 'class': 'net-i', 'id': 'rb-mday' });
-		for (var di = 1; di <= 28; di++) mdaySel.appendChild(E('option', { 'value': di }, [di + tr(' 号', '')]));
+		for (var di = 1; di <= 28; di++) mdaySel.appendChild(E('option', { 'value': di }, [di + T(' 号', '')]));
 		mdaySel.value = day;
 		/* 时:分 */
 		var hSel = E('select', { 'class': 'net-i', 'id': 'rb-h' });
@@ -110,22 +110,22 @@ return view.extend({
 			var wH = hSel.value, wM = mSel.value;
 			var wDay = (wMode == 'week') ? weekSeg.get() : (wMode == 'month') ? mdaySel.value : '0';
 			var changed = JSON.stringify([wEn, wMode, wH, wM, wDay]) != state0;
-			if (!changed) { td.toast(tr('没有需要保存的修改', 'Nothing to save')); return; }
-			var dayTxt = (wMode == 'week') ? (WEEKS[wDay - 1] || [])[1] : (wMode == 'month') ? tr('每月 ' + wDay + ' 号', 'day ' + wDay) : tr('每天', 'daily');
-			var line = tr(`设备将于${dayTxt} ${pad(wH)}:${pad(wM)} 自动重启，确认开启？`, `The device will reboot at ${pad(wH)}:${pad(wM)}. Confirm?`);
+			if (!changed) { td.toast(T('没有需要保存的修改', 'Nothing to save')); return; }
+			var dayTxt = (wMode == 'week') ? (WEEKS[wDay - 1] || [])[1] : (wMode == 'month') ? T('每月 ' + wDay + ' 号', 'day ' + wDay) : T('每天', 'daily');
+			var line = T(`设备将于${dayTxt} ${pad(wH)}:${pad(wM)} 自动重启，确认开启？`, `The device will reboot at ${pad(wH)}:${pad(wM)}. Confirm?`);
 			if (wEn == '1' && !confirm(line))
 				return;
 			saving = true;
-			rbOut.textContent = tr('正在保存…', 'Saving…');
+			rbOut.textContent = T('正在保存…', 'Saving…');
 			callExec(['rebootset', wEn, wMode, wH, wM, wDay]).then(function(r) {
 				if ((r.code || 0) != 0) {
-					rbOut.textContent = tr('保存失败：', 'Save failed: ') + String(r.stdout || r.stderr || '');
+					rbOut.textContent = T('保存失败：', 'Save failed: ') + String(r.stdout || r.stderr || '');
 				}
 				else {
 					state0 = JSON.stringify([wEn, wMode, wH, wM, wDay]);
 					rbOut.textContent = (wEn == '1')
-						? tr(`已开启：${dayTxt} ${pad(wH)}:${pad(wM)} 自动重启。`, `Enabled: reboot at ${pad(wH)}:${pad(wM)}.`)
-						: tr('已关闭定时重启。', 'Scheduled reboot disabled.');
+						? T(`已开启：${dayTxt} ${pad(wH)}:${pad(wM)} 自动重启。`, `Enabled: reboot at ${pad(wH)}:${pad(wM)}.`)
+						: T('已关闭定时重启。', 'Scheduled reboot disabled.');
 				}
 			}).catch(function(e) {
 				rbOut.textContent = String(e.message || e);
@@ -158,13 +158,13 @@ return view.extend({
 		});
 
 		/* 立即重启 */
-		var nowBtn = E('button', { 'class': 'btn large' }, [tr('立即重启', 'Reboot now')]);
+		var nowBtn = E('button', { 'class': 'btn large' }, [T('立即重启', 'Reboot now')]);
 		nowBtn.addEventListener('click', function() {
 			if (nowBtn.disabled) return;
-			if (!confirm(tr('确定立即重启设备？重启期间网络会中断约 1-2 分钟。', 'Reboot now? The network will be down for 1-2 minutes.')))
+			if (!confirm(T('确定立即重启设备？重启期间网络会中断约 1-2 分钟。', 'Reboot now? The network will be down for 1-2 minutes.')))
 				return;
 			nowBtn.disabled = true;
-			rbOut.textContent = tr('重启指令已下发，设备正在重启，请稍后重新登录…', 'Rebooting… please log in again in a minute.');
+			rbOut.textContent = T('重启指令已下发，设备正在重启，请稍后重新登录…', 'Rebooting… please log in again in a minute.');
 			callExec(['rebootnow']).catch(function() { /* 重启会断开 rpcd，属预期 */ });
 		});
 
@@ -176,21 +176,21 @@ return view.extend({
 
 		root.appendChild(E('div', { 'class': 'td-head' }, [
 			E('div', {}, [
-				E('h1', { 'class': 'td-serif' }, [tr('重启', 'Reboot')]),
-				E('p', { 'class': 'td-sub' }, [tr('立即重启设备，或配置定时重启。', 'Reboot now or configure a scheduled reboot.')])
+				E('h1', { 'class': 'td-serif' }, [T('重启', 'Reboot')]),
+				E('p', { 'class': 'td-sub' }, [T('立即重启设备，或配置定时重启。', 'Reboot now or configure a scheduled reboot.')])
 			])
 		]));
 		root.appendChild(E('div', { 'class': 'td-card td-sect' }, [
-			E('h2', {}, [tr('立即重启', 'Reboot now')]),
+			E('h2', {}, [T('立即重启', 'Reboot now')]),
 			E('div', { 'style': 'display:flex;gap:10px;align-items:center' }, [nowBtn])
 		]));
 		root.appendChild(E('div', { 'class': 'td-card td-sect' }, [
-			E('h2', {}, [tr('定时重启', 'Scheduled reboot')]),
-			row(tr('开关', 'Enabled'), enSeg),
-			row(tr('周期', 'Repeat'), modeSeg),
-			row(tr('星期', 'Weekday'), weekSeg),
-			row(tr('日期', 'Day of month'), mdaySel),
-			row(tr('时刻', 'Time'), (function() {
+			E('h2', {}, [T('定时重启', 'Scheduled reboot')]),
+			row(T('开关', 'Enabled'), enSeg),
+			row(T('周期', 'Repeat'), modeSeg),
+			row(T('星期', 'Weekday'), weekSeg),
+			row(T('日期', 'Day of month'), mdaySel),
+			row(T('时刻', 'Time'), (function() {
 				var g = E('div', { 'class': 'net-grp', 'style': 'display:flex;gap:8px;align-items:center' });
 				g.appendChild(hSel); g.appendChild(E('span', {}, [':'])); g.appendChild(mSel);
 				return g;

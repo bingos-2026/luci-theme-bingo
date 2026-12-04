@@ -29,7 +29,7 @@ return view.extend({
 		if (data.on) swBtn.classList.add('on');
 		paint();
 
-		const head = ['应用描述', '外部端口', '内部主机', '内部端口', '协议', '租期'];
+		const head = [T('应用描述', 'Description'), T('外部端口', 'External port'), T('内部主机', 'Internal host'), T('内部端口', 'Internal port'), T('协议', 'Protocol'), T('租期', 'Lease')];
 		const tbl = E('table', { 'class': 'adv-tbl', id: 'adv-upnp-tbl' }, [
 			E('thead', {}, [E('tr', {}, head.map(h => E('th', {}, [h])))])
 		]);

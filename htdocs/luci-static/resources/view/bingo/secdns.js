@@ -18,8 +18,8 @@ const callExec = rpc.declare({
 });
 
 const PROVIDERS = [
-	[ 'aliyun',    '阿里 DNS（推荐）',  'https://dns.alidns.com/dns-query',   '223.5.5.5,223.6.6.6' ],
-	[ 'tencent',   '腾讯 DNSPod',       'https://doh.pub/dns-query',          '1.12.12.12,120.53.53.53' ],
+	[ 'aliyun',    T('阿里 DNS（推荐）', 'Aliyun DNS (recommended)'),  'https://dns.alidns.com/dns-query',   '223.5.5.5,223.6.6.6' ],
+	[ 'tencent',   T('腾讯 DNSPod', 'Tencent DNSPod'),       'https://doh.pub/dns-query',          '1.12.12.12,120.53.53.53' ],
 	[ 'cloudflare','Cloudflare',        'https://cloudflare-dns.com/dns-query','1.1.1.1,1.0.0.1' ],
 	[ 'google',    'Google',            'https://dns.google/dns-query',       '8.8.8.8,8.8.4.4' ]
 ];

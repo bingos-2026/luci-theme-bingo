@@ -20,7 +20,7 @@ function readResult() {
 	return L.resolveDefault(fs.read(RESULT), '').catch(function() { return ''; });
 }
 
-function tr(s, en) { return _('' + s, en); }
+const T = (zh, en) => (/^zh/i.test(document.documentElement.getAttribute('lang') || '') ? zh : en);
 
 return view.extend({
 	load: function() {
@@ -44,8 +44,8 @@ return view.extend({
 
 		root.appendChild(E('div', { 'class': 'td-head' }, [
 			E('div', {}, [
-				E('h1', { 'class': 'td-serif' }, [tr('指示灯', 'LED')]),
-				E('p', { 'class': 'td-sub' }, [tr('状态灯自动变色：蓝=网络正常，红=网络异常（检测地址均不通）', 'LED: blue = network OK, red = network FAIL (all probes unreachable)')])
+				E('h1', { 'class': 'td-serif' }, [T('指示灯', 'LED')]),
+				E('p', { 'class': 'td-sub' }, [T('状态灯自动变色：蓝=网络正常，红=网络异常（检测地址均不通）', 'LED: blue = network OK, red = network FAIL (all probes unreachable)')])
 			])
 		]));
 
@@ -63,7 +63,7 @@ return view.extend({
 
 		/* 检测地址卡 */
 		var addrCard = wrap();
-		addrCard.appendChild(E('div', { 'class': 'led-lb' }, [tr('检测地址（最多 3 个，任一可连通即判定网络正常）', 'Probe addresses (up to 3)')]));
+		addrCard.appendChild(E('div', { 'class': 'led-lb' }, [T('检测地址（最多 3 个，任一可连通即判定网络正常）', 'Probe addresses (up to 3)')]));
 		var inputs = [0, 1, 2].map(function(i) {
 			var inp = E('input', { 'type': 'text', 'class': 'cbi-input-text led-addr', 'id': 'led-addr' + (i + 1),
 				'spellcheck': 'false', 'placeholder': DEF_ADDR[i] });
@@ -79,12 +79,12 @@ return view.extend({
 		swCard.style.display = 'flex';
 		swCard.style.alignItems = 'center';
 		swCard.style.justifyContent = 'space-between';
-		swCard.appendChild(E('div', { 'class': 'led-lb', 'style': 'margin:0' }, [tr('指示灯开关（关闭后指示灯熄灭、网络检测停止）', 'LED switch (off = dim, stop probing)')]));
-		var sw = E('button', { 'type': 'button', 'class': 'td-switch', 'id': 'led-sw', 'aria-label': tr('指示灯开关', 'LED switch') });
+		swCard.appendChild(E('div', { 'class': 'led-lb', 'style': 'margin:0' }, [T('指示灯开关（关闭后指示灯熄灭、网络检测停止）', 'LED switch (off = dim, stop probing)')]));
+		var sw = E('button', { 'type': 'button', 'class': 'td-switch', 'id': 'led-sw', 'aria-label': T('指示灯开关', 'LED switch') });
 		swCard.appendChild(sw);
 
 		/* 保存并应用 */
-		var save = E('button', { 'type': 'button', 'class': 'btn primary large', 'id': 'led-save' }, [tr('保存并应用', 'Save & apply')]);
+		var save = E('button', { 'type': 'button', 'class': 'btn primary large', 'id': 'led-save' }, [T('保存并应用', 'Save & apply')]);
 
 		root.appendChild(statusCard);
 		root.appendChild(addrCard);
@@ -97,10 +97,10 @@ return view.extend({
 
 		function paintStatus() {
 			dot.className = 'led-dot' + (data.state == 'ok' ? ' led-ok' : data.state == 'fail' ? ' led-fail' : '');
-			txt.textContent = data.enabled != '1' ? tr('已关闭：指示灯熄灭，网络检测停止', 'Off: LED dimmed, probing stopped')
-				: data.state == 'ok' ? tr('网络正常（蓝灯）', 'Network OK (blue)')
-				: data.state == 'fail' ? tr('网络异常（红灯）：检测地址均无法连通', 'Network FAIL (red): probes unreachable')
-				: tr('检测中…', 'Probing…');
+			txt.textContent = data.enabled != '1' ? T('已关闭：指示灯熄灭，网络检测停止', 'Off: LED dimmed, probing stopped')
+				: data.state == 'ok' ? T('网络正常（蓝灯）', 'Network OK (blue)')
+				: data.state == 'fail' ? T('网络异常（红灯）：检测地址均无法连通', 'Network FAIL (red): probes unreachable')
+				: T('检测中…', 'Probing…');
 		}
 
 		sw.addEventListener('click', function() {
@@ -119,8 +119,8 @@ return view.extend({
 					paintSw();
 					paintStatus();
 					save.disabled = false;
-					save.textContent = tr('已应用 ✓', 'Applied ✓');
-					setTimeout(function() { save.textContent = tr('保存并应用', 'Save & apply'); }, 2000);
+					save.textContent = T('已应用 ✓', 'Applied ✓');
+					setTimeout(function() { save.textContent = T('保存并应用', 'Save & apply'); }, 2000);
 				});
 			});
 		});
