@@ -1238,6 +1238,18 @@ body:has(.td-spec) .cbi-page-actions{display:none!important}
 	.adv-tbl tbody tr td:empty::before, .adv-tbl tbody tr td[colspan]::before { content: ''; }
 	.adv-tbl .pc-act { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
 	.pc-act .btn { margin: 0; }
+	/* 路由表（当前路由表/静态路由表共用 .td-rt-tbl）：同 adv-tbl 折叠为卡片，列名走 data-label */
+	.td-rt-tbl thead { display: none; }
+	.td-rt-tbl, .td-rt-tbl tbody { display: block; }
+	.td-rt-tbl tbody tr { display: block; border: 1px solid var(--line-soft); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: var(--surface-2); }
+	.td-rt-tbl tbody tr td { display: flex; align-items: center; gap: 8px; padding: 4px 0; border: 0; background: none; }
+	.td-rt-tbl tbody tr td::before { content: attr(data-label); flex: 0 0 96px; color: var(--ink-3); font-size: 12.5px; }
+	.td-rt-tbl tbody tr td[colspan] { display: block; text-align: center; padding: 10px 0; }
+	.td-rt-tbl tbody tr td[colspan]::before { content: ''; }
+	.td-rt-tbl input.net-i, .td-rt-tbl select.net-i { width: 100%; max-width: 100%; flex: 1 1 auto; min-width: 0; }
+	.td-rt-tbl td.rt-act { justify-content: flex-end; }
+	/* 复位桌面端 #rt-tbl 的固定列宽（nth-child width），否则卡片内 ::before 挤压输入框 */
+	#rt-tbl tbody tr td { width: auto !important; padding-right: 0; }
 }
 
 /* ---------- 全局按钮统一（20261126 定案 v2）----------

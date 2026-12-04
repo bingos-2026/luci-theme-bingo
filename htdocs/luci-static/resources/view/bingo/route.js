@@ -61,13 +61,16 @@ return view.extend({
 
 	render(data) {
 		const mk = (tag, cls, kids) => E(tag, { 'class': cls }, kids);
+		/* 接口候选：默认 wan/lan；存在 VPN 接口（代理/隧道）时加入，静态路由可指向 VPN 出口 */
+		const IFACES = ['wan', 'lan'];
+		if (uci.get('network', 'vpn')) IFACES.push('vpn');
 		/* ---- 当前路由表 ---- */
 		const routeRows = data.rows.length
 			? data.rows.map(r => E('tr', {}, [
-				E('td', {}, [r.target + '/' + maskToPrefix(r.mask)]),
-				E('td', {}, [r.gw || '—']),
-				E('td', {}, [r.iface]),
-				E('td', {}, [r.proto === 'static' ? T('静态', 'static') : T('动态', 'dynamic')])
+				E('td', { 'data-label': T('目的网段', 'Target') }, [r.target + '/' + maskToPrefix(r.mask)]),
+				E('td', { 'data-label': T('网关', 'Gateway') }, [r.gw || '—']),
+				E('td', { 'data-label': T('接口', 'Interface') }, [r.iface]),
+				E('td', { 'data-label': T('来源', 'Source') }, [r.proto === 'static' ? T('静态', 'static') : T('动态', 'dynamic')])
 			]))
 			: [E('tr', {}, [E('td', { colspan: '4' }, [T('（无 IPv4 路由）', '(no IPv4 routes)')])])];
 		const routeTbl = E('table', { 'class': 'td-rt-tbl' }, [
@@ -78,6 +81,7 @@ return view.extend({
 
 		/* ---- 静态路由表格（TP-Link 式表格行） ---- */
 		const tbl = E('table', { 'class': 'td-rt-tbl', id: 'rt-tbl' }, []);
+		const emptyHint = E('p', { 'class': 'td-hint', 'style': 'display:none' }, []);
 		const rebuild = () => {
 			tbl.innerHTML = '';
 			tbl.appendChild(E('thead', {}, [E('tr', {}, [
@@ -86,33 +90,36 @@ return view.extend({
 			const tb = E('tbody', {}, []);
 			this._ctx.statics.forEach((r, i) => {
 				const tr = E('tr', {}, [
-					E('td', {}, [E('input', { 'class': 'net-i', value: r.target, placeholder: '192.168.10.0' })]),
-					E('td', {}, [E('select', { 'class': 'net-i' },
+					E('td', { 'data-label': T('目的网段', 'Target') }, [E('input', { 'class': 'net-i', value: r.target, placeholder: '192.168.10.0' })]),
+					E('td', { 'data-label': T('子网掩码', 'Netmask') }, [E('select', { 'class': 'net-i' },
 						[0, 8, 16, 20, 22, 24, 25, 28, 30, 32].map(p =>
 							E('option', { value: String(p), selected: r.mask == String(p) ? '' : null }, ['/' + p])))]),
-					E('td', {}, [E('input', { 'class': 'net-i', value: r.gateway, placeholder: '192.168.20.1' })]),
-					E('td', {}, [E('select', { 'class': 'net-i' },
-						['wan', 'lan'].map(n => E('option', { value: n, selected: r.iface == n ? '' : null }, [n.toUpperCase()])))]),
-					E('td', {}, [E('button', { 'class': 'btn rt-del' }, ['×'])])
+					E('td', { 'data-label': T('网关', 'Gateway') }, [E('input', { 'class': 'net-i', value: r.gateway, placeholder: '192.168.20.1' })]),
+					E('td', { 'data-label': T('接口', 'Interface') }, [E('select', { 'class': 'net-i' },
+						IFACES.map(n => E('option', { value: n, selected: r.iface == n ? '' : null }, [n.toUpperCase()])))]),
+					E('td', { 'data-label': T('操作', 'Action'), 'class': 'rt-act' }, [E('button', { 'class': 'btn rt-del' }, ['×'])])
 				]);
 				r._els = [...tr.querySelectorAll('input, select')];
 				tr.querySelector('.rt-del').addEventListener('click', () => { this._ctx.statics.splice(i, 1); rebuild(); });
 				tb.appendChild(tr);
 			});
 			tbl.appendChild(tb);
-			if (!this._ctx.statics.length)
-				tbl.appendChild(E('p', { 'class': 'td-hint' }, [T('暂无静态路由，点下方「添加」开始。', 'No static routes yet — click Add below.')]));
+			if (!this._ctx.statics.length) {
+				emptyHint.textContent = T('注：静态路由——暂无条目，点下方「添加静态路由」新增，保存并应用后生效。', 'Note: Static routes — none yet. Click "Add static route" below, then Save and apply.');
+				emptyHint.style.display = '';
+			} else
+				emptyHint.style.display = 'none';
 		};
 		this._ctx = { statics: data.statics.slice() };
 		rebuild();
 
-		const addBtn = E('button', { 'class': 'btn' }, [T('添加静态路由', 'Add static route')]);
+		const addBtn = E('button', { 'class': 'btn', 'style': 'margin-top:var(--gap-card,16px)' }, [T('添加静态路由', 'Add static route')]);
 		addBtn.addEventListener('click', () => {
 			this._ctx.statics.push({ target: '', mask: '24', gateway: '', iface: 'wan' });
 			rebuild();
 		});
 
-		const applyBtn = E('button', { 'class': 'btn primary large', 'style': 'margin-top:14px' }, [T('保存并应用', 'Save and apply')]);
+		const applyBtn = E('button', { 'class': 'btn primary large', 'style': 'margin-top:var(--gap-card,16px)' }, [T('保存并应用', 'Save and apply')]);
 		applyBtn.addEventListener('click', ui.createHandlerFn(this, 'apply'));
 
 		return E('div', { 'class': 'td-route' }, [
@@ -126,7 +133,7 @@ return view.extend({
 			]),
 			E('section', { 'class': 'td-card td-sect' }, [
 				E('div', { 'class': 'td-head' }, [E('h2', {}, [T('静态路由', 'Static routes')])]),
-				tbl, addBtn
+				tbl, emptyHint, addBtn
 			]),
 			applyBtn,
 			E('div', { id: 'rt-result' })
@@ -142,7 +149,7 @@ return view.extend({
 			iface: r._els[3].value
 		}));
 		for (const it of items) {
-			if (!ipRe.test(it.target) || !ipRe.test(it.gateway)) {
+			if (!ipRe.test(it.target) || (it.iface != 'vpn' && !ipRe.test(it.gateway))) {
 				td.toast(T('目的网段和网关须为合法 IPv4 地址', 'Target and gateway must be valid IPv4'));
 				return;
 			}
@@ -154,7 +161,7 @@ return view.extend({
 				uci.set('network', sid, 'interface', it.iface);
 				uci.set('network', sid, 'target', it.target);
 				uci.set('network', sid, 'netmask', prefixToMask(it.prefix));
-				uci.set('network', sid, 'gateway', it.gateway);
+				if (it.gateway) uci.set('network', sid, 'gateway', it.gateway);
 			}
 			return uci.save().then(() => uci.apply(120, false)).then(() => {
 				document.getElementById('rt-result').innerHTML =
