@@ -31,10 +31,15 @@ endef
 
 define Package/luci-theme-bingo/postinst
 #!/bin/sh
-# ipk 装包会丢 root/ 下脚本的执行位（netifd proto 脚本不可执行则不被加载）
-chmod 755 "$${IPKG_INSTROOT:-}/usr/libexec/bingo-vpn-keepalive.sh" \
-	"$${IPKG_INSTROOT:-}/lib/netifd/proto/openvpn.sh" \
-	"$${IPKG_INSTROOT:-}/lib/netifd/openvpn-up.sh" 2>/dev/null
+# ipk 装包会丢 root/ 下脚本的执行位：init.d 脚本不可执行则开机服务全不启动
+# （保活定时不会注册——出厂固件级故障）；libexec/lib/netifd/uci-defaults 同理。
+# glob 不匹配时 chmod 报错被 2>/dev/null 吞掉，不影响其余文件。
+chmod 755 \
+	"$${IPKG_INSTROOT:-}"/usr/libexec/bingo-*.sh \
+	"$${IPKG_INSTROOT:-}"/etc/init.d/bingo-* \
+	"$${IPKG_INSTROOT:-}"/lib/netifd/proto/openvpn.sh \
+	"$${IPKG_INSTROOT:-}"/lib/netifd/openvpn-up.sh \
+	"$${IPKG_INSTROOT:-}"/etc/uci-defaults/*bingo* 2>/dev/null
 endef
 
 define Package/luci-theme-bingo/postrm

@@ -1,0 +1,11 @@
+#!/bin/sh
+# 首次开机修复 ipk 打包丢失的脚本执行位（openwrt 打链 squashfs 时 root/ 文件按
+# 打包机权限落盘会丢 +x；postinst 在镜像构建时不执行（IPKG_NO_SCRIPT=1），
+# 只有 uci-defaults 在首次开机可靠运行——sh source 执行，不要求自身执行位）。
+# 覆盖：libexec 服务脚本、init.d 服务、netifd proto 钩子、其余 uci-defaults。
+chmod 755 /usr/libexec/bingo-*.sh \
+	/etc/init.d/bingo-* \
+	/lib/netifd/proto/openvpn.sh \
+	/lib/netifd/openvpn-up.sh \
+	/etc/uci-defaults/*bingo* 2>/dev/null
+exit 0
