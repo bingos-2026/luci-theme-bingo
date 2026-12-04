@@ -34,6 +34,8 @@ return view.extend({
 	render() {
 		const host = E('input', { id: 'diag-host', 'class': 'net-i', type: 'text',
 			placeholder: T('如 192.168.1.1 或 www.baidu.com', 'e.g. 192.168.1.1 or www.baidu.com') });
+		/* 默认目标随界面语言：中文=baidu（国内可达），非中文=google（国际可达） */
+		host.value = /^zh/i.test(document.documentElement.getAttribute('lang') || '') ? 'www.baidu.com' : 'www.google.com';
 		/* 跳数：仅路由追踪用（默认 10，限 1–30），控制整页等待时长 */
 		const hops = E('input', { id: 'diag-hops', 'class': 'net-i', type: 'number', min: '1', max: '30', value: '10', style: 'max-width:110px' });
 		const out = E('pre', { 'class': 'diag-out' }, [T('选择工具，输入目标地址后点「开始诊断」。', 'Pick a tool, enter a target and click Start.')]);
@@ -91,7 +93,7 @@ return view.extend({
 					E('label', { 'for': 'diag-host' }, [T('目标地址', 'Target')]), host
 				]),
 				E('div', { 'class': 'net-f', id: 'diag-hops-row', style: 'display:none' }, [
-					E('label', { 'for': 'diag-hops' }, [T('最大跳数（路由追踪）', 'Max hops (traceroute)')]), hops
+					E('label', { 'for': 'diag-hops' }, [T('最大跳数', 'Max hops')]), hops
 				]),
 				E('div', { 'class': 'diag-actions' }, [
 					runBtn,
