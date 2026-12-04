@@ -12,7 +12,7 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261204as';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261204au';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });

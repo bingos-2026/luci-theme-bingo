@@ -49,6 +49,7 @@ return view.extend({
 				band: (sta.device == 'radio0') ? 'radio0' : 'radio1',
 				staSsid: sta.ssid || '',
 				staEnc: (sta.encryption && sta.encryption != 'none') ? true : false,
+				staKey: sta.key || '',
 				lan: uci.get('network', 'lan') || {},
 				wan: uci.get('network', 'wan') || {}
 			};
@@ -92,9 +93,8 @@ return view.extend({
 		const ssidSel = E('select', { id: 'rl-ssid', 'class': 'net-i' });
 		const ssidManual = E('input', { id: 'rl-ssid-manual', 'class': 'net-i', type: 'text',
 			value: data.staSsid, placeholder: T('上级 Wi-Fi 名称（手动填写）', 'Upstream SSID (manual)') });
-		const pass = E('input', { id: 'rl-pass', 'class': 'net-i', type: 'password', value: '' });
+		const pass = E('input', { id: 'rl-pass', 'class': 'net-i', type: 'password', value: data.staKey || '' });
 		td.pwdEye(pass);
-		const passHint = E('span', { 'class': 'md-hint', id: 'rl-pass-hint' });
 
 		const scanBtn = E('button', { 'class': 'btn', 'type': 'button' }, [T('重新扫描', 'Rescan')]);
 		const scanState = E('span', { 'class': 'md-hint', id: 'rl-scan-state' });
@@ -107,11 +107,15 @@ return view.extend({
 		ifMode.value = 'auto';
 		const ifIp = E('input', { id: 'rl-if-ip', 'class': 'net-i', type: 'text', placeholder: T('如 192.168.10.88', 'e.g. 192.168.10.88') });
 		const ifMask = E('input', { id: 'rl-if-mask', 'class': 'net-i', type: 'text', value: '255.255.255.0' });
-		const ifGw = E('input', { id: 'rl-if-gw', 'class': 'net-i', type: 'text', placeholder: T('网关（选填，万能中继）', 'Gateway (optional, repeater)') });
+		const ifGw = E('input', { id: 'rl-if-gw', 'class': 'net-i', type: 'text', placeholder: T('上级网段网关，如 192.168.10.1', 'Upstream gateway, e.g. 192.168.10.1') });
+		const ifDns1 = E('input', { id: 'rl-if-dns1', 'class': 'net-i', type: 'text', placeholder: '223.5.5.5' });
+		const ifDns2 = E('input', { id: 'rl-if-dns2', 'class': 'net-i', type: 'text', placeholder: '114.114.114.114' });
 		const ifFields = E('div', { 'class': 'net-grp', id: 'rl-if-fields' }, [
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-if-ip' }, [T('IP 地址', 'IPv4 address')]), ifIp]),
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-if-mask' }, [T('子网掩码', 'Subnet mask')]), ifMask]),
-			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-if-gw' }, [T('网关', 'Gateway')]), ifGw])
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-if-gw' }, [T('网关', 'Gateway')]), ifGw]),
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-if-dns1' }, [T('主 DNS 服务器', 'Primary DNS')]), ifDns1]),
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-if-dns2' }, [T('次 DNS 服务器', 'Secondary DNS')]), ifDns2])
 		]);
 		const syncIfMode = () => { ifFields.style.display = (ifMode.value == 'static') ? '' : 'none'; };
 		ifMode.addEventListener('change', syncIfMode);
@@ -119,16 +123,32 @@ return view.extend({
 		const note = E('p', { 'class': 'md-note', id: 'rl-note' });
 		const fillIf = () => {
 			const sec = (md.value == 'wisp') ? data.wan : data.lan;
+			const dnsList = Array.isArray(sec.dns) ? sec.dns : (sec.dns ? [sec.dns] : []);
 			ifMode.value = (sec.proto == 'static') ? 'static' : 'auto';
 			ifIp.value = sec.ipaddr || '';
 			ifMask.value = sec.netmask || '255.255.255.0';
 			ifGw.value = sec.gateway || '';
+			ifDns1.value = dnsList[0] || '';
+			ifDns2.value = dnsList[1] || '';
 			syncIfMode();
 		};
-		const relayNote = T('本机桥接入上级网络：本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。接口地址选「自动」由上级分配，选「手动」填上级网段的地址。地址变化后请按新地址重新登录管理页。', 'Bridges into the upstream network: local Wi-Fi names stay unchanged and the built-in DHCP server is off. Pick "Automatic" to get an address from upstream, or "Manual" to enter one in the upstream subnet. Sign in at the new address if it changes.');
-		const wispNote = T('无线信号作为 WAN 上联走 NAT，路由 / DHCP / Wi-Fi 功能照常；WAN 口插线时作为备用上行。接口地址默认由上级自动分配，也可手动指定上级网段的静态地址。', 'The wireless link becomes the WAN uplink behind NAT; routing, DHCP and Wi-Fi keep working. A cable on the WAN port acts as a fallback uplink.');
+		/* 注格式规范：「注：」单独一行，多条说明加序列号分行，首条带模式名前缀 */
+		const noteFill = (items) => {
+			note.replaceChildren.apply(note, [E('span', { 'style': 'display:block' }, [T('注：', 'Note:')])].concat(
+				items.map((s, i) => E('span', { 'style': 'display:block' }, ['%d、'.format(i + 1), s]))
+			));
+		};
+		const relayNote = () => noteFill([
+			T('万能中继-本机桥接入上级网络：本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。', 'Repeater - bridges into the upstream network: local Wi-Fi names stay unchanged and the built-in DHCP server is off.'),
+			T('接口地址选「自动」由上级分配，选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" to get an address from upstream, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.'),
+			T('中继期间访问中继前的局域网地址（如 192.168.1.1）也可进入本机管理页；地址变化后请按新地址重新登录。', 'While relaying, the pre-relay LAN address (e.g. 192.168.1.1) also opens this router\'s admin page; use the new address if it changes.')
+		]);
+		const wispNote = () => noteFill([
+			T('热点放大-无线信号作为 WAN 上联走 NAT，路由 / DHCP / Wi-Fi 功能照常；WAN 口插线时作为备用上行。', 'WISP - the wireless link becomes the WAN uplink behind NAT; routing, DHCP and Wi-Fi keep working. A cable on the WAN port acts as a fallback uplink.'),
+			T('接口地址默认由上级自动分配，选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" for an upstream address, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.')
+		]);
 		const syncMode = () => {
-			note.textContent = (md.value == 'wisp') ? wispNote : relayNote;
+			(md.value == 'wisp') ? wispNote() : relayNote();
 			fillIf();
 		};
 		md.addEventListener('change', syncMode);
@@ -138,7 +158,9 @@ return view.extend({
 		const fillScan = (keepSsid) => {
 			scanState.textContent = T('扫描中…', 'Scanning…');
 			L.resolveDefault(callScan(band.value), {}).then(res => {
-				const list = (res && res.results) || [];
+				const list = ((res && res.results) || []).slice()
+					/* 按信号强度降序：强的上级网络排前面，肉眼可先挑信号好的 */
+					.sort((a, b) => (b.signal != null ? b.signal : -999) - (a.signal != null ? a.signal : -999));
 				const prev = ssidSel.value;
 				ssidSel.innerHTML = '';
 				ssidSel.appendChild(E('option', { value: '' }, [T('请扫描后选择', 'Scan and pick')]));
@@ -176,7 +198,7 @@ return view.extend({
 
 		/* 回显现状：有 STA 记录时给密码提示并回填扫描选中项 */
 		if (data.on) {
-			if (data.staEnc) passHint.textContent = T('留空保持现有密码', 'Leave empty to keep the current password');
+			if (data.staEnc) { /* 密码已回填，无提示行 */ }
 			if (data.staSsid) fillScan(data.staSsid); else fillScan(null);
 			if (!data.staSsid) ssidMode.value = 'manual';
 		}
@@ -191,7 +213,7 @@ return view.extend({
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-ssid-mode' }, [T('SSID 方式', 'SSID source')]), ssidMode]),
 			scanRow,
 			manRow,
-			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-pass' }, [T('Wi-Fi 密码', 'Wi-Fi password')]), pass, passHint]),
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-pass' }, [T('Wi-Fi 密码', 'Wi-Fi password')]), pass]),
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-if-mode' }, [T('接口地址', 'Interface address')]), ifMode]),
 			ifFields,
 			note
@@ -203,6 +225,8 @@ return view.extend({
 		};
 		onSw.btn.addEventListener('click', syncOn);
 		syncOn();
+		/* 中继已开启时进页即探测连接状态（apply 后的探测带 8s 等待，这里不等） */
+		if (data.on) self._report(800);
 
 		const applyBtn = E('button', { 'class': 'btn primary large', 'style': 'margin-top:14px' }, [T('保存并应用', 'Save and apply')]);
 		applyBtn.addEventListener('click', ui.createHandlerFn(this, 'apply'));
@@ -222,8 +246,8 @@ return view.extend({
 		]);
 	},
 
-	async _report() {
-		return new Promise(res => setTimeout(res, 8000)).then(() =>
+	async _report(delay) {
+		return new Promise(res => setTimeout(res, delay == null ? 8000 : delay)).then(() =>
 			L.resolveDefault(callWlStatus(), {}).then(async s => {
 				const el = document.getElementById('rl-status');
 				if (!el) return;
@@ -249,6 +273,42 @@ return view.extend({
 			for (const s of LEGACY) if (uci.get('wireless', s)) uci.remove('wireless', s);
 			for (const s of LEGACY_FW) if (uci.get('firewall', s)) uci.remove('firewall', s);
 			if (uci.get('network', 'relay_wwan')) uci.remove('network', 'relay_wwan');
+		};
+
+		/* 192.168.1.1 管理页劫持（仅万能中继）：LAN 侧目的地为「中继前的局域网地址」的流量 DNAT 到本机，
+	 * 万能中继从上级取地址后，客户端仍可用习惯地址登录本机管理页。
+	 * 目的地随中继前 LAN IP 同步（路由/AP 模式下改过 LAN 地址则劫持跟着改，默认 192.168.1.1）；
+	 * 中继保持开启期间以既有规则里的值为准（relay 自动模式会清 lan.ipaddr，避免丢失记忆）。
+	 * fw4 实测支持 src_dip 匹配目的地：生成 ip daddr <地址> redirect（全端口）。 */
+		const HIJACK = 'bingo_relay_hijack';
+		const hijackSet = (enabled) => {
+			if (enabled && !uci.get('firewall', HIJACK)) {
+				const sid = uci.add('firewall', 'redirect');
+				uci.rename('firewall', sid, HIJACK);
+			}
+			if (!enabled && uci.get('firewall', HIJACK)) uci.remove('firewall', HIJACK);
+		};
+		const hijackWrite = (dst) => {
+			uci.set('firewall', HIJACK, 'src', 'lan');
+			uci.set('firewall', HIJACK, 'target', 'DNAT');
+			uci.set('firewall', HIJACK, 'src_dip', dst);
+			uci.set('firewall', HIJACK, 'name', 'bingo_relay_hijack');
+		};
+
+		/* 手动指定：IP/网关/主 DNS 必填且须为合法 IPv4（次 DNS 选填） */
+		const ipRe = /^\d{1,3}(\.\d{1,3}){3}$/;
+		const ipOk = v => ipRe.test(v) && v.split('.').every(n => +n <= 255);
+		const ifStatic = () => {
+			const ip = document.getElementById('rl-if-ip').value.trim();
+			const mask = document.getElementById('rl-if-mask').value.trim() || '255.255.255.0';
+			const gw = document.getElementById('rl-if-gw').value.trim();
+			const d1 = document.getElementById('rl-if-dns1').value.trim();
+			const d2 = document.getElementById('rl-if-dns2').value.trim();
+			if (!ipOk(ip)) { td.toast(T('请填写合法的 IP 地址', 'Enter a valid IPv4 address')); return null; }
+			if (!ipOk(gw)) { td.toast(T('手动指定时网关必填', 'Gateway is required for manual setup')); return null; }
+			if (!ipOk(d1)) { td.toast(T('手动指定时主 DNS 必填', 'Primary DNS is required for manual setup')); return null; }
+			if (d2 && !ipOk(d2)) { td.toast(T('次 DNS 须为合法 IPv4 地址', 'Secondary DNS must be a valid IPv4')); return null; }
+			return { ip: ip, mask: mask, gw: gw, dns: [d1, d2].filter(v => v) };
 		};
 
 		if (on) {
@@ -303,52 +363,63 @@ return view.extend({
 			};
 
 			cleanLegacy();
+			/* 劫持目的地：既有规则值优先（中继保持开启不丢记忆），否则取中继前 LAN 地址，缺省 192.168.1.1。
+			 * 必须在分支改写 lan.ipaddr 之前取值，否则手动指定会把「新地址」误当中继前地址。 */
+			const hijackDst = uci.get('firewall', HIJACK, 'src_dip') || uci.get('network', 'lan', 'ipaddr') || '192.168.1.1';
 			if (!on) {
 				/* 关闭：STA 停用 + 还原路由态 */
 				if (uci.get('wireless', STA)) uci.set('wireless', STA, 'disabled', '1');
 				ports([ 'lan1', 'lan2' ]);
 				wanOn('wan', true); wanOn('wan6', true);
 				lanStatic();
+				hijackSet(false);
 				modeMemo('router');
 			} else if (md == 'relay') {
 				staWrite('lan');
 				ports([ 'lan1', 'lan2' ]);
 				wanOn('wan', false); wanOn('wan6', false);
 				if (document.getElementById('rl-if-mode').value == 'static') {
-					const ip = document.getElementById('rl-if-ip').value.trim();
-					if (!ip) { td.toast(T('请填写桥接口 IP 地址', 'Please enter the bridge interface IP')); return; }
+					const f = ifStatic();
+					if (!f) return;
 					uci.set('network', 'lan', 'proto', 'static');
-					uci.set('network', 'lan', 'ipaddr', ip);
-					uci.set('network', 'lan', 'netmask', document.getElementById('rl-if-mask').value.trim() || '255.255.255.0');
-					const gw = document.getElementById('rl-if-gw').value.trim();
-					if (gw) uci.set('network', 'lan', 'gateway', gw); else uci.unset('network', 'lan', 'gateway');
+					uci.set('network', 'lan', 'ipaddr', f.ip);
+					uci.set('network', 'lan', 'netmask', f.mask);
+					uci.set('network', 'lan', 'gateway', f.gw);
+					uci.set('network', 'lan', 'dns', f.dns);
 				} else {
 					uci.unset('network', 'lan', 'ipaddr');
 					uci.unset('network', 'lan', 'netmask');
 					uci.unset('network', 'lan', 'gateway');
+					uci.unset('network', 'lan', 'dns');
 					uci.set('network', 'lan', 'proto', 'dhcp');
 				}
 				uci.set('dhcp', 'lan', 'ignore', '1');
 				uci.set('dhcp', 'lan', 'ra', 'disabled');
+				/* 万能中继：启用管理页劫持（目的地=中继前局域网地址） */
+				hijackSet(true);
+				hijackWrite(hijackDst);
 				modeMemo('relay');
 			} else {
 				staWrite('wan');
 				ports([ 'lan1', 'lan2' ]);
 				wanOn('wan', true); wanOn('wan6', true);
 				if (document.getElementById('rl-if-mode').value == 'static') {
-					const ip = document.getElementById('rl-if-ip').value.trim();
-					const gw = document.getElementById('rl-if-gw').value.trim();
-					if (!ip || !gw) { td.toast(T('请填写 IP 地址和网关', 'Please enter the IPv4 address and gateway')); return; }
+					const f = ifStatic();
+					if (!f) return;
 					uci.set('network', 'wan', 'proto', 'static');
-					uci.set('network', 'wan', 'ipaddr', ip);
-					uci.set('network', 'wan', 'netmask', document.getElementById('rl-if-mask').value.trim() || '255.255.255.0');
-					uci.set('network', 'wan', 'gateway', gw);
+					uci.set('network', 'wan', 'ipaddr', f.ip);
+					uci.set('network', 'wan', 'netmask', f.mask);
+					uci.set('network', 'wan', 'gateway', f.gw);
+					uci.set('network', 'wan', 'dns', f.dns);
 				} else {
 					uci.set('network', 'wan', 'proto', 'dhcp');
 					uci.unset('network', 'wan', 'ipaddr');
 					uci.unset('network', 'wan', 'netmask');
 					uci.unset('network', 'wan', 'gateway');
+					uci.unset('network', 'wan', 'dns');
 				}
+				/* 热点放大：本机 LAN 仍是 192.168.1.1，无需劫持 */
+				hijackSet(false);
 				lanStatic();
 				modeMemo('wisp');
 			}

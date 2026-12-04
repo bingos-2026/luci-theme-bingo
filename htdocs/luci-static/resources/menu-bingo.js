@@ -156,6 +156,7 @@ return baseclass.extend({
 	   点击转发原生 apply；弹窗行编辑不受影响。cbi 内容异步渲染，用 MutationObserver 兜底 */
 	bindGlobalSave() {
 		const inject = () => {
+			this.autocloseAlerts();
 			this.beautifyRealtime();
 			this.responsiveTables();
 			/* 定时与启动页（开关实时生效）与安全组页（页面自带保存按钮）不放全局保存按钮：直接移除原生动作条 */
@@ -198,6 +199,21 @@ return baseclass.extend({
 			this._gsObs.observe(document.body, { childList: true, subtree: true });
 		}
 		inject();
+	},
+
+	/* 保存结果提示自动关闭（全局）：各页面写入的 .alert-message 提示在 6 秒后淡出移除，
+	   应用完毕不留常驻横幅。弹窗内与带操作按钮（.right）的提示不自动关。 */
+	autocloseAlerts() {
+		document.querySelectorAll('.alert-message').forEach(el => {
+			if (el.closest('.modal') || el.querySelector('.right') || el.dataset.tdAuto) return;
+			if (!/info|success|notice/.test(el.className)) return;
+			el.dataset.tdAuto = '1';
+			setTimeout(() => {
+				el.style.transition = 'opacity .4s';
+				el.style.opacity = '0';
+				setTimeout(() => el.remove(), 420);
+			}, 6000);
+		});
 	},
 
 	renderPills(groups, current) {
