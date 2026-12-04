@@ -12,7 +12,7 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261204an';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261204ao';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -64,7 +64,8 @@ const MENUTITLES = {
 	'静态IP':      [ '静态IP', 'Static IP' ],
 	'ARP表':       [ 'ARP表', 'ARP Table' ],
 	'黑名单':       [ '黑名单', 'Blacklist' ],
-	'工作模式':      [ '工作模式', 'Operating Mode' ],
+	'工作模式':      [ '工作模式', 'Mode' ],
+	'Internet':     [ 'Internet', 'WAN' ],
 	'路由表':       [ '路由表', 'Routing Table' ],
 	'网络诊断':      [ '网络诊断', 'Network Diagnostics' ],
 	'物联网':       [ '物联网', 'IoT Devices' ],

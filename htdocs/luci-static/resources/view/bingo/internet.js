@@ -126,7 +126,7 @@ return view.extend({
 
 		const root = E('div', { 'class': 'td-internet' }, [
 			E('div', { 'class': 'td-head' }, [
-				E('h1', {}, [T('互联网', 'Internet')]),
+				E('h1', {}, [T('互联网', 'WAN')]),
 				E('small', {}, [T('配置外网上网方式。不填的字段保持原样。', 'Configure the WAN connection. Empty fields keep their current value.')])
 			]),
 			E('section', { 'class': 'td-card td-sect' }, [
