@@ -12,7 +12,7 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261204ak';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261204am';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -54,6 +54,35 @@ const PALETTES = [
 	[ 'dusk',     T('暮紫', 'Dusk') ],
 	[ 'graphite', T('石墨', 'Graphite') ]
 ];
+
+/* 菜单标题翻译：menu.d 的 title 是服务端静态字符串（浏览器标签页标题/导航/搜索共用），
+ *LuCI 目录表不含主题自定义页标题，英文界面下需按语言取词；已属英文的标题原样通过 */
+const MENUTITLES = {
+	'DHCP列表':     [ 'DHCP列表', 'DHCP Leases' ],
+	'在线用户':     [ '在线用户', 'Online Devices' ],
+	'无线用户':     [ '无线用户', 'Wireless Clients' ],
+	'静态IP':      [ '静态IP', 'Static IP' ],
+	'ARP表':       [ 'ARP表', 'ARP Table' ],
+	'黑名单':       [ '黑名单', 'Blacklist' ],
+	'工作模式':      [ '工作模式', 'Operating Mode' ],
+	'路由表':       [ '路由表', 'Routing Table' ],
+	'网络诊断':      [ '网络诊断', 'Network Diagnostics' ],
+	'物联网':       [ '物联网', 'IoT Devices' ],
+	'访客网络':      [ '访客网络', 'Guest Network' ],
+	'家长控制':      [ '家长控制', 'Parental Controls' ],
+	'中继':        [ '中继', 'Repeater' ],
+	'无线黑白名单':   [ '无线黑白名单', 'Wi-Fi Access Control' ],
+	'频谱分析':      [ '频谱分析', 'Spectrum Analysis' ],
+	'DMZ 主机':     [ 'DMZ 主机', 'DMZ Host' ],
+	'动态域名':      [ '动态域名', 'DDNS' ],
+	'设备限速':      [ '设备限速', 'Rate Limit' ],
+	'端口转发':      [ '端口转发', 'Port Forwarding' ],
+	'管理安全':      [ '管理安全', 'Admin Security' ],
+	'DNS 安全':     [ 'DNS 安全', 'DNS Security' ],
+	'IP/MAC 过滤':  [ 'IP/MAC 过滤', 'IP/MAC Filter' ],
+	'防火墙':       [ '防火墙', 'Firewall' ]
+};
+const mt = t => { const m = MENUTITLES[String(t)]; return m ? (ZH ? m[0] : m[1]) : t; };
 
 /* Menu regrouping: native LuCI pages -> seven plain-language sections. `pages` are the everyday
  * ones, shown as pills; `more` and anything matched by `prefix` sit behind the group's "More" pill.
@@ -883,6 +912,7 @@ return baseclass.extend({
 	esc: esc, icon: icon, html: html, pwdEye: pwdEye, makePage: makePage,
 	loadMenu: loadMenu, flatten: flatten, realNode: realNode, menuHas: menuHas, software: software, grouped: grouped, appIcon: appIcon, service: service,
 	loadSettings: loadSettings, saveSettings: saveSettings, applyLook: applyLook, toast: toast, motion: motion, leave: leave, press: press,
+	mt: mt,
 	rate: rate, bytes: bytes, duration: duration, signal: signal, quality: quality, bandName: bandName, connName: connName,
 	readFile: readFile, temperature: temperature, wifiInfo: wifiInfo, clients: clients, uplinks: uplinks, wan: wan, ports: ports, dnsName: dnsName, netdev: netdev, cpuStat: cpuStat,
 	board: () => L.resolveDefault(callBoard(), {}),

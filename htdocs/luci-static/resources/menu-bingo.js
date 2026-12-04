@@ -52,6 +52,10 @@ return baseclass.extend({
 		this.groups = groups;
 		this.current = current;
 
+		/* 浏览器标签页标题：menu.d 的 title 是服务端静态中文/英文字符串，按界面语言重写 */
+		if (current && document.title.indexOf('·') > -1)
+			document.title = document.title.replace(/ · .*$/, ' · ' + td.mt(current.title));
+
 		this.renderNav(groups, current);
 		this.renderPills(groups, current);
 		this.bindGlobalSave();
@@ -177,7 +181,7 @@ return baseclass.extend({
 				const b = document.createElement('button');
 				b.type = 'button';
 				b.className = 'btn primary large bingo-global-save';
-				b.textContent = '保存并应用';
+				b.textContent = T('保存并应用', 'Save & apply');
 				b.addEventListener('click', () => apply.click());
 				bar.parentNode.insertBefore(b, bar);
 				bar.remove();
@@ -204,7 +208,7 @@ return baseclass.extend({
 		if (items.length < 2) return;
 
 		/* everyday pages first; the rest wait behind "More" unless one of them is open */
-		const pill = (p, cls) => `<a href="${L.url(p.path)}" ${p === current ? 'class="on" aria-current="page"' : `class="${cls || ''}"`}>${esc(p.title)}</a>`;
+		const pill = (p, cls) => `<a href="${L.url(p.path)}" ${p === current ? 'class="on" aria-current="page"' : `class="${cls || ''}"`}>${esc(td.mt(p.title))}</a>`;
 		const rest = items.filter(p => g.pages.indexOf(p.path) < 0);
 		const LSKEY = 'bingo.pills.expanded.' + g.id;
 		const fold = rest.length > 1 && rest.indexOf(current) < 0 && !localStorage.getItem(LSKEY);
@@ -277,9 +281,9 @@ return baseclass.extend({
 		if (this._entries) return this._entries;
 		const out = [];
 		(this.groups || []).forEach(g => g.list.forEach(p => {
-			out.push({ path: p.path, title: p.title, group: g.label, icon: g.icon, en: p.node.title || '' });
+			out.push({ path: p.path, title: td.mt(p.title), group: g.label, icon: g.icon, en: p.node.title || '' });
 			ui.menu.getChildren(p.node).forEach(c => out.push({
-				path: p.path + '/' + c.name, title: p.title + ' · ' + _(c.title), group: g.label, icon: g.icon, en: c.title || ''
+				path: p.path + '/' + c.name, title: td.mt(p.title) + ' · ' + _(c.title), group: g.label, icon: g.icon, en: c.title || ''
 			}));
 		}));
 		return (this._entries = out);
@@ -339,7 +343,7 @@ return baseclass.extend({
 
 		const rest = (this.groups || []).filter(g => g.mob === false || g.id == 'system');
 		const body = rest.map(g => `<div class="grp">${esc(g.label)}</div>` +
-			g.list.map(p => `<a href="${L.url(p.path)}"${this.current === p ? ' class="on" aria-current="page"' : ''}>${icon(g.id == 'apps' ? td.appIcon(p.path) : g.icon)}<span>${esc(p.title)}</span></a>`).join('')).join('');
+			g.list.map(p => `<a href="${L.url(p.path)}"${this.current === p ? ' class="on" aria-current="page"' : ''}>${icon(g.id == 'apps' ? td.appIcon(p.path) : g.icon)}<span>${esc(td.mt(p.title))}</span></a>`).join('')).join('');
 
 		const pop = td.html(`<div class="td-pop" role="dialog" aria-modal="true" aria-label="${esc(T('更多', 'More'))}"><div class="td-pop-box">
 			<div class="td-pop-list">${body}</div>
