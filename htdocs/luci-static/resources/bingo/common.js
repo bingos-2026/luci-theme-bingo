@@ -12,7 +12,7 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261204aw';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261204ax';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -830,10 +830,12 @@ function uplinks() {
 
 		return sigP.then(build).then(u => {
 			/* 有线口物理链路（carrier）：区分「有线口真有链路」与「wan 接口靠 STA 拉起」（WISP/旧绑
-			 * wan 形态）。home 侧据此做「有线优先」的单活动上行选择。 */
+			 * wan 形态）。network.device status 的 link.carrier 为准；home 据此做「有线优先」单上行选择。 */
 			const wb = String((u.wan && (u.wan.port || u.wan.device)) || '').split('.')[0];
-			const cp = wb ? L.resolveDefault(readFile('/sys/class/net/' + wb + '/carrier'), null)
-				.then(c => c && String(c.data != null ? c.data : c).trim() == '1') : Promise.resolve(false);
+			const cp = wb ? L.resolveDefault(callDevices(), {}).then(devs => {
+				const d = Object.values(devs || {}).find(x => x.name == wb);
+				return !!(d && d.link && d.link.carrier);
+			}) : Promise.resolve(false);
 			return cp.then(wired => { if (u.wan) u.wan.wired = wired; return u; });
 		});
 	});

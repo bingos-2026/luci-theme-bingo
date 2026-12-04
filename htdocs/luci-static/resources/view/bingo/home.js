@@ -649,8 +649,9 @@ return view.extend({
 				grid.appendChild(ln);
 			}
 			const [ nv, nu ] = td.rate(max * k / 6, this.s.inBytes);
-			/* 顶部满刻度带完整单位（1.90Mbps），其余沿用紧凑后缀（23.84M / 500K）——纵轴单位信息可见 */
-			yItems.push([ L - 4, y + 3, k == 0 ? '0' : k == 6 ? yLabel(nv, nu) + nu : yLabel(nv, nu) ]);
+			/* 顶部满刻度带完整单位（19.7Kbps），其余沿用紧凑后缀（23.84M / 500K）——纵轴单位信息可见 */
+			const fmt = n => n >= 100 ? String(Math.round(n)) : String(Math.round(n * 100) / 100);
+			yItems.push([ L - 4, y + 3, k == 0 ? '0' : k == 6 ? fmt(nv) + nu : yLabel(nv, nu) ]);
 		}
 		if (gy) setText(gy, yItems);
 
@@ -723,7 +724,6 @@ return view.extend({
 			this.s.relay = (up && up.relay) || { exists: false, up: false };
 			/* 单活动上行：有线优先；act/mode 变化时联动节点图标、图例与曲线数据源 */
 			this.s.act = this.activeUp(up);
-			window.__tdbg = { act: this.s.act, wan: { up: this.s.wan.up, wired: this.s.wan.wired, device: this.s.wan.device, port: this.s.wan.port }, relay: { up: this.s.relay.up, device: this.s.relay.device } };
 			this.s.mode = this.s.act == 'relay' ? 'sta'
 				: (this.s.wan && this.s.wan.up && this.s.wan.mode == 'side' ? 'side' : 'wan');
 			this.paintRateLegend();
