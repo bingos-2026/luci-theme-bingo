@@ -196,11 +196,18 @@ return view.extend({
 		};
 		ssidMode.addEventListener('change', syncSsidMode);
 
-		/* 回显现状：有 STA 记录时给密码提示并回填扫描选中项 */
+		/* 回显现状：中继已配置（STA 有 SSID 且开启）时不触发扫描，直接显示既有参数；
+		 * 重新扫描/换频段仍可更换上级。未配置过才进手动模式。 */
 		if (data.on) {
-			if (data.staEnc) { /* 密码已回填，无提示行 */ }
-			if (data.staSsid) fillScan(data.staSsid); else fillScan(null);
-			if (!data.staSsid) ssidMode.value = 'manual';
+			if (data.staSsid) {
+				ssidSel.innerHTML = '';
+				ssidSel.appendChild(E('option', { value: data.staSsid },
+					[ data.staSsid + T('（当前配置）', ' (current)') ]));
+				ssidSel.value = data.staSsid;
+				scanState.textContent = T('已配置上级网络，点「重新扫描」可更换', 'Upstream configured — rescan to change');
+			} else {
+				ssidMode.value = 'manual';
+			}
 		}
 		syncSsidMode();
 		syncMode();

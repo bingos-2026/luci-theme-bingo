@@ -12,7 +12,7 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261204au';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261204aw';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -721,8 +721,9 @@ function uplinks() {
 		L.resolveDefault(callWwanStatus(), null),
 		L.resolveDefault(callIfDump(), []),
 		readFile('/proc/net/route'),
-		wlP
-	]).then(([ wanSt, wwSt, ifs, rt ]) => {
+		wlP,
+		L.resolveDefault(callWireless(), {})   /* wireless status：STA 的 ifname/iwinfo（万能中继桥 lan、旧绑 wan 的 STA 没有 wwan 接口） */
+	]).then(([ wanSt, wwSt, ifs, rt, _wl, wlSt ]) => {
 		const def = defaultRoute(rt);
 		const dev = i => i.l3_device || i.device;
 		const list = ifs || [];
@@ -731,23 +732,39 @@ function uplinks() {
 		const v6 = i => ((i['ipv6-address'] || []).find(a => !/^fe80:/i.test(a.address)) || {}).address;   // never the link-local one
 		const nets = s => Array.isArray(s.network) ? s.network : String(s.network || '').split(' ');
 
-		/* ---- 中继（STA）侧：绑定 wwan 的 STA 段（兼容旧配置绑 wan）+ wwan 接口状态 ---- */
+		/* ---- 中继（STA）侧：network 可为 wwan（经典中继）/ wan（旧热点放大）/ lan（万能中继桥接）----
+		 * 三种形态都没有独立 wwan 接口时，连接态与信号以 iwinfo assoclist 为准，地址/网关/DNS 取宿主接口。 */
 		const stas = (uci.sections('wireless', 'wifi-iface') || []).filter(s => s.mode == 'sta' && s.disabled != '1');
-		const staSec = stas.find(s => nets(s).indexOf('wwan') > -1) || stas.find(s => nets(s).indexOf('wan') > -1) || null;
+		const staSec = stas.find(s => nets(s).some(n => n == 'wwan' || n == 'wan' || n == 'lan')) || null;
 		const wwIf = list.find(i => i.interface == 'wwan');
-		/* 中继网关：wwan status 默认路由的 nexthop（DHCP 下发）；拓扑延迟探测要用 */
+		const wanIf = list.find(i => i.interface == 'wan');
+		const bridgedLan = !!(staSec && nets(staSec).indexOf('lan') > -1);
+		const bindWan = !!(staSec && nets(staSec).indexOf('wan') > -1);
+		const staIface = (() => {
+			if (!staSec) return null;
+			const rd = wlSt[staSec.device] || {};
+			return (rd.interfaces || []).find(i => (i.config || {}).mode == 'sta' && !(i.config || {}).disabled) || null;
+		})();
+		const staIfname = wwIf ? dev(wwIf) : (staIface && staIface.ifname) || null;
+		/* 中继网关：wwan 默认路由 nexthop；桥接 lan / 绑 wan 时取宿主接口的默认路由 */
 		const rt4 = ((wwSt && wwSt.route) || []).find(x => x.target == '0.0.0.0' && x.mask == 0);
+		const hostRt = i => (((i && i.route) || []).find(x => x.target == '0.0.0.0' && x.mask == 0) || {}).nexthop || null;
+		const firstDns = i => ((i && i['dns-server']) || [])[0] || null;
 		const relay = {
 			exists: !!(wwIf || staSec),
+			/* 连接态：wwan 接口在线，或 STA 已关联（assoclist 非空，sigP 异步回填） */
 			up: !!(wwSt && (wwSt.up || (wwSt['ipv4-address'] || []).length)) || !!(wwIf && wwIf.up),
-			ssid: staSec ? staSec.ssid : null,
-			proto: wwIf ? wwIf.proto : null,
-			ip: wwIf ? v4(wwIf) : null,
-			device: wwIf ? dev(wwIf) : null,   // STA 的 l3_device，速率采样/信号查询都要用
-			gw: (rt4 && rt4.nexthop && rt4.nexthop != '0.0.0.0') ? rt4.nexthop : null,
-			/* DNS：wwan status 的 dns-server 列表第一个；uptime：接口在线时长（信息区中继组展示用） */
-			dns: wwSt && (wwSt['dns-server'] || []).length ? wwSt['dns-server'][0] : null,
-			uptime: (wwSt && wwSt.uptime) || (wwIf && wwIf.uptime) || null,
+			ssid: (staIface && staIface.iwinfo && staIface.iwinfo.ssid) || (staSec && staSec.ssid) || null,
+			proto: wwIf ? wwIf.proto : (bridgedLan ? (lan && lan.proto) : (bindWan ? (wanIf && wanIf.proto) : null)),
+			ip: wwIf ? v4(wwIf) : bridgedLan ? v4(lan) : bindWan ? v4(wanIf) : null,
+			device: wwIf ? dev(wwIf) : staIfname,   /* STA 的 l3_device/无线 ifname，速率采样/信号查询都要用 */
+			gw: (rt4 && rt4.nexthop && rt4.nexthop != '0.0.0.0') ? rt4.nexthop
+				: bridgedLan ? (hostRt(lan) != '0.0.0.0' ? hostRt(lan) : null)
+				: bindWan ? hostRt(wanIf) : null,
+			/* DNS：wwan status 的 dns-server 第一个；桥接/绑 wan 时取宿主接口 */
+			dns: wwSt && (wwSt['dns-server'] || []).length ? wwSt['dns-server'][0]
+				: bridgedLan ? firstDns(lan) : bindWan ? firstDns(wanIf) : null,
+			uptime: (wwSt && wwSt.uptime) || (wwIf && wwIf.uptime) || (bridgedLan && lan && lan.uptime) || (bindWan && wanIf && wanIf.uptime) || null,
 			signal: null
 			};
 
@@ -756,7 +773,14 @@ function uplinks() {
 			relay.signal = signal;
 
 			let w;
-			if (!def) {
+			if (bridgedLan) {
+				/* 万能中继：默认路由落在 br-lan（STA 桥入 lan），不能按 side 处理；
+				 * 有线行只反映 wan 口状态（wan/wan6 已停用 → 离线）。 */
+				w = { up: !!(wanIf && wanIf.up), mode: 'wan', proto: wanIf && wanIf.proto,
+					device: wanIf && dev(wanIf), port: wanIf && dev(wanIf),
+					ip: wanIf && v4(wanIf), ip6: null, gw: null,
+					dns: (wanIf && wanIf['dns-server']) || [], uptime: wanIf && wanIf.uptime, more: [] };
+			} else if (!def) {
 				const wanIf = list.find(i => i.interface == 'wan');
 				w = wanIf ? { up: false, mode: 'wan', proto: wanIf.proto, device: dev(wanIf) } : null;
 			} else {
@@ -794,15 +818,24 @@ function uplinks() {
 			return { wan: w, relay: relay };
 		};
 
-		/* 信号：STA 接口的关联列表质量值（iwinfo assoclist，失败时保持 null） */
-		const sigP = (wwIf && dev(wwIf))
-			? L.resolveDefault(callAssoc(dev(wwIf)), []).then(l => {
+		/* 信号/连接态：STA 接口的关联列表（iwinfo assoclist）。桥接 lan / 绑 wan 的 STA 没有独立
+		 * wwan 接口，关联非空即视为在线（回填 relay.up）；有 quality 值则换算成百分比信号。 */
+		const sigP = staIfname
+			? L.resolveDefault(callAssoc(staIfname), []).then(l => {
 				const a = (l || []).find(x => x.quality_max > 0) || {};
+				if ((l || []).length) relay.up = true;
 				return a.quality_max > 0 ? Math.round(a.quality / a.quality_max * 100) : null;
 			})
 			: Promise.resolve(null);
 
-		return sigP.then(build);
+		return sigP.then(build).then(u => {
+			/* 有线口物理链路（carrier）：区分「有线口真有链路」与「wan 接口靠 STA 拉起」（WISP/旧绑
+			 * wan 形态）。home 侧据此做「有线优先」的单活动上行选择。 */
+			const wb = String((u.wan && (u.wan.port || u.wan.device)) || '').split('.')[0];
+			const cp = wb ? L.resolveDefault(readFile('/sys/class/net/' + wb + '/carrier'), null)
+				.then(c => c && String(c.data != null ? c.data : c).trim() == '1') : Promise.resolve(false);
+			return cp.then(wired => { if (u.wan) u.wan.wired = wired; return u; });
+		});
 	});
 }
 

@@ -77,22 +77,30 @@ return view.extend({
 		]);
 	},
 
+	/* 活动上行选择：有线优先（有线口有物理链路且在线），有线不通才用中继；单一上行视图 */
+	activeUp(up) {
+		const w = up && up.wan, r = (up && up.relay) || {};
+		if (w && w.up && w.wired) return 'wan';
+		if (r.up) return 'relay';
+		return null;
+	},
+
 	render([ conf, board, info, up, [ menu, wifi ], fw, wed, cc, stat, dev ]) {
 		const apps = td.flatten(menu).filter(p => p.group == 'apps' && p.path != 'admin/apps');
-		/* 多WAN 数据：up.wan 是有线侧（字段与旧 wan() 一致），up.relay 是中继侧 */
+		/* 单活动上行：up.wan 是有线侧，up.relay 是中继侧；有线优先，只有中继时才显示中继 */
 		const wan = up && up.wan;
 		const relay = (up && up.relay) || { exists: false, up: false };
-		const mode = wan && wan.up ? wan.mode : 'wan';
+		const act = this.activeUp(up);
+		const mode = act == 'relay' ? 'sta' : (wan && wan.up && wan.mode == 'side' ? 'side' : 'wan');
 		const software = td.software(menu);
 
 		this.s = {
 			inBytes: conf.rate_unit == 'byte',
 			down: new Array(N).fill(0), up: new Array(N).fill(0),
-			rdown: new Array(N).fill(0), rup: new Array(N).fill(0),   // 中继（wwan）两条曲线的采样
 			/* 每个采样点对应的真实时刻（Date.now()），横轴刻度用它显示 HH:MM:SS */
 			ts: new Array(N).fill(Date.now()),
-			last: null, lastR: null, cpu: td.cpuStat(stat), cpuPct: null, wan: wan, relay: relay, wifi: wifi || { radios: {}, aps: [] }, info: info, board: board,
-			clients: [], ping: null, apps: apps, hasWifi: !!(wifi && Object.keys(wifi.radios).length), mode: mode
+			last: null, lastDev: null, cpu: td.cpuStat(stat), cpuPct: null, wan: wan, relay: relay, wifi: wifi || { radios: {}, aps: [] }, info: info, board: board,
+			clients: [], ping: null, apps: apps, hasWifi: !!(wifi && Object.keys(wifi.radios).length), mode: mode, act: act
 		};
 
 		const fwd = Object.values(fw || {})[0] || {};
@@ -107,18 +115,10 @@ return view.extend({
 		const card = (key, cls, inner) => !td.cardOn(conf, key) ? '' : `<section class="td-card ${cls}" data-card="${key}" style="--i:${n++}">${inner}</section>`;
 		const col = c => c.length ? `<div class="td-col">${c.join('')}</div>` : '';
 
-		/* Topology follows how this box is wired: main router (upstream → this → devices) or
-		 * side router / AP, which hangs off the main router next to the other devices.
-		 * 多WAN（中继配置存在）：上级区域两行节点——有线（wan）+ 无线中继（wwan），状态各自联动。 */
+		/* 拓扑：单一上行节点——有线优先（act=='wan'），中继活动时主节点即无线（refreshSta 补 SSID） */
 		const UP = { wan: [ 'router', T('有线网络', 'Wired network') ], sta: [ 'wifi', T('无线网络', 'Wireless network') ], side: [ 'router', T('主路由', 'Main router') ] }[mode];
 		const link = (attr, tid) => `<div class="td-link"${attr}><span class="t" id="${tid}">&nbsp;</span><div class="ln"><i></i><i></i></div></div>`;
-		const nUpWire = `<div class="td-node" id="td-up-node"><div class="ic" id="td-up-icon">${icon(UP[0])}</div><b id="td-up-title">${esc(UP[1])}</b><small id="td-proto">—</small></div>`;
-		/* 中继节点：只有 relay.exists 时渲染；SSID 由 refreshSta() 异步补齐 */
-		const nUpRelay = relay.exists
-			? `<div class="td-node" id="td-up-node2"><div class="ic" id="td-up-icon2">${icon('wifi')}</div><b id="td-up-title2">${esc(relay.ssid || T('无线中继', 'Wi‑Fi relay'))}</b><small id="td-proto2">—</small></div>`
-			: '';
-		const nUp = (mode == 'side') ? nUpWire
-			: (relay.exists ? `<div class="td-up-multi">${nUpWire}${nUpRelay}</div>` : nUpWire);
+		const nUp = `<div class="td-node" id="td-up-node"><div class="ic" id="td-up-icon">${icon(UP[0])}</div><b id="td-up-title">${esc(UP[1])}</b><small id="td-proto">—</small></div>`;
 		/* 本机图标：设备含无线（有 radio）→ 无线路由器图标；纯有线 → 有线路由器图标（20261202） */
 		const meWifi = !!this.s.hasWifi;
 		const nMe = `<div class="td-node me"><div class="ic" id="td-me-icon">${icon(meWifi ? 'wifi' : 'router')}</div><b>${esc(board.hostname || 'OpenWrt')}</b><small id="td-router-role">${esc(mode == 'side' ? T('旁路由', 'Side router') : T('这台路由器', 'This router'))}</small></div>`;
@@ -133,20 +133,11 @@ return view.extend({
 			+ `<div class="td-rate boot"><small>${esc(T('本次开机', 'Since boot'))}</small><span id="td-boot">—</span></div>`;
 		const os = board.release ? `${board.release.distribution} ${board.release.version}` : 'OpenWrt';
 
-		/* 信息区：单WAN（无中继配置）沿用原有 id 不变；多WAN（中继配置存在）分「有线 / 无线中继」两组，
-		 * 各组一套 id（td-wanip-wan / td-wanip-relay …），由 paintStatic()/pingGateway() 按组写入。 */
+		/* 信息区：单一上行（旧行 id 不变），由 paintStatic() 按活动上行写入 */
 		const wanLabel = mode == 'side' ? T('本机地址', 'Address') : T('上网地址', 'WAN address');
 		const factRow = (label, id) => `<div><dt>${esc(label)}</dt><dd id="${id}">—</dd></div>`;
-		const grpHead = (name, dot) => `<div class="td-upgrp"><dt>${esc(name)}</dt><span class="td-dot" id="${dot}"></span></div>`;
-		const facts = relay.exists
-			? grpHead(T('有线', 'Wired'), 'td-upgrp-wan-dot')
-				+ factRow(wanLabel, 'td-wanip-wan') + factRow(T('网关延迟', 'Gateway latency'), 'td-ping-wan')
-				+ factRow('DNS', 'td-dns-wan') + factRow(T('已连接', 'Connected for'), 'td-wanup-wan')
-				+ grpHead(T('无线中继', 'Wi‑Fi relay'), 'td-upgrp-relay-dot')
-				+ factRow(wanLabel, 'td-wanip-relay') + factRow(T('网关延迟', 'Gateway latency'), 'td-ping-relay')
-				+ factRow('DNS', 'td-dns-relay') + factRow(T('已连接', 'Connected for'), 'td-wanup-relay')
-			: factRow(wanLabel, 'td-wanip') + factRow(T('网关延迟', 'Gateway latency'), 'td-ping')
-				+ factRow('DNS', 'td-dns') + factRow(T('已连接', 'Connected for'), 'td-wanup');
+		const facts = factRow(wanLabel, 'td-wanip') + factRow(T('网关延迟', 'Gateway latency'), 'td-ping')
+			+ factRow('DNS', 'td-dns') + factRow(T('已连接', 'Connected for'), 'td-wanup');
 
 		/* 图例：下行速度/上行速度（bit/s），实心点=下行、空心圈=上行（20261201，参考智能网关） */
 		const rateCard = card('rate', 'k-rate', `
@@ -159,8 +150,6 @@ return view.extend({
 						<g class="td-ax" id="td-chart-x"></g>
 						<path id="td-chart-wan" fill="none" style="stroke:var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
 						<path id="td-chart-wan-up" fill="none" style="stroke:var(--second)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
-						<path id="td-chart-relay" fill="none" style="stroke:var(--accent)" stroke-width="1.5" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
-						<path id="td-chart-relay-up" fill="none" style="stroke:var(--second)" stroke-width="1.5" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
 					</svg>`);
 
 		/* 路由器状态卡移入顶部行（与网络连接并排）：三个环形图 + 特性标签，存储空间并入本卡（分隔小标题之后） */
@@ -289,6 +278,7 @@ return view.extend({
 
 	paintStatic() {
 		const w = this.s.wan, r = this.s.relay || {};
+		const act = this.s.act;
 
 		/* PPPoE is terminated by this router, not by the upstream network. Keep the labels in sync
 		 * when the WAN reconnects or fails over to a different protocol. */
@@ -297,16 +287,16 @@ return view.extend({
 			/* 上级网络图标/标题固定：有线=有线路由器图标+「有线网络」（20261201，拨号态也统一文案） */
 			this.put(this.$('td-up-icon'), icon('router'));
 			this.set('td-up-title', T('有线网络', 'Wired network'));
+		} else if (this.s.mode == 'sta') {
+			this.put(this.$('td-up-icon'), icon('wifi'));
+			this.set('td-up-title', T('无线网络', 'Wireless network'));   /* refreshSta 随后补 SSID */
 		}
 		this.set('td-router-role', this.s.mode == 'side' ? T('旁路由', 'Side router') : dial ? T('本机拨号', 'PPPoE dial-up') : T('这台路由器', 'This router'));
 
-		/* 路由器→设备连接线文案改由 refreshClients() 按实际客户端接入类型写（有线/WiFi/混合） */
-
-		/* 多WAN 状态联动：总状态点=任一上行在线；有线/中继两行节点的状态点各自独立 */
-		const wanOk = !!(w && w.up), relayOk = !!r.up;
-		const ok = wanOk || relayOk, chip = this.$('td-conn-chip');
-		if (this.$('td-up-node')) this.$('td-up-node').classList.toggle('bad', !wanOk);
-		this.$('td-link-up').classList.toggle('down', !wanOk);
+		const ok = !!(w && w.up) || !!r.up;
+		const chip = this.$('td-conn-chip');
+		if (this.$('td-up-node')) this.$('td-up-node').classList.toggle('bad', !ok);
+		this.$('td-link-up').classList.toggle('down', !ok);
 		if (chip.dataset.ok != String(ok)) {
 			chip.dataset.ok = ok;
 			chip.className = ok ? 'td-chip' : 'td-chip bad';
@@ -317,66 +307,39 @@ return view.extend({
 		const lines = ((w && w.more) || []).map(u => `<p><span class="td-dot"></span><b>${esc(u.name)}</b><span>${esc([ PROTO[u.proto] || u.proto, u.ip, u.uptime && td.duration(u.uptime) ].filter(Boolean).join(' · '))}</span></p>`).join('');
 		this.put(this.$('td-lines'), lines);
 
-		/* 中继节点行：SSID/信号/状态（多WAN 第二行 + 单中继模式的主节点都在 refreshSta 里更新） */
+		/* 中继状态联动：act=='relay' 时主节点展示 SSID/信号（refreshSta） */
 		this.refreshSta();
-
-		/* 信息区写入：多WAN 分「有线/无线中继」两组（各自 id），单组沿用旧 id */
-		const multi = !!r.exists;
-		const FW = multi ? { ip: 'td-wanip-wan', ping: 'td-ping-wan', dns: 'td-dns-wan', up: 'td-wanup-wan', dot: 'td-upgrp-wan-dot' }
-		                 : { ip: 'td-wanip', ping: 'td-ping', dns: 'td-dns', up: 'td-wanup' };
-		const FR = { ip: 'td-wanip-relay', ping: 'td-ping-relay', dns: 'td-dns-relay', up: 'td-wanup-relay', dot: 'td-upgrp-relay-dot' };
-		/* 分组标题状态点：在线亮色（live），离线灰色 */
-		const dot = (id, on) => { const el = this.$(id); if (el) el.className = 'td-dot' + (on ? ' live' : ''); };
-		/* 中继组：离线时地址等显示 —/离线文案，状态点灰；网关延迟暂无探测，固定显示 — */
-		const paintRelay = () => {
-			dot(FR.dot, relayOk);
-			this.set(FR.ip, relayOk ? (r.ip || '—') : '—');
-			/* 中继网关延迟：pingGateway() 探测结果（拿不到时显示 —） */
-			this.set(FR.ping, relayOk ? (this.s.pingR || '—') : '—');
-			this.set(FR.dns, relayOk && r.dns ? r.dns : '—');
-			this.set(FR.up, relayOk && r.uptime ? td.duration(r.uptime) : relayOk ? '—' : T('离线', 'Offline'));
-		};
 
 		if (!ok) {
 			this.set('td-proto', T('没有连接', 'Not connected'));
-			if (multi) {
-				[ FW, FR ].forEach(F => { [ F.ip, F.ping, F.dns ].forEach(id => this.set(id, '—')); this.set(F.up, T('离线', 'Offline')); dot(F.dot, false); });
-			} else [ 'td-wanip', 'td-dns', 'td-wanup', 'td-ping' ].forEach(id => this.set(id, '—'));   // not the last connection's values
+			[ 'td-wanip', 'td-dns', 'td-wanup', 'td-ping' ].forEach(id => this.set(id, '—'));
 			this.set('td-lat', T('未连接', 'Offline'));
 			return;
 		}
 
-		if (!wanOk) {
-			/* 有线断、中继兜底在线：单组沿用旧行为（地址栏显示中继侧 IP）；多WAN 时有线组照常显示离线文案，中继组显示实际地址 */
-			this.set('td-proto', T('未连接', 'Disconnected'));
-			if (multi) {
-				[ FW.ip, FW.ping, FW.dns ].forEach(id => this.set(id, '—'));
-				this.set(FW.up, T('离线', 'Offline'));
-				dot(FW.dot, false);
-				paintRelay();
-			} else {
-				this.set('td-wanip', r.ip || '—');
-				this.set('td-dns', '—');
-				this.set('td-wanup', '—');
-			}
+		if (act == 'relay') {
+			/* 中继活动（有线不通/无线优先形态）：信息区整组展示中继数据 */
+			this.set('td-proto', r.signal != null ? T(`无线中继 · 信号 ${r.signal}%`, `Wi‑Fi uplink · ${r.signal}% signal`) : T('无线中继', 'Wi‑Fi uplink'));
+			this.set('td-wanip', r.ip || '—');
+			this.set('td-ping', this.s.pingR || '—');
+			this.set('td-dns', r.dns || '—');
+			this.set('td-wanup', r.uptime ? td.duration(r.uptime) : '—');
 			this.set('td-lat', T('已连接', 'Connected'));
+			this.paintTags();
 			return;
 		}
 
 		/* 上网方式 → 连接状态（用户要求：节点小字显示连接状态而非 proto 名） */
 		this.set('td-proto', this.s.mode == 'side' ? w.gw || '—' : T('已连接', 'Connected'));
-		dot(FW.dot, true);
-		this.set(FW.ip, w.ip || w.ip6 || '—');
-		this.set(FW.dns, td.dnsName(w.dns, w.gw, this.s.mode == 'side' ? T('主路由', 'Main router') : null));
-		this.set(FW.up, w.uptime ? td.duration(w.uptime) : '—');
-		if (multi) paintRelay();
+		this.set('td-wanip', w.ip || w.ip6 || '—');
+		this.set('td-dns', td.dnsName(w.dns, w.gw, this.s.mode == 'side' ? T('主路由', 'Main router') : null));
+		this.set('td-wanup', w.uptime ? td.duration(w.uptime) : '—');
 
 		this.paintTags();
 	},
 
 	/* ---------- 中继（STA）状态联动：读 uplinks() 给的 relay 数据，不再自己探测 ----------
-	 * 多WAN：更新第二行节点（td-up-node2）的 SSID、信号与在线状态；
-	 * 单中继模式（mode=='sta'）：主节点同样展示 SSID 与信号。 */
+	 * act=='relay'（中继活动）时主节点展示 SSID、信号与在线状态。 */
 	refreshSta() {
 		const r = this.s.relay || {};
 		const ssid = String(r.ssid || '');
@@ -384,13 +347,6 @@ return view.extend({
 		const sigTxt = r.up
 			? (r.signal != null ? T(`信号 ${r.signal}%`, `${r.signal}% signal`) : T('已连接', 'Connected'))
 			: T('未连接', 'Offline');
-
-		const n2 = this.$('td-up-node2');
-		if (n2) {
-			n2.classList.toggle('bad', !r.up);
-			this.set('td-up-title2', short);
-			this.set('td-proto2', sigTxt);
-		}
 
 		if (this.s.mode == 'sta') {
 			this.set('td-up-title', short);
@@ -565,18 +521,22 @@ return view.extend({
 		const now = Date.now();
 		const w = this.s.wan, r = this.s.relay || {};
 		const nd = td.netdev(devText);
-		/* Kernel flow offloading hands PPPoE downloads straight to the LAN, past the pppoe device's
-		 * counter; the port underneath still sees every frame. So take the larger of the two. */
-		const d = w && [ w.device, w.port ].map(n => nd[n]).filter(Boolean)
-			.reduce((a, b) => a ? { rx: Math.max(a.rx, b.rx), tx: Math.max(a.tx, b.tx) } : b, null);
-		/* 中继（wwan）侧：只看 STA 自己的 l3_device 计数器；不存在/未连接时记 0，曲线贴底 */
-		const dr = (r.device && r.exists) ? nd[r.device] : null;
+		/* 单活动上行采样：有线活动时看 wan 口计数器（kernel offload 时取 pppoe 与物理口较大者）；
+		 * 中继活动（有线不通/无线优先形态）时看 STA 自己的 l3_device 计数器。 */
+		const useRelay = this.s.act == 'relay';
+		const a = useRelay
+			? (r.device && r.exists ? nd[r.device] : null)
+			: (w && [ w.device, w.port ].map(n => nd[n]).filter(Boolean)
+				.reduce((x, y) => x ? { rx: Math.max(x.rx, y.rx), tx: Math.max(x.tx, y.tx) } : y, null));
+		/* 上行切换（有线↔中继）时丢弃旧计数器基线，避免切换瞬间算出假尖峰 */
+		const dkey = useRelay ? 'r:' + (r.device || '') : 'w:' + [ w && w.device, w && w.port ].filter(Boolean).join('|');
+		if (dkey !== this.s.lastDev) { this.s.last = null; this.s.lastDev = dkey; }
 
 		if (info) this.s.info = info;
 
-		if (d && this.s.last && now - this.s.last.t < 10000) {
+		if (a && this.s.last && now - this.s.last.t < 10000) {
 			const dt = Math.max(0.5, (now - this.s.last.t) / 1000);
-			const rx = Math.max(0, (d.rx - this.s.last.rx) / dt), tx = Math.max(0, (d.tx - this.s.last.tx) / dt);
+			const rx = Math.max(0, (a.rx - this.s.last.rx) / dt), tx = Math.max(0, (a.tx - this.s.last.tx) / dt);
 			this.s.down.push(rx); this.s.down.shift();
 			this.s.up.push(tx); this.s.up.shift();
 			/* 每推入一个采样点，同步记录该点的真实时刻（横轴 HH:MM:SS 用） */
@@ -589,32 +549,20 @@ return view.extend({
 			this.set('td-cur-down', `${dv} ${du}`);
 		}
 
-		if (d) this.s.last = { t: now, rx: d.rx, tx: d.tx };
-
-		/* 中继曲线采样：与有线同节奏；接口消失（切回有线）时清零并隐藏图例 */
-		if (dr && this.s.lastR && now - this.s.lastR.t < 10000) {
-			const dt = Math.max(0.5, (now - this.s.lastR.t) / 1000);
-			this.s.rdown.push(Math.max(0, (dr.rx - this.s.lastR.rx) / dt)); this.s.rdown.shift();
-			this.s.rup.push(Math.max(0, (dr.tx - this.s.lastR.tx) / dt)); this.s.rup.shift();
-		}
-		if (dr) this.s.lastR = { t: now, rx: dr.rx, tx: dr.tx };
-		else { this.s.rdown.push(0); this.s.rdown.shift(); this.s.rup.push(0); this.s.rup.shift(); }
-
-		this.paintRateLegend();
+		if (a) this.s.last = { t: now, rx: a.rx, tx: a.tx };
 
 		this.drawChart();
 
-		if (d) {
-			this.set('td-boot', this.s.mode == 'side' ? td.bytes(d.rx) : `↓ ${td.bytes(d.rx)}  ↑ ${td.bytes(d.tx)}`);
+		if (a) {
+			this.set('td-boot', this.s.mode == 'side' ? td.bytes(a.rx) : `↓ ${td.bytes(a.rx)}  ↑ ${td.bytes(a.tx)}`);
 		}
 
 		this.paintRings();
 	},
 
-	/* 实时速率卡图例：随当前上行类型切换 有线/无线（20261201）；本机节点图标随是否含无线（20261202） */
+	/* 实时速率卡图例：随活动上行类型切换 有线/无线（单活动上行，只有一条曲线对） */
 	paintRateLegend() {
-		const r = this.s.relay || {};
-		const wifi = this.s.mode == 'sta' || (r.exists && r.up);
+		const wifi = this.s.act == 'relay';
 		this.set('td-lg-main-t', wifi ? T('无线', 'Wireless') : T('有线', 'Wired'));
 		const me = this.$('td-me-icon');
 		if (me && !!this.s.hasWifi != (me.dataset.wifi == '1')) {
@@ -628,13 +576,12 @@ return view.extend({
 		const svg = this.$('td-chart');
 		if (!svg) return;
 
-		const down = this.s.down, up = this.s.up, rdown = this.s.rdown, rup = this.s.rup;
-		const hasRelay = this.s.relay && this.s.relay.exists;
+		const down = this.s.down, up = this.s.up;
 		const W = 600, H = 160, L = 46, R = 6, T_Pad = 10, B = 16;   // 留出刻度文字的边距（T_Pad=顶边距，勿用 T，避免遮蔽翻译函数）；绘图区加高让曲线占比更大
 		/* 纵轴上限：跟随当前速率 + 衰减平滑（20261201）——取最近 12 个采样（约 24 秒）峰值；
 		 * 并保留上一次上限每 tick ×0.9 缓降，突发流量过后纵轴平滑降档不跳变；
 		 * 步长细梯度 1/1.2/1.5/2/2.5/3/4/5/6/8/10，上限 = 步长 ×6。 */
-		const all = hasRelay ? down.concat(up, rdown, rup) : down.concat(up);
+		const all = down.concat(up);
 		const recent = all.slice(-12);
 		const rawMax = Math.max(1, ...recent) * 1.15;
 		/* 衰减平滑：上限只能瞬间升、缓慢降，避免突发后纵轴在 K 与 M 之间来回跳 */
@@ -702,7 +649,8 @@ return view.extend({
 				grid.appendChild(ln);
 			}
 			const [ nv, nu ] = td.rate(max * k / 6, this.s.inBytes);
-			yItems.push([ L - 4, y + 3, k == 0 ? '0' : yLabel(nv, nu) ]);
+			/* 顶部满刻度带完整单位（1.90Mbps），其余沿用紧凑后缀（23.84M / 500K）——纵轴单位信息可见 */
+			yItems.push([ L - 4, y + 3, k == 0 ? '0' : k == 6 ? yLabel(nv, nu) + nu : yLabel(nv, nu) ]);
 		}
 		if (gy) setText(gy, yItems);
 
@@ -724,13 +672,6 @@ return view.extend({
 		const set = (id, d) => { const el = g(id); if (el) el.setAttribute('d', d); };
 		set('td-chart-wan', curve(down));
 		set('td-chart-wan-up', curve(up));
-		/* 中继未启用：曲线隐藏，只留有线 */
-		[ 'td-chart-relay', 'td-chart-relay-up' ].forEach(id => {
-			const el = g(id);
-			if (!el) return;
-			el.style.display = hasRelay ? '' : 'none';
-			if (hasRelay) el.setAttribute('d', curve(id == 'td-chart-relay' ? rdown : rup));
-		});
 	},
 
 	paintRings() {
@@ -780,6 +721,12 @@ return view.extend({
 			this.s.info = info;
 			this.s.wan = up && up.wan;
 			this.s.relay = (up && up.relay) || { exists: false, up: false };
+			/* 单活动上行：有线优先；act/mode 变化时联动节点图标、图例与曲线数据源 */
+			this.s.act = this.activeUp(up);
+			window.__tdbg = { act: this.s.act, wan: { up: this.s.wan.up, wired: this.s.wan.wired, device: this.s.wan.device, port: this.s.wan.port }, relay: { up: this.s.relay.up, device: this.s.relay.device } };
+			this.s.mode = this.s.act == 'relay' ? 'sta'
+				: (this.s.wan && this.s.wan.up && this.s.wan.mode == 'side' ? 'side' : 'wan');
+			this.paintRateLegend();
 			this.greet();   // the hour, the date and the online state all change over a long session; it only writes what differs
 			this.paintWifi(wifi);
 			this.paintStatic();
@@ -790,9 +737,9 @@ return view.extend({
 	},
 
 	pingGateway() {
-		const w = this.s.wan, r = this.s.relay || {};
-		/* 多WAN：延迟写入有线组（td-ping-wan）；单组沿用旧 id */
-		const pid = this.s.relay && this.s.relay.exists ? 'td-ping-wan' : 'td-ping';
+		const w = this.s.wan;
+		/* 中继活动时不探有线网关，只探中继网关 */
+		if (this.s.act == 'relay') return this.pingRelayGateway();
 		if (!w || !w.up || !w.gw || !/^[0-9.]+$/.test(w.gw)) {
 			this.set('td-lat', w && w.up ? T('已连接', 'Connected') : T('未连接', 'Offline'));
 			return this.pingRelayGateway();   /* 有线断了也得继续探测中继网关延迟 */
@@ -804,7 +751,7 @@ return view.extend({
 			const m = String((r || {}).stdout || '').match(/time[=<]([\d.]+)/);
 			const v = m ? (+m[1] < 1 ? '<1' : Math.round(+m[1])) + ' ms' : null;
 			this.s.miss = v ? 0 : (this.s.miss || 0) + 1;
-			this.set(pid, v || T('无响应', 'No reply'));
+			this.set('td-ping', v || T('无响应', 'No reply'));
 			this.set('td-lat', v ? T('延迟 ', 'Latency ') + v : T('已连接', 'Connected'));
 		}).then(() => this.pingRelayGateway());
 	},
@@ -813,9 +760,9 @@ return view.extend({
 	 * 拓扑「路由器→上级」链路与信息区中继组都显示这个值；拿不到网关/无响应时显示 —。 */
 	pingRelayGateway() {
 		const r = this.s.relay || {};
-		if (!r.exists || !r.up || !r.gw || !/^[0-9.]+$/.test(r.gw)) {
+		if (!r.up || !r.gw || !/^[0-9.]+$/.test(r.gw)) {
 			this.s.pingR = null;
-			this.set('td-ping-relay', '—');
+			if (this.s.act == 'relay') this.set('td-ping', '—');
 			return Promise.resolve();
 		}
 		/* 网关不应答（部分上级 AP/路由）时降频重试，与有线同节奏 */
@@ -827,10 +774,11 @@ return view.extend({
 			const v = m ? (+m[1] < 1 ? '<1' : Math.round(+m[1])) + ' ms' : null;
 			this.s.pingR = v;
 			this.s.rmiss = v ? 0 : (this.s.rmiss || 0) + 1;
-			this.set('td-ping-relay', v || T('无响应', 'No reply'));
-			/* 有线断、中继兜底在线时，「路由器→上级」链路文案显示中继延迟 */
-			const w = this.s.wan;
-			if (!(w && w.up)) this.set('td-lat', v ? T('延迟 ', 'Latency ') + v : T('已连接', 'Connected'));
+			/* 中继活动时写入信息区网关延迟与链路文案；有线活动时只留探测结果 */
+			if (this.s.act == 'relay') {
+				this.set('td-ping', v || T('无响应', 'No reply'));
+				this.set('td-lat', v ? T('延迟 ', 'Latency ') + v : T('已连接', 'Connected'));
+			}
 		});
 	},
 
