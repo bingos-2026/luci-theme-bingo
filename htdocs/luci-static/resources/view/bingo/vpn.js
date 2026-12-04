@@ -3,9 +3,10 @@
 'require ui';
 'require uci';
 'require rpc';
+'require fs';
 'require bingo.common as td';
 
-/* VPN 客户端：开关 + 类型选择（PPTP/L2TP/WireGuard）+ 按模式参数 —— 网络 → VPN。
+/* VPN 客户端：开关 + 类型选择（PPTP/L2TP/WireGuard/OpenVPN）+ 按模式参数 —— 网络 → VPN。
  * 参照 TP-Link/ASUS VPN 客户端页：模式切换显隐对应参数，支持"全局代理"（默认路由走 VPN）。
  * 底层：独立 network.vpn 接口（proto=pptp/l2tp/wireguard），加入 firewall wan zone（NAT 覆盖）；
  * WireGuard peers 写 wireguard_vpn 段（route_allowed_ips 开启）。
@@ -25,11 +26,12 @@ function asList(v) {
 
 return view.extend({
 	load() {
-		return L.resolveDefault(uci.load(['network', 'firewall']), null).then(() => {
+		return L.resolveDefault(uci.load(['network', 'firewall']), null).then(() =>
+			L.resolveDefault(fs.stat('/etc/openvpn/client.ovpn'), null).then(st => {
 			const vpn = uci.get('network', 'vpn') || {};
 			const peer = (uci.sections('network', 'wireguard_vpn') || [])[0] || {};
 			/* 类型回显：vpn 段的 proto；未配置则当前无 VPN */
-			const mode = ['pptp', 'l2tp', 'wireguard'].indexOf(vpn.proto) > -1 ? vpn.proto : '';
+			const mode = ['pptp', 'l2tp', 'wireguard', 'openvpn'].indexOf(vpn.proto) > -1 ? vpn.proto : '';
 			const wanZone = (uci.sections('firewall', 'zone') || []).find(z =>
 				z.name == 'wan' && asList(z.network).indexOf('vpn') > -1);
 			/* 手动指定网段：route 段（interface=vpn），target 为 CIDR */
@@ -46,9 +48,10 @@ return view.extend({
 				routes: routes,
 				keepalive: uci.get('network', 'vpn', 'auto_reconnect') != '0',
 				/* 全局代理的还原值记录（首次使用前 wan metric 应为 10） */
-				wanMetric: uci.get('network', 'wan', 'metric') || '10'
-			};
-		});
+				wanMetric: uci.get('network', 'wan', 'metric') || '10',
+				ovpnFile: !!(st && st.size > 0)
+				};
+			}));
 	},
 
 	render(data) {
@@ -74,7 +77,8 @@ return view.extend({
 		const modeSel = mkSel('vpn-mode', data.mode || 'pptp', [
 			[ 'pptp', 'PPTP' ],
 			[ 'l2tp', 'L2TP' ],
-			[ 'wireguard', 'WireGuard' ]
+			[ 'wireguard', 'WireGuard' ],
+			[ 'openvpn', 'OpenVPN' ]
 		]);
 		const gSel = mkSel('vpn-global', data.global || 'off', [
 			[ 'on', T('全局代理（默认路由走 VPN）', 'Global (default route via VPN)') ],
@@ -120,6 +124,9 @@ return view.extend({
 			[modeSel, gSel, rtIn].forEach(el => { el.disabled = locked; });
 			pppGrp.querySelectorAll('input').forEach(el => { el.disabled = locked; });
 			wgGrp.querySelectorAll('input').forEach(el => { el.disabled = locked; });
+			ovGrp.querySelectorAll('input').forEach(el => { el.disabled = locked; });
+			const ovpBtn = document.getElementById('vpn-ov-up');
+			if (ovpBtn) ovpBtn.disabled = locked;
 		};
 
 		manualBtn.addEventListener('click', ui.createHandlerFn(this, () => {
@@ -159,6 +166,23 @@ return view.extend({
 			allowIn
 		]);
 
+		/* ---- OpenVPN：.ovpn 配置文件上传 + 可选账号（凭据写入 uci，由 proto 脚本生成 userpass 文件） ---- */
+		const ovpSt = E('span', { 'class': 'td-v6-val', id: 'vpn-ov-st' },
+			[data.ovpnFile ? '/etc/openvpn/client.ovpn' : T('未上传', 'Not uploaded')]);
+		const ovpBtn = E('button', { 'class': 'btn', 'type': 'button', id: 'vpn-ov-up', 'style': 'width:auto' },
+			[data.ovpnFile ? T('更换配置', 'Replace config') : T('上传 .ovpn 配置', 'Upload .ovpn config')]);
+		const ovGrp = E('div', { 'class': 'net-grp' }, [
+			E('div', { 'class': 'net-f' }, [E('label', {}, [T('配置文件', 'Config file')]), ovpBtn, ovpSt]),
+			fld('vpn-ov-user', T('用户名（选填）', 'Username (optional)'), data.vpn.auth_username || '', ''),
+			fld('vpn-ov-pass', T('密码（选填）', 'Password (optional)'), data.vpn.auth_password || '', '', 'password')
+		]);
+		ovpBtn.addEventListener('click', ui.createHandlerFn(this, () =>
+			ui.uploadFile('/etc/openvpn/client.ovpn').then(() => {
+				ovpSt.textContent = '/etc/openvpn/client.ovpn';
+				ovpBtn.textContent = T('更换配置', 'Replace config');
+				td.toast(T('配置文件已上传，保存后生效。', 'Config uploaded — takes effect after saving.'));
+			}).catch(() => td.toast(T('配置文件上传失败', 'Config upload failed')))));
+
 		const vpnSt = E('div', { 'class': 'net-f' }, [
 			E('label', {}, [T('连接状态', 'Connection status')]),
 			E('span', { 'class': 'td-v6-val', id: 'vpn-status-val' }, ['—'])
@@ -167,7 +191,7 @@ return view.extend({
 		const settingSec = E('section', { 'class': 'td-card td-sect' }, [
 			E('div', { 'class': 'td-head' }, [E('h2', {}, [T('VPN 设置', 'VPN settings')])]),
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'vpn-mode' }, [T('VPN 类型', 'VPN type')]), modeSel]),
-			pppGrp, wgGrp,
+			pppGrp, wgGrp, ovGrp,
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'vpn-global' }, [T('代理范围', 'Routing scope')]), gSel]),
 			rtGrp,
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'vpn-manual' }, [T('手动连接', 'Manual connect')]), manualBtn]),
@@ -187,8 +211,10 @@ return view.extend({
 			settingSec.style.display = on ? '' : 'none';
 			if (on) {
 				const isWg = modeSel.value == 'wireguard';
-				pppGrp.style.display = isWg ? 'none' : '';
+				const isOv = modeSel.value == 'openvpn';
+				pppGrp.style.display = (isWg || isOv) ? 'none' : '';
 				wgGrp.style.display = isWg ? '' : 'none';
+				ovGrp.style.display = isOv ? '' : 'none';
 				rtGrp.style.display = (gSel.value == 'manual' && !isWg) ? '' : 'none';
 				/* 提示随代理范围选项切换，始终显示；WireGuard 用「允许的网段」口径的专属提示 */
 				rtNote.textContent = (isWg ? GNOTES_WG : GNOTES)[gSel.value] || (isWg ? GNOTES_WG.off : GNOTES.off);
@@ -235,7 +261,7 @@ return view.extend({
 		return E('div', { 'class': 'td-vpn' }, [
 			E('div', { 'class': 'td-head' }, [
 				E('h1', {}, [T('VPN', 'VPN')]),
-				E('small', {}, [T('VPN 客户端：PPTP / L2TP / WireGuard。', 'VPN client: PPTP / L2TP / WireGuard.')])
+				E('small', {}, [T('VPN 客户端：PPTP / L2TP / WireGuard / OpenVPN。', 'VPN client: PPTP / L2TP / WireGuard / OpenVPN.')])
 			]),
 			E('section', { 'class': 'td-card td-sect' }, [
 				E('div', { 'class': 'td-head' }, [E('h2', {}, [T('VPN 功能', 'VPN support')])]),
@@ -256,7 +282,7 @@ return view.extend({
 				const up = !!(s && s.up);
 				const el = document.getElementById('vpn-status-val');
 				if (el) el.textContent = up
-					? T('已连接（%s）', 'Connected (%s)').replace('%s', ({ pptp: 'PPTP', l2tp: 'L2TP', wireguard: 'WireGuard' })[s.proto] || s.l3_device || 'VPN')
+					? T('已连接（%s）', 'Connected (%s)').replace('%s', ({ pptp: 'PPTP', l2tp: 'L2TP', wireguard: 'WireGuard', openvpn: 'OpenVPN' })[s.proto] || s.l3_device || 'VPN')
 					: T('未连接：请核对服务器地址与账号，或服务器暂不可达。', 'Not connected: check server address/credentials or reachability.');
 				const btn = document.getElementById('vpn-manual');
 				if (btn) {
@@ -299,7 +325,16 @@ return view.extend({
 			}
 		}
 
-		return uci.load(['network', 'firewall']).then(() => {
+		/* OpenVPN：校验配置文件已上传（未上传拒绝保存） */
+		return (mode == 'openvpn'
+			? L.resolveDefault(fs.stat('/etc/openvpn/client.ovpn'), null)
+			: Promise.resolve(true)
+		).then(st => {
+			if (mode == 'openvpn' && (!st || st.size <= 0)) {
+				td.toast(T('请先上传 .ovpn 配置文件', 'Upload the .ovpn config file first'));
+				return;
+			}
+			return uci.load(['network', 'firewall']).then(() => {
 			/* 旧的手动路由段先清（代理范围切换时重建） */
 			for (const r of uci.sections('network', 'route').filter(r => r.interface == 'vpn')) uci.remove('network', r['.name']);
 			/* firewall wan zone 加/移 vpn（list 追加=读整表 concat 重写） */
@@ -316,7 +351,7 @@ return view.extend({
 				if (!uci.get('network', 'vpn')) uci.add('network', 'interface', 'vpn');
 				uci.set('network', 'vpn', 'proto', mode);
 				/* 切协议清理不相关字段 */
-				for (const o of ['server', 'username', 'password', 'private_key', 'addresses']) uci.unset('network', 'vpn', o);
+				for (const o of ['server', 'username', 'password', 'private_key', 'addresses', 'config', 'auth_username', 'auth_password']) uci.unset('network', 'vpn', o);
 				if (mode == 'wireguard') {
 					uci.set('network', 'vpn', 'private_key', val('vpn-wg-key'));
 					uci.set('network', 'vpn', 'addresses', [ val('vpn-wg-addr') || '172.100.3.2/32' ]);
@@ -330,10 +365,15 @@ return view.extend({
 					uci.set('network', sid, 'endpoint_port', port);
 					uci.set('network', sid, 'persistent_keepalive', '25');
 					uci.set('network', sid, 'route_allowed_ips', '1');
-				} else {
+				} else if (mode == 'pptp' || mode == 'l2tp') {
 					uci.set('network', 'vpn', 'server', val('vpn-server'));
 					uci.set('network', 'vpn', 'username', val('vpn-user'));
 					uci.set('network', 'vpn', 'password', val('vpn-pass'));
+				} else if (mode == 'openvpn') {
+					uci.set('network', 'vpn', 'config', '/etc/openvpn/client.ovpn');
+					/* 账号可选：留空则 unset，proto 脚本据此决定是否带 --auth-user-pass */
+					if (val('vpn-ov-user')) uci.set('network', 'vpn', 'auth_username', val('vpn-ov-user'));
+					if (val('vpn-ov-pass')) uci.set('network', 'vpn', 'auth_password', val('vpn-ov-pass'));
 				}
 				/* 代理范围：全局=wan metric 提到 30；手动=还原 metric 并按网段加路由；仅接口=还原 */
 				if (scope == 'on') {
@@ -368,6 +408,7 @@ return view.extend({
 			}).catch(e => {
 				td.toast(T('应用失败：', 'Apply failed: ') + (e && e.message ? e.message : e));
 			});
-		});
+			});
+			});
 	}
 });

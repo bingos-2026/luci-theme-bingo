@@ -8,7 +8,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-theme-bingo
 PKG_VERSION:=1.0.21
-PKG_RELEASE:=69
+PKG_RELEASE:=70
 
 LUCI_TITLE:=Bingo — an elegant, lightweight LuCI theme
 LUCI_DESCRIPTION:=A calm, card based LuCI theme with five palettes, light/dark mode, \
@@ -27,6 +27,14 @@ PKG_MAINTAINER:=itsmaiGe <https://github.com/itsmaiGe>
 
 define Package/luci-theme-bingo/conffiles
 /etc/config/bingo
+endef
+
+define Package/luci-theme-bingo/postinst
+#!/bin/sh
+# ipk 装包会丢 root/ 下脚本的执行位（netifd proto 脚本不可执行则不被加载）
+chmod 755 "$${IPKG_INSTROOT:-}/usr/libexec/bingo-vpn-keepalive.sh" \
+	"$${IPKG_INSTROOT:-}/lib/netifd/proto/openvpn.sh" \
+	"$${IPKG_INSTROOT:-}/lib/netifd/openvpn-up.sh" 2>/dev/null
 endef
 
 define Package/luci-theme-bingo/postrm
