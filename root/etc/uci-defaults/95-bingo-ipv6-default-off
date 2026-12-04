@@ -1,0 +1,11 @@
+#!/bin/sh
+# 出厂默认：IPv6 功能默认关闭（wan6 disabled）。
+# 仅首次初始化执行一次（/etc/bingo/ipv6-default-done 标记），避免升级时覆盖用户开启的 IPv6。
+[ -f /etc/bingo/ipv6-default-done ] && exit 0
+if uci -q get network.wan6 >/dev/null; then
+	uci -q set network.wan6.disabled='1'
+	uci -q commit network
+fi
+mkdir -p /etc/bingo
+touch /etc/bingo/ipv6-default-done
+exit 0

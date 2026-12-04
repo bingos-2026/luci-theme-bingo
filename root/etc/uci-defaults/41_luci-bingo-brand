@@ -1,0 +1,11 @@
+#!/bin/sh
+# 侧栏品牌文案（与主机名解耦）：默认品牌 Immortalwrt，存于 bingo.main.brand。
+# /etc/config/bingo 是持久配置，此脚本只在 brand 缺失（首次安装）时写入，
+# 不覆盖用户后续在配置里修改过的品牌文案。
+
+if ! uci -q get bingo.main.brand >/dev/null; then
+	uci -q set bingo.main.brand='Immortalwrt'
+	uci commit bingo
+fi
+
+exit 0

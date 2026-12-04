@@ -1,0 +1,30 @@
+#!/bin/sh
+# 出厂设备名规则：产品型号_MAC地址后四位（例如 WR1811KJ-A1B2）。
+# 仅当当前主机名仍是默认值（ImmortalWrt / OpenWrt）时才改写，
+# 避免覆盖用户在“系统 → 主机名”里自定义的名字。
+
+# 型号：优先 /tmp/sysinfo/model，缺失时回退设备树，并去掉结尾的 null 字符。
+model="$(cat /tmp/sysinfo/model 2>/dev/null)"
+[ -n "$model" ] || model="$(tr -d '\0' < /proc/device-tree/model 2>/dev/null)"
+
+# MAC：取 eth0 的地址，去冒号，取后 4 位并大写。
+mac4="$(sed -n 's/[^:]*:\([^:]*\):\([^:]*\):\([^:]*\):\([^:]*\):\([^:]*\).*/\4\5/p' /sys/class/net/eth0/address 2>/dev/null | tr -d ':' | tr 'a-f' 'A-F')"
+[ -n "$mac4" ] || exit 0
+
+# 组合主机名，非法字符（字母数字、连字符、点以外的）统一替换为连字符。
+hostname="${model}-${mac4}"
+hostname="$(printf '%s' "$hostname" | tr -c 'A-Za-z0-9.-' '-')"
+
+# 去掉首尾可能残留的连字符，避免产生空段。
+hostname="$(printf '%s' "$hostname" | sed -e 's/^-*//' -e 's/-*$//')"
+[ -n "$hostname" ] || exit 0
+
+current="$(uci -q get system.@system[0].hostname)"
+case "$current" in
+	ImmortalWrt|OpenWrt|"")
+		uci set system.@system[0].hostname="$hostname"
+		uci commit system
+	;;
+esac
+
+exit 0

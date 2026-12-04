@@ -1,0 +1,373 @@
+'use strict';
+'require view';
+'require ui';
+'require uci';
+'require rpc';
+'require bingo.common as td';
+
+/* 中继页 v2 —— Wi-Fi 组第二个子页（20261124 需求定稿）：
+ * 1) 中继开关 = td-switch 点一下开/关；
+ * 2) 工作模式套用「工作模式」页（mode.js）的万能中继 / 热点放大语义：
+ *    - 万能中继：STA 具名段 wireless.mode_sta 桥入 lan（Client+AP），
+ *      wan/wan6 disabled，lan proto=dhcp（静态字段留存）或手动静态，DHCP 服务关；
+ *    - 热点放大：mode_sta 并入 wan 走 NAT（有线 WAN 保留兜底），lan 静态，DHCP 服务开。
+ *    与 mode.js 共用 wireless.mode_sta 具名段与 bingo.mode.cur 模式记忆，两边页面互认。
+ *    旧版 wifi_relay_sta/ap + relay_wwan 段在 apply 时幂等清理。
+ * 关闭中继 = 还原路由态：mode_sta disabled、wan/wan6 启用、lan 静态恢复、DHCP 服务开。
+ * STA 密码语义沿用 mode.js：留空且 SSID 未变 = 保持现有 key；切了 SSID 留空 = 开放网。 */
+
+const T = td.T, esc = td.esc;
+const callScan = rpc.declare({ object: 'iwinfo', method: 'scan', params: ['device'], expect: { '': {} } });
+const callWlStatus = rpc.declare({ object: 'network.wireless', method: 'status', expect: { '': {} } });
+const callAssoc = rpc.declare({ object: 'iwinfo', method: 'assoclist', params: ['device'], expect: { results: [] } });
+
+const STA = 'mode_sta';
+/* 旧版中继遗留段（幂等清理） */
+const LEGACY = ['wifi_relay_sta', 'wifi_relay_ap', 'relay_wwan'];
+const LEGACY_FW = ['relaywwan', 'fwd_relaywwan'];
+
+function asList(v) { return Array.isArray(v) ? v : (v ? String(v).split(/\s+/) : []); }
+function radios() {
+	const m = {};
+	for (const r of uci.sections('wireless', 'wifi-device'))
+		if (r.band == '2g') m['2g'] = r['.name'];
+		else if (r.band == '5g') m['5g'] = r['.name'];
+	return m;
+}
+
+return view.extend({
+	load() {
+		return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo']), null).then(() => {
+			const sta = uci.get('wireless', STA) || {};
+			const on = !!sta['.name'] && sta.disabled != '1';
+			let mode = uci.get('bingo', 'mode', 'cur') || '';
+			if (mode != 'relay' && mode != 'wisp')
+				mode = (asList(sta.network).indexOf('wan') > -1) ? 'wisp' : 'relay';
+			return {
+				on: on,
+				mode: (on ? mode : (uci.get('bingo', 'mode', 'cur') == 'wisp' ? 'wisp' : 'relay')),
+				band: (sta.device == 'radio0') ? 'radio0' : 'radio1',
+				staSsid: sta.ssid || '',
+				staEnc: (sta.encryption && sta.encryption != 'none') ? true : false,
+				lan: uci.get('network', 'lan') || {},
+				wan: uci.get('network', 'wan') || {}
+			};
+		});
+	},
+
+	render(data) {
+		const self = this;
+
+		/* ---- 中继开关 ---- */
+		const onSw = (() => {
+			const btn = E('button', { 'class': 'td-switch', 'type': 'button', 'role': 'switch', 'aria-checked': data.on ? 'true' : 'false' });
+			const paint = () => btn.setAttribute('aria-checked', btn.classList.contains('on') ? 'true' : 'false');
+			btn.addEventListener('click', () => { btn.classList.toggle('on'); paint(); });
+			if (data.on) btn.classList.add('on');
+			paint();
+			return { btn: btn, get: () => btn.classList.contains('on') };
+		})();
+		const st = E('div', { 'class': 'net-f' }, [
+			E('label', {}, [T('连接状态', 'Status')]),
+			E('span', { 'class': 'td-v6-val', id: 'rl-status' }, [data.on ? '—' : T('未开启', 'Off')])
+		]);
+
+		/* ---- 中继参数（工作模式套用 mode.js 的万能中继/热点放大） ---- */
+		const md = E('select', { id: 'rl-mode', 'class': 'net-i' }, [
+			E('option', { value: 'relay' }, [T('万能中继（桥入上级网络，本机从上级取 IP）', 'Repeater (bridged into upstream)')]),
+			E('option', { value: 'wisp' }, [T('热点放大（无线当 WAN 走 NAT，路由照常）', 'WISP (wireless WAN with NAT)')])
+		]);
+		md.value = data.mode;
+
+		const band = E('select', { id: 'rl-band', 'class': 'net-i' }, [
+			E('option', { value: 'radio0' }, [T('2.4G', '2.4 GHz')]),
+			E('option', { value: 'radio1' }, [T('5G', '5 GHz')])
+		]);
+		band.value = data.band;
+
+		const ssidMode = E('select', { id: 'rl-ssid-mode', 'class': 'net-i' }, [
+			E('option', { value: 'scan' }, [T('扫描选择', 'Pick from scan')]),
+			E('option', { value: 'manual' }, [T('手动输入', 'Enter manually')])
+		]);
+		const ssidSel = E('select', { id: 'rl-ssid', 'class': 'net-i' });
+		const ssidManual = E('input', { id: 'rl-ssid-manual', 'class': 'net-i', type: 'text',
+			value: data.staSsid, placeholder: T('上级 Wi-Fi 名称（手动填写）', 'Upstream SSID (manual)') });
+		const pass = E('input', { id: 'rl-pass', 'class': 'net-i', type: 'password', value: '' });
+		td.pwdEye(pass);
+		const passHint = E('span', { 'class': 'md-hint', id: 'rl-pass-hint' });
+
+		const scanBtn = E('button', { 'class': 'btn', 'type': 'button' }, [T('重新扫描', 'Rescan')]);
+		const scanState = E('span', { 'class': 'md-hint', id: 'rl-scan-state' });
+
+		/* 接口地址：万能中继落在 LAN，热点放大落在 WAN（与 mode.js 同口径） */
+		const ifMode = E('select', { id: 'rl-if-mode', 'class': 'net-i' }, [
+			E('option', { value: 'auto' }, [T('自动获取（DHCP）', 'Automatic (DHCP)')]),
+			E('option', { value: 'static' }, [T('手动指定（Static）', 'Manual (Static IP)')])
+		]);
+		ifMode.value = 'auto';
+		const ifIp = E('input', { id: 'rl-if-ip', 'class': 'net-i', type: 'text', placeholder: T('如 192.168.10.88', 'e.g. 192.168.10.88') });
+		const ifMask = E('input', { id: 'rl-if-mask', 'class': 'net-i', type: 'text', value: '255.255.255.0' });
+		const ifGw = E('input', { id: 'rl-if-gw', 'class': 'net-i', type: 'text', placeholder: T('网关（选填，万能中继）', 'Gateway (optional, repeater)') });
+		const ifFields = E('div', { 'class': 'net-grp', id: 'rl-if-fields' }, [
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-if-ip' }, [T('IP 地址', 'IPv4 address')]), ifIp]),
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-if-mask' }, [T('子网掩码', 'Subnet mask')]), ifMask]),
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-if-gw' }, [T('网关', 'Gateway')]), ifGw])
+		]);
+		const syncIfMode = () => { ifFields.style.display = (ifMode.value == 'static') ? '' : 'none'; };
+		ifMode.addEventListener('change', syncIfMode);
+
+		const note = E('p', { 'class': 'md-note', id: 'rl-note' });
+		const fillIf = () => {
+			const sec = (md.value == 'wisp') ? data.wan : data.lan;
+			ifMode.value = (sec.proto == 'static') ? 'static' : 'auto';
+			ifIp.value = sec.ipaddr || '';
+			ifMask.value = sec.netmask || '255.255.255.0';
+			ifGw.value = sec.gateway || '';
+			syncIfMode();
+		};
+		const relayNote = T('本机桥接入上级网络：本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。接口地址选「自动」由上级分配，选「手动」填上级网段的地址。地址变化后请按新地址重新登录管理页。', 'Bridges into the upstream network: local Wi-Fi names stay unchanged and the built-in DHCP server is off. Pick "Automatic" to get an address from upstream, or "Manual" to enter one in the upstream subnet. Sign in at the new address if it changes.');
+		const wispNote = T('无线信号作为 WAN 上联走 NAT，路由 / DHCP / Wi-Fi 功能照常；WAN 口插线时作为备用上行。接口地址默认由上级自动分配，也可手动指定上级网段的静态地址。', 'The wireless link becomes the WAN uplink behind NAT; routing, DHCP and Wi-Fi keep working. A cable on the WAN port acts as a fallback uplink.');
+		const syncMode = () => {
+			note.textContent = (md.value == 'wisp') ? wispNote : relayNote;
+			fillIf();
+		};
+		md.addEventListener('change', syncMode);
+
+		/* ---- SSID 扫描（空下拉自动扫；带空值占位，避免隐式替用户选网） ---- */
+		const initialSsid = data.staSsid;
+		const fillScan = (keepSsid) => {
+			scanState.textContent = T('扫描中…', 'Scanning…');
+			L.resolveDefault(callScan(band.value), {}).then(res => {
+				const list = (res && res.results) || [];
+				const prev = ssidSel.value;
+				ssidSel.innerHTML = '';
+				ssidSel.appendChild(E('option', { value: '' }, [T('请扫描后选择', 'Scan and pick')]));
+				for (const r of list) {
+					if (!r.ssid) continue;
+					ssidSel.appendChild(E('option', { value: r.ssid },
+						[ r.ssid + '  (' + (r.signal != null ? r.signal + ' dBm' : '?') +
+						  (r.channel != null ? ', ch ' + r.channel : '') + ')' ]));
+				}
+				scanState.textContent = list.length
+					? T('共 ' + list.length + ' 个网络', list.length + ' networks found')
+					: T('未扫到网络，请重扫或改用手动输入', 'No networks found — rescan or enter manually');
+				const keep = keepSsid || prev;
+				if (keep) for (const o of ssidSel.options) if (o.value == keep) ssidSel.value = keep;
+			});
+		};
+		band.addEventListener('change', () => { pass.value = ''; fillScan(null); });
+		scanBtn.addEventListener('click', () => { pass.value = ''; fillScan(null); });
+
+		const scanRow = E('div', { 'class': 'net-f', id: 'rl-ssid-row' }, [
+			E('label', { 'for': 'rl-ssid' }, [T('上级网络', 'Upstream network')]),
+			ssidSel, scanBtn, scanState
+		]);
+		const manRow = E('div', { 'class': 'net-f', id: 'rl-ssid-manual-row' }, [
+			E('label', { 'for': 'rl-ssid-manual' }, [T('上级网络', 'Upstream network')]),
+			ssidManual
+		]);
+
+		const syncSsidMode = () => {
+			const scan = ssidMode.value == 'scan';
+			scanRow.style.display = scan ? '' : 'none';
+			manRow.style.display = scan ? 'none' : '';
+		};
+		ssidMode.addEventListener('change', syncSsidMode);
+
+		/* 回显现状：有 STA 记录时给密码提示并回填扫描选中项 */
+		if (data.on) {
+			if (data.staEnc) passHint.textContent = T('留空保持现有密码', 'Leave empty to keep the current password');
+			if (data.staSsid) fillScan(data.staSsid); else fillScan(null);
+			if (!data.staSsid) ssidMode.value = 'manual';
+		}
+		syncSsidMode();
+		syncMode();
+
+		/* 开关联动：显示/隐藏参数卡 */
+		const settingSec = E('section', { 'class': 'td-card td-sect', id: 'rl-setting' }, [
+			E('div', { 'class': 'td-head' }, [E('h2', {}, [T('中继参数', 'Relay settings')])]),
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-mode' }, [T('工作模式', 'Work mode')]), md]),
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-band' }, [T('上级频段', 'Upstream band')]), band]),
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-ssid-mode' }, [T('SSID 方式', 'SSID source')]), ssidMode]),
+			scanRow,
+			manRow,
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-pass' }, [T('Wi-Fi 密码', 'Wi-Fi password')]), pass, passHint]),
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'rl-if-mode' }, [T('接口地址', 'Interface address')]), ifMode]),
+			ifFields,
+			note
+		]);
+		const syncOn = () => {
+			const on = onSw.get();
+			settingSec.style.display = on ? '' : 'none';
+			if (on && !ssidSel.options.length) fillScan(null);
+		};
+		onSw.btn.addEventListener('click', syncOn);
+		syncOn();
+
+		const applyBtn = E('button', { 'class': 'btn primary large', 'style': 'margin-top:14px' }, [T('保存并应用', 'Save and apply')]);
+		applyBtn.addEventListener('click', ui.createHandlerFn(this, 'apply'));
+		this._ctx = { onSw: onSw, md: md, band: band, ssidMode: ssidMode, pass: pass, initialSsid: initialSsid };
+
+		return E('div', { 'class': 'td-relay' }, [
+			E('div', { 'class': 'td-head' }, [
+				E('h1', {}, [T('中继', 'Relay')]),
+				E('small', {}, [T('把现有 Wi-Fi 信号放大扩展。万能中继桥入上级网络，热点放大走 NAT 放大。', 'Extend an existing Wi-Fi: Repeater bridges into the upstream network; WISP relays behind NAT.')])
+			]),
+			E('section', { 'class': 'td-card td-sect' }, [
+				E('div', { 'class': 'net-f' }, [E('label', {}, [T('中继开关', 'Relay switch')]), onSw.btn]),
+				st
+			]),
+			settingSec, applyBtn,
+			E('div', { id: 'rl-result' })
+		]);
+	},
+
+	async _report() {
+		return new Promise(res => setTimeout(res, 8000)).then(() =>
+			L.resolveDefault(callWlStatus(), {}).then(async s => {
+				const el = document.getElementById('rl-status');
+				if (!el) return;
+				let staIf = '';
+				for (const r in s) for (const i of (s[r].interfaces || []))
+					if (i.section == STA && (i.config || {}).mode == 'sta') staIf = i.ifname || '';
+				let sta = false;
+				if (staIf) {
+					const al = await L.resolveDefault(callAssoc(staIf), []);
+					sta = (al || []).length > 0;
+				}
+				el.textContent = sta ? T('已连接上级网络，中继运行中。', 'Connected to upstream.') : T('未连上上级，请检查名称/密码。', 'Not connected — check SSID/key.');
+			}));
+	},
+
+	apply() {
+		const ctx = this._ctx;
+		const on = ctx.onSw.get();
+		const md = ctx.md.value;
+
+		/* 旧版遗留段幂等清理 */
+		const cleanLegacy = () => {
+			for (const s of LEGACY) if (uci.get('wireless', s)) uci.remove('wireless', s);
+			for (const s of LEGACY_FW) if (uci.get('firewall', s)) uci.remove('firewall', s);
+			if (uci.get('network', 'relay_wwan')) uci.remove('network', 'relay_wwan');
+		};
+
+		if (on) {
+			const manual = ctx.ssidMode.value == 'manual';
+			const ssidEl = document.getElementById(manual ? 'rl-ssid-manual' : 'rl-ssid');
+			const ssid = ((ssidEl && ssidEl.value) || '').trim();
+			if (!ssid) { td.toast(T('请扫描选择或手动填写上级 Wi-Fi 名称', 'Pick or enter the upstream SSID')); return; }
+		}
+
+		return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo', 'firewall']), null).then(() => {
+			const rd = radios();
+			if (!rd['2g'] || !rd['5g']) { td.toast(T('无线频段缺失，无法配置中继')); return; }
+
+			/* STA 具名段（与 mode.js 共用 mode_sta） */
+			const staWrite = (network) => {
+				if (!uci.get('wireless', STA)) uci.add('wireless', 'wifi-iface', STA);
+				uci.set('wireless', STA, 'device', ctx.band.value);
+				uci.set('wireless', STA, 'mode', 'sta');
+				uci.set('wireless', STA, 'network', network);
+				uci.set('wireless', STA, 'disabled', '0');
+				const manual = ctx.ssidMode.value == 'manual';
+				const ssidEl = document.getElementById(manual ? 'rl-ssid-manual' : 'rl-ssid');
+				const ssid = ((ssidEl && ssidEl.value) || '').trim();
+				uci.set('wireless', STA, 'ssid', ssid);
+				const key = ctx.pass.value;
+				if (key) {
+					uci.set('wireless', STA, 'encryption', 'psk2');
+					uci.set('wireless', STA, 'key', key);
+				} else if (ssid != ctx.initialSsid) {
+					/* 切了 SSID 又留空 = 上级是开放网 */
+					uci.set('wireless', STA, 'encryption', 'none');
+					uci.unset('wireless', STA, 'key');
+				}
+			};
+
+			const wanOn = (name, onv) => uci.set('network', name, 'disabled', onv ? '0' : '1');
+			/* 模式记忆：bingo.mode 段缺省时创建（与 mode.js 互通） */
+			const modeMemo = (m) => {
+				if (!uci.get('bingo', 'mode')) uci.add('bingo', 'net', 'mode');
+				uci.set('bingo', 'mode', 'cur', m);
+			};
+			const ports = (list) => uci.set('network', '@device[0]', 'ports', list);
+			/* LAN 静态口径：只改 proto 不删 ipaddr/netmask 字段（切回路由/AP 即恢复） */
+			const lanStatic = () => {
+				uci.set('network', 'lan', 'proto', 'static');
+				uci.set('network', 'lan', 'ipaddr', uci.get('network', 'lan', 'ipaddr') || '192.168.1.1');
+				uci.set('network', 'lan', 'netmask', uci.get('network', 'lan', 'netmask') || '255.255.255.0');
+				uci.unset('network', 'lan', 'gateway');
+				uci.set('dhcp', 'lan', 'ignore', '0');
+				uci.set('dhcp', 'lan', 'ra', 'server');
+				uci.set('dhcp', 'lan', 'ra_slaac', '1');
+			};
+
+			cleanLegacy();
+			if (!on) {
+				/* 关闭：STA 停用 + 还原路由态 */
+				if (uci.get('wireless', STA)) uci.set('wireless', STA, 'disabled', '1');
+				ports([ 'lan1', 'lan2' ]);
+				wanOn('wan', true); wanOn('wan6', true);
+				lanStatic();
+				modeMemo('router');
+			} else if (md == 'relay') {
+				staWrite('lan');
+				ports([ 'lan1', 'lan2' ]);
+				wanOn('wan', false); wanOn('wan6', false);
+				if (document.getElementById('rl-if-mode').value == 'static') {
+					const ip = document.getElementById('rl-if-ip').value.trim();
+					if (!ip) { td.toast(T('请填写桥接口 IP 地址', 'Please enter the bridge interface IP')); return; }
+					uci.set('network', 'lan', 'proto', 'static');
+					uci.set('network', 'lan', 'ipaddr', ip);
+					uci.set('network', 'lan', 'netmask', document.getElementById('rl-if-mask').value.trim() || '255.255.255.0');
+					const gw = document.getElementById('rl-if-gw').value.trim();
+					if (gw) uci.set('network', 'lan', 'gateway', gw); else uci.unset('network', 'lan', 'gateway');
+				} else {
+					uci.unset('network', 'lan', 'ipaddr');
+					uci.unset('network', 'lan', 'netmask');
+					uci.unset('network', 'lan', 'gateway');
+					uci.set('network', 'lan', 'proto', 'dhcp');
+				}
+				uci.set('dhcp', 'lan', 'ignore', '1');
+				uci.set('dhcp', 'lan', 'ra', 'disabled');
+				modeMemo('relay');
+			} else {
+				staWrite('wan');
+				ports([ 'lan1', 'lan2' ]);
+				wanOn('wan', true); wanOn('wan6', true);
+				if (document.getElementById('rl-if-mode').value == 'static') {
+					const ip = document.getElementById('rl-if-ip').value.trim();
+					const gw = document.getElementById('rl-if-gw').value.trim();
+					if (!ip || !gw) { td.toast(T('请填写 IP 地址和网关', 'Please enter the IPv4 address and gateway')); return; }
+					uci.set('network', 'wan', 'proto', 'static');
+					uci.set('network', 'wan', 'ipaddr', ip);
+					uci.set('network', 'wan', 'netmask', document.getElementById('rl-if-mask').value.trim() || '255.255.255.0');
+					uci.set('network', 'wan', 'gateway', gw);
+				} else {
+					uci.set('network', 'wan', 'proto', 'dhcp');
+					uci.unset('network', 'wan', 'ipaddr');
+					uci.unset('network', 'wan', 'netmask');
+					uci.unset('network', 'wan', 'gateway');
+				}
+				lanStatic();
+				modeMemo('wisp');
+			}
+
+			return uci.save().then(() => uci.apply(150, false)).then(() => {
+				document.getElementById('rl-result').innerHTML =
+					'<div class="alert-message info"><h4>' + esc(
+						on
+						? (md == 'relay'
+							? T('已开启中继（万能中继）。本机地址改由上级分配，若页面失联请用上级路由的客户端列表找到新地址。', 'Repeater enabled. This device now gets its address from upstream — if the page disconnects, find the new address in the upstream client list.')
+							: T('已开启中继（热点放大），无线作为 WAN 走 NAT。', 'WISP enabled — the wireless link is the WAN uplink behind NAT.'))
+						: T('已关闭中继，网络恢复路由模式。', 'Relay disabled; back to router mode.')
+					) + '</h4></div>';
+				if (on) return this._report();
+				else {
+					const el = document.getElementById('rl-status');
+					if (el) el.textContent = T('未开启', 'Off');
+				}
+			}).catch(e => td.toast(T('应用失败：', 'Apply failed: ') + (e && e.message ? e.message : e)));
+		});
+	}
+});

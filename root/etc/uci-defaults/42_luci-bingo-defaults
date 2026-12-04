@@ -1,0 +1,28 @@
+#!/bin/sh
+# 出厂默认：管理 192.168.1.1 root/admin；WiFi 默认开启，
+# SSID=Openwrt-2.4G / Openwrt-5G，密码 9876543210（psk2）。
+# 注意：直接改写 config_generate 生成的 default_* wifi-iface 段，
+# 不新建段（否则重复 AP）。
+( echo admin; sleep 1; echo admin ) | passwd root >/dev/null 2>&1
+uci -q set network.lan.ipaddr='192.168.1.1'
+uci -q set network.lan.netmask='255.255.255.0'
+uci commit network
+[ -f /etc/config/wireless ] || /bin/wifi config
+for s in $(uci show wireless | sed -n "s/^wireless\.\([^.=]*\)=wifi-iface$/\1/p"); do
+	r=$(uci -q get wireless.$s.device)
+	band=$(uci -q get wireless.$r.band)
+	case "$band" in
+		5g|6g) sid=Openwrt-5G ;;
+		*)     sid=Openwrt-2.4G ;;
+	esac
+	uci set wireless.$s.ssid=$sid
+	uci set wireless.$s.encryption='psk2'
+	uci set wireless.$s.key='9876543210'
+	uci set wireless.$s.mode='ap'
+done
+# radio 强制启用
+for r in $(uci show wireless | sed -n "s/^wireless\.\([^.=]*\)=wifi-device$/\1/p"); do
+	uci -q set wireless.$r.disabled='0'
+done
+uci commit wireless
+exit 0

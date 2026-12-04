@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- BingOS 横版组合标 v2（深色/渐变玻璃背景用，白色字）
+     图标 v2：修复上碗内孔封死问题，motif 在 512 坐标系中心(256,256)，scale 0.586 后落位于 150 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" width="900" height="300">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5457E8"/>
+      <stop offset="1" stop-color="#8C8EF2"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="300" height="300" rx="70" fill="url(#bg)"/>
+  <g transform="scale(0.586)" fill="none" stroke="#FFFFFF" stroke-width="42" stroke-linecap="round">
+    <rect x="195" y="86" width="42" height="340" rx="21" fill="#FFFFFF" stroke="none"/>
+    <path d="M 216 106 A 70 70 0 0 1 216 246"/>
+    <path d="M 216 246 A 80 80 0 0 1 216 406"/>
+  </g>
+  <text x="360" y="204" font-family="Ubuntu Sans" font-weight="600" font-size="150"
+        letter-spacing="-2" fill="#FFFFFF">BingOS</text>
+</svg>

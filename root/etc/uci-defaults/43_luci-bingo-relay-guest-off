@@ -1,0 +1,14 @@
+#!/bin/sh
+# 出厂默认：中继/访客网络 关闭（清理一切遗留段，保证全新出厂即关）
+for s in wifi_relay_sta wifi_relay_ap wifi_guest2g wifi_guest5g; do
+	uci -q delete wireless.$s
+done
+uci -q delete network.guest
+uci -q delete dhcp.guest
+uci -q delete firewall.guest
+uci -q delete firewall.fwd_guest
+uci commit wireless 2>/dev/null
+uci commit network 2>/dev/null
+uci commit dhcp 2>/dev/null
+uci commit firewall 2>/dev/null
+exit 0

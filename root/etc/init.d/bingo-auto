@@ -1,0 +1,35 @@
+#!/bin/sh /etc/rc.common
+# Bingo 频谱自动优化定时调度：按 bingo.specauto.time 写入/移除 crontab 条目
+
+START=99
+SCRIPT="/usr/libexec/bingo-auto.sh"
+
+cron_time() {
+	local t
+	t="$(uci -q get bingo.specauto.time)"
+	[ -n "$t" ] || t="03:00"
+	echo "$t" | awk -F: '{print $2" "$1}'
+}
+
+sync_cron() {
+	local line time
+	time="$(cron_time)"
+	line="$time $SCRIPT"
+	touch /etc/crontabs/root
+	sed -i "\#$SCRIPT#d" /etc/crontabs/root
+	[ "$(uci -q get bingo.specauto.enabled)" = "1" ] && echo "$line" >> /etc/crontabs/root
+	/etc/init.d/cron restart
+}
+
+start() {
+	sync_cron
+}
+
+stop() {
+	sed -i "\#$SCRIPT#d" /etc/crontabs/root 2>/dev/null
+	/etc/init.d/cron restart
+}
+
+restart() {
+	sync_cron
+}

@@ -1,0 +1,124 @@
+#!/bin/sh
+# 应用管理 helper：软件源切换 / 已装应用列表 / 搜索 / 安装 / 卸载 / 刷新源列表。
+# acl.d 只对该脚本放行 file.exec，不开放裸 opkg/任意命令。
+# 用法: bingo-pkg.sh feeds|setfeed|installed|search|install|remove|update [参数]
+
+FEEDS=/etc/opkg/distfeeds.conf
+TARGET_DIR=targets/ramips/mt7621/packages
+ARCH_DIR=packages/mipsel_24kc
+
+# 生成一份 distfeeds：$1=基础地址（到 releases/<版本> 为止，不含尾斜杠）
+write_feeds() {
+	base="${1%/}"
+	[ -n "$base" ] || return 1
+	cp "$FEEDS" "${FEEDS}.bak" 2>/dev/null
+	{
+		echo "src/gz bingo_core $base/$TARGET_DIR"
+		echo "src/gz bingo_base $base/$ARCH_DIR/base"
+		echo "src/gz bingo_luci $base/$ARCH_DIR/luci"
+		echo "src/gz bingo_packages $base/$ARCH_DIR/packages"
+		echo "src/gz bingo_routing $base/$ARCH_DIR/routing"
+		echo "src/gz bingo_telephony $base/$ARCH_DIR/telephony"
+	} > "$FEEDS"
+	# 源档位直接经 uci CLI 落盘（Web 端 uci/apply 对无 init 脚本的配置段会 ubus 超时 code 5）
+	uci -q set bingo.pkg=pkgset
+	uci -q set bingo.pkg.source="$mode"
+}
+
+case "$1" in
+feeds)
+	# ===TYPE=== 行输出当前源档位识别（immortalwrt/openwrt/custom），随后原样输出源文件
+	echo "===TYPE==="
+	if grep -q downloads.openwrt.org "$FEEDS" 2>/dev/null; then
+		echo openwrt
+	elif grep -qE 'immortalwrt|vsean' "$FEEDS" 2>/dev/null; then
+		echo immortalwrt
+	else
+		echo custom
+	fi
+	echo "===FEEDS==="
+	cat "$FEEDS" 2>/dev/null
+	;;
+setfeed)
+	mode="$2"; url="$3"
+	case "$mode" in
+	immortalwrt) write_feeds "https://downloads.immortalwrt.org/releases/24.10.6" || exit 1 ;;
+	openwrt)     write_feeds "https://downloads.openwrt.org/releases/24.10.6" || exit 1 ;;
+	custom)      write_feeds "$url" || exit 1 ;;
+	*) echo "bad mode"; exit 1 ;;
+	esac
+	uci -q commit bingo
+	if [ "$mode" = "custom" ]; then uci -q set bingo.pkg.url="$url"; else uci -q delete bingo.pkg.url 2>/dev/null; fi
+	uci -q commit bingo
+	echo "OK: $(cat "$FEEDS" | head -1)"
+	;;
+installed)
+	opkg list-installed 2>/dev/null | grep -E '^luci-app-' || true
+	;;
+search)
+	kw="$(printf '%s' "$2" | tr -cd 'A-Za-z0-9_-')"
+	[ -n "$kw" ] || { echo 'empty keyword'; exit 1; }
+	opkg list 2>/dev/null | grep -E "^luci-app-.*$kw" | head -80 || true
+	;;
+install)
+	[ -n "$2" ] || exit 1
+	opkg install "$2" 2>&1 | tail -30
+	;;
+put)
+	# 分块上传：put <安全文件名> <base64块>，解码后追加到 /tmp/bingo_up_<名>
+	# 设备无 base64 工具（busybox 亦无该 applet），用纯 awk 解码（已实测二进制逐字节一致）
+	name="$(printf '%s' "$2" | tr -cd 'A-Za-z0-9._-')"
+	[ -n "$name" ] || { echo 'bad name'; exit 1; }
+	[ -f "/tmp/bingo_up_$name" ] || : > "/tmp/bingo_up_$name"
+	printf '%s' "$3" | awk 'BEGIN{
+		b="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+		for(i=1;i<=length(b);i++) T[substr(b,i,1)]=i-1;
+		T["="]=0;
+	}{
+		s=$0; gsub(/[^A-Za-z0-9+\/=]/,"",s);
+		n=length(s); i=1;
+		while(i+3<=n){
+			c1=T[substr(s,i,1)]; c2=T[substr(s,i+1,1)]; c3=T[substr(s,i+2,1)]; c4=T[substr(s,i+3,1)]; i+=4;
+			pad=0;
+			if(substr(s,i-1,1)=="=") pad++; if(substr(s,i-2,1)=="=") pad++;
+			v=c1*262144+c2*4096+c3*64+c4;
+			if(pad==0) printf "%c%c%c", int(v/65536)%256, int(v/256)%256, v%256;
+			else if(pad==1) printf "%c%c", int(v/65536)%256, int(v/256)%256;
+			else printf "%c", int(v/65536)%256;
+		}
+	}' >> "/tmp/bingo_up_$name" || { echo 'decode failed'; exit 1; }
+	echo "OK $(wc -c < /tmp/bingo_up_$name)"
+	;;
+installfile)
+	# 安装已上传的包：installfile <名>，装完清理临时文件
+	name="$(printf '%s' "$2" | tr -cd 'A-Za-z0-9._-')"
+	f="/tmp/bingo_up_$name"
+	[ -s "$f" ] || { echo 'no uploaded file'; exit 1; }
+	opkg install "$f" 2>&1 | tail -30
+	rm -f "$f"
+	;;
+checkfile)
+	# 兼容性校验：opkg --noaction 干跑，判定当前系统（架构/依赖）能否安装
+	name="$(printf '%s' "$2" | tr -cd 'A-Za-z0-9._-')"
+	f="/tmp/bingo_up_$name"
+	[ -s "$f" ] || { echo 'no uploaded file'; exit 1; }
+	opkg --noaction install "$f" 2>&1 | tail -30
+	;;
+discard)
+	# 校验失败丢弃上传文件
+	name="$(printf '%s' "$2" | tr -cd 'A-Za-z0-9._-')"
+	rm -f "/tmp/bingo_up_$name"
+	echo discarded
+	;;
+remove)
+	[ -n "$2" ] || exit 1
+	opkg remove "$2" 2>&1 | tail -30
+	;;
+update)
+	opkg update 2>&1 | tail -40
+	;;
+*)
+	echo "usage: $0 feeds|setfeed|installed|search|install|remove|update"
+	exit 1
+	;;
+esac

@@ -1,0 +1,45 @@
+#!/bin/sh /etc/rc.common
+# bingo-acc：开机创建 bridge 层每 MAC 流量计数表（供在线用户实时速率统计）
+START=19
+
+create_table() {
+	nft list table bridge bingo_acc >/dev/null 2>&1 && return 0
+	nft -f - <<'NFTEOF'
+table bridge bingo_acc {
+	set up {
+		type ether_addr
+		flags dynamic
+	}
+	set down {
+		type ether_addr
+		flags dynamic
+	}
+	chain i {
+		type filter hook prerouting priority filter - 10; policy accept;
+		update @up { ether saddr counter }
+	}
+	chain o {
+		type filter hook postrouting priority filter - 10; policy accept;
+		update @down { ether daddr counter }
+	}
+}
+NFTEOF
+}
+
+start() {
+	create_table
+	# VPN 断联自动重拨 watchdog：每分钟检测（脚本内自判开关，幂等写入 crontab）
+	chmod 755 /usr/libexec/bingo-vpn-keepalive.sh 2>/dev/null
+	touch /etc/crontabs/root
+	grep -q bingo-vpn-keepalive /etc/crontabs/root || echo "* * * * * /usr/libexec/bingo-vpn-keepalive.sh" >> /etc/crontabs/root
+	/etc/init.d/cron restart 2>/dev/null
+}
+
+stop() {
+	:
+}
+
+restart() {
+	# firewall reload 不清自建表；表缺失时补建即可
+	create_table
+}

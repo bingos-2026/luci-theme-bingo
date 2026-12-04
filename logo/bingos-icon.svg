@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- BingOS 图标 v2 —— 修复 v1 上碗内孔被封死的缺陷
+     v1 教训：描边46 > 上碗r44×2 的一半，内孔(44-23=21) < 主干半宽(24) → 上孔完全封死成实心坨
+     v2 几何：描边42；主干 x195..237 y86..426(rx21)；上碗弧 r=70 (y106..246)、
+     下碗弧 r=80 (y246..406)，腰部共享端点；内孔：上 28px / 下 38px 可见；bbox 中心(256,256)
+     主色遵循 luci-theme-bingo 星蓝系：#5457E8 → #8C8EF2 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5457E8"/>
+      <stop offset="1" stop-color="#8C8EF2"/>
+    </linearGradient>
+  </defs>
+  <!-- 圆角方形底（app-icon 比例，rx≈23%） -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>
+  <!-- 字母 B：主干 = 圆角矩形，两道半圆弧 = 上下碗（视觉即 Wi-Fi 波瓣） -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="42" stroke-linecap="round">
+    <rect x="195" y="86" width="42" height="340" rx="21" fill="#FFFFFF" stroke="none"/>
+    <path d="M 216 106 A 70 70 0 0 1 216 246"/>
+    <path d="M 216 246 A 80 80 0 0 1 216 406"/>
+  </g>
+</svg>

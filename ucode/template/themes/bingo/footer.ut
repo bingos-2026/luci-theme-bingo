@@ -1,0 +1,16 @@
+{#
+ Bingo — an elegant LuCI theme
+ Licensed to the public under the Apache License 2.0.
+-#}
+		{% if (!blank_page): %}
+					<footer class="td-footer">
+						<span>{{ version.distname }} {{ version.distversion }} · BingOS</span>
+					</footer>
+				</div>
+			</main>
+		</div>
+		<ul id="modemenu" style="display:none"></ul>
+		<script>L.require('menu-bingo')</script>
+		{% endif %}
+	</body>
+</html>

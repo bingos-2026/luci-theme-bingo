@@ -1,0 +1,4 @@
+#!/bin/sh
+# 指示灯网络检测：开机自启守护，默认开启（enabled 默认 1，脚本内兜底）
+[ -f /etc/init.d/bingo-led ] && /etc/init.d/bingo-led enable
+exit 0

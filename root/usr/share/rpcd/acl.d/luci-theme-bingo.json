@@ -1,0 +1,289 @@
+{
+  "luci-theme-bingo": {
+    "description": "Grant access to the Bingo theme dashboard and appearance settings",
+    "read": {
+      "ubus": {
+        "luci-rpc": [
+          "getDHCPLeases",
+          "getHostHints",
+          "getWirelessDevices",
+          "getNetworkDevices",
+          "getHostHints"
+        ],
+        "iwinfo": [
+          "scan",
+          "assoclist",
+          "info"
+        ],
+        "hostapd.phy0-ap0": [
+          "get_status"
+        ],
+        "hostapd.phy1-ap0": [
+          "get_status"
+        ],
+        "network.interface": [
+          "dump",
+          "status"
+        ],
+        "system": [
+          "board",
+          "info"
+        ],
+        "service": [
+          "list"
+        ],
+        "luci": [
+          "getMountPoints",
+          "getTimezones"
+        ],
+        "uci": [
+          "get"
+        ],
+        "file": [
+          "read",
+          "exec",
+          "stat",
+          "list"
+        ],
+        "network.interface.wan": [
+          "status"
+        ],
+        "network.interface.vpn": [
+          "status"
+        ],
+        "network.interface.wwan": [
+          "status"
+        ],
+        "network.wireless": [
+          "status"
+        ],
+        "network.device": [
+          "status"
+        ]
+      },
+      "file": {
+        "/proc/stat": [
+          "read"
+        ],
+        "/proc/net/dev": [
+          "read"
+        ],
+        "/proc/net/route": [
+          "read"
+        ],
+        "/proc/net/arp": [
+          "read"
+        ],
+        "/sys/class/net/*/brforward": [
+          "read"
+        ],
+        "/sys/devices/virtual/net/*/brforward": [
+          "read"
+        ],
+        "/proc/sys/net/ipv4/tcp_congestion_control": [
+          "read"
+        ],
+        "/sys/class/thermal": [
+          "list"
+        ],
+        "/sys/class/hwmon": [
+          "list"
+        ],
+        "/sys/class/thermal/thermal_zone*/type": [
+          "read"
+        ],
+        "/sys/class/thermal/thermal_zone*/temp": [
+          "read"
+        ],
+        "/sys/class/hwmon/hwmon*/name": [
+          "read"
+        ],
+        "/sys/class/hwmon/hwmon*/temp1_input": [
+          "read"
+        ],
+        "/proc/[0-9]*/net/dev": [
+          "read"
+        ],
+        "/proc/[0-9]*/net/route": [
+          "read"
+        ],
+        "/proc/[0-9]*/net/arp": [
+          "read"
+        ],
+        "/sys/devices/*/thermal_zone*/type": [
+          "read"
+        ],
+        "/sys/devices/*/thermal_zone*/temp": [
+          "read"
+        ],
+        "/sys/devices/*/hwmon*/name": [
+          "read"
+        ],
+        "/sys/devices/*/hwmon*/temp1_input": [
+          "read"
+        ],
+        "/sys/module/mt79*e/parameters/wed_enable": [
+          "read"
+        ],
+        "/opt/open-box/data/panel-port": [
+          "read"
+        ],
+        "/bin/ping": [
+          "exec"
+        ],
+        "/usr/libexec/bingo-survey.sh": [
+          "exec"
+        ],
+        "/etc/init.d/bingo-auto": [
+          "exec"
+        ],
+        "/var/run/miniupnpd.leases": [
+          "read"
+        ],
+        "/var/run/ddns/*": [
+          "read"
+        ],
+        "/var/log/ddns/*": [
+          "read"
+        ],
+        "/tmp/bingo-led.result": [
+          "read"
+        ]
+      },
+      "uci": [
+        "bingo",
+        "dhcp",
+        "firewall",
+        "parent_control",
+        "luci",
+        "network",
+        "wireless",
+        "AdGuardHome",
+        "bandix",
+        "homeproxy",
+        "ksmbd",
+        "mosdns",
+        "nikki",
+        "openclash",
+        "passwall",
+        "passwall2",
+        "samba4",
+        "shadowsocksr",
+        "smartdns",
+        "upnpd",
+        "ddns",
+        "system",
+        "dropbear",
+        "https-dns-proxy",
+        "uhttpd"
+      ]
+    },
+    "write": {
+    "cgi-io": [ "upload" ],
+    "ubus": {
+      "file": [
+        "exec",
+        "remove",
+        "write"
+      ],
+      "system": [
+        "validate_firmware_image"
+      ],
+      "luci": [
+        "setPassword",
+        "setLocaltime"
+      ],
+      "hostapd.phy0-ap0": [
+        "switch_chan",
+        "reload"
+      ],
+      "hostapd.phy1-ap0": [
+        "switch_chan",
+        "reload"
+      ],
+      "uci": [
+        "add",
+        "set",
+        "delete",
+        "commit"
+      ],
+      "network": [
+        "reload"
+      ],
+      "network.interface.vpn": [
+        "up",
+        "down"
+      ]
+    },
+      "uci": [
+        "bingo",
+        "dhcp",
+        "luci",
+        "network",
+        "wireless",
+        "firewall",
+        "upnpd",
+        "ddns",
+        "system",
+        "dropbear",
+        "https-dns-proxy",
+        "uhttpd"
+      ],
+      "file": {
+        "/etc/init.d/log": [ "exec" ],
+        "/usr/libexec/syslog-wrapper": [ "exec" ],
+        "/bin/logread": [ "exec" ],
+        "/bin/dmesg -r": [ "exec" ],
+        "/etc/init.d/system": [ "exec" ],
+        "/etc/init.d/sysntpd": [ "exec" ],
+        "/bin/tar -tzf /tmp/backup.tar.gz": [ "exec" ],
+        "/sbin/firstboot -r -y": [ "exec" ],
+        "/sbin/reboot": [ "exec" ],
+        "/sbin/sysupgrade --restore-backup /tmp/backup.tar.gz": [ "exec" ],
+        "/sbin/sysupgrade --test /tmp/firmware.bin": [ "exec" ],
+        "/sbin/sysupgrade /tmp/firmware.bin": [ "exec" ],
+        "/sbin/sysupgrade -n /tmp/firmware.bin": [ "exec" ],
+        "/sbin/sysupgrade --force /tmp/firmware.bin": [ "exec" ],
+        "/sbin/sysupgrade -n --force /tmp/firmware.bin": [ "exec" ],
+        "/sbin/sysupgrade --force -k /tmp/firmware.bin": [ "exec" ],
+        "/sbin/sysupgrade --force -u /tmp/firmware.bin": [ "exec" ],
+        "/sbin/sysupgrade --force -u -k /tmp/firmware.bin": [ "exec" ],
+        "/sbin/sysupgrade -k /tmp/firmware.bin": [ "exec" ],
+        "/sbin/sysupgrade -u /tmp/firmware.bin": [ "exec" ],
+        "/sbin/sysupgrade -u -k /tmp/firmware.bin": [ "exec" ],
+        "/tmp/backup.tar.gz": [ "write" ],
+        "/tmp/firmware.bin": [ "write" ],
+        "/usr/libexec/bingo-ddns.sh": [
+          "exec"
+        ],
+        "/usr/libexec/bingo-pkg.sh": [
+          "exec"
+        ],
+        "/usr/libexec/bingo-sched.sh": [
+          "exec"
+        ],
+        "/usr/libexec/bingo-led.sh": [
+          "exec"
+        ],
+        "/usr/libexec/bingo-devices.sh": [
+          "exec"
+        ],
+        "/usr/libexec/bingo-qos.sh": [
+          "exec"
+        ],
+        "/etc/init.d/miniupnpd": [
+          "exec"
+        ],
+        "/etc/init.d/ddns": [
+          "exec"
+        ],
+        "/etc/init.d/bingo-qos": [
+          "exec"
+        ],
+        "/usr/libexec/bingo-fw.sh": [
+          "exec"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,117 @@
+'use strict';
+/*
+ * 黑名单页：名单内设备禁止上网（lan→wan REJECT，LAN 内互访不受影响）
+ * 数据面：/usr/libexec/bingo-devices.sh blacklist|addblack <MAC>|delblack <MAC>
+ */
+'require view';
+'require poll';
+'require dom';
+'require ui';
+'require fs';
+
+var td = window.bingo || {};
+const T = td.T || ((zh, en) => zh);
+const esc = td.esc || ((s) => String(s == null ? '' : s));
+
+return view.extend({
+	root: null,
+	rows: [],
+
+	load() {
+		return this.callBl([ 'blacklist' ]);
+	},
+
+	callBl(args) {
+		return L.resolveDefault(fs.exec('/usr/libexec/bingo-devices.sh', args), { stdout: '' }).then(r => r.stdout || '');
+	},
+
+	parseRows(out) {
+		const list = [];
+		String(out || '').trim().split(/\s+/).forEach(m => {
+			if (/^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/.test(m)) list.push(m.toUpperCase());
+		});
+		return list;
+	},
+
+	render() {
+		const root = E('div', { 'class': 'cbi-map' });
+		this.root = root;
+		root.innerHTML = `
+			<h3 class="td-sect-t">${esc(T('黑名单', 'Blacklist'))}</h3>
+			<section class="td-card td-tablecard">
+				<table class="table" id="bl-table">
+					<thead><tr>
+						<th>${esc(T('MAC地址', 'MAC'))}</th><th>${esc(T('操作', 'Actions'))}</th>
+					</tr></thead>
+					<tbody id="bl-body"></tbody>
+				</table>
+				<p class="td-empty-row" id="bl-empty" hidden>${esc(T('黑名单为空', 'Blacklist is empty'))}</p>
+			</section>
+			<section class="td-card">
+				<h3 class="td-sect-t">${esc(T('添加', 'Add'))}</h3>
+				<div class="si-add">
+					<input id="bl-mac" type="text" placeholder="MAC  00:11:22:33:44:55">
+					<button type="button" class="btn cbi-button-add" id="bl-addbtn">${esc(T('添加', 'Add'))}</button>
+				</div>
+				<p class="td-hint">${esc(T('注：黑名单——名单内的设备将被禁止上网（不影响局域网内互访）。也可在「在线用户」页对设备一键加入。', 'Note: Blocklist — devices on the list are blocked from internet access (LAN access is not affected). You can also block devices from the Online Users page.'))}</p>
+			</section>`;
+		root.querySelector('#bl-addbtn').addEventListener('click', ev => this.add(ev.currentTarget));
+		root.addEventListener('click', ev => {
+			const d = ev.target.closest('[data-del]');
+			if (d) {
+				if (confirm(T('从黑名单移除该设备？', 'Remove this device from blacklist?'))) {
+					d.disabled = true;
+					this.callBl([ 'delblack', d.dataset.del ]).then(() => this.refresh());
+				}
+			}
+		});
+		this.paint(this.rows);
+		poll.add(() => this.callBl([ 'blacklist' ]).then(out => {
+			this.paint(this.parseRows(out));
+		}), 10);
+		return root;
+	},
+
+	paint(list) {
+		this.rows = list;
+		const $ = id => this.root.querySelector('#' + id);
+		if (!$('bl-body')) return;
+		const html = list.map(m => `<tr>
+			<td>${esc(m)}</td>
+			<td><button type="button" class="btn small" data-del="${esc(m)}">${esc(T('移除', 'Remove'))}</button></td>
+		</tr>`).join('');
+		const body = $('bl-body');
+		if (body._html !== html) body.innerHTML = body._html = html;
+		$('bl-empty').hidden = list.length > 0;
+	},
+
+	refresh() {
+		return this.callBl([ 'blacklist' ]).then(out => this.paint(this.parseRows(out)));
+	},
+
+	add(btn) {
+		const inp = this.root.querySelector('#bl-mac');
+		const mac = inp.value.trim().toUpperCase();
+		if (!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac)) {
+			ui.addNotification(null, E('p', {}, T('MAC 地址格式不正确', 'Invalid MAC address')), 'error');
+			return;
+		}
+		if (this.rows.indexOf(mac) >= 0) {
+			ui.addNotification(null, E('p', {}, T('该设备已在黑名单中', 'Already in blacklist')), 'error');
+			return;
+		}
+		btn.disabled = true;
+		this.callBl([ 'addblack', mac ]).then(out => {
+			btn.disabled = false;
+			ui.addNotification(null, E('p', {}, out.indexOf('ok') == 0
+				? T('已加入黑名单，该设备无法上网', 'Added to blacklist')
+				: T('添加失败：', 'Failed: ') + esc(out)), out.indexOf('ok') == 0 ? 'info' : 'error');
+			if (out.indexOf('ok') == 0) inp.value = '';
+			this.refresh();
+		});
+	},
+
+	handleSaveApply: null,
+	handleSave: null,
+	handleReset: null
+});

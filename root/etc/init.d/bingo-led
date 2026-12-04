@@ -1,0 +1,24 @@
+#!/bin/sh /etc/rc.common
+# 指示灯网络检测守护：开机自启（bingo.led.enabled=1 时蓝/红灯轮询）
+START=99
+
+PIDFILE=/var/run/bingo-led.pid
+
+start() {
+	if [ "$(uci -q get bingo.led.enabled || echo 1)" = "1" ]; then
+		start-stop-daemon -S -b -m -p "$PIDFILE" -x /usr/libexec/bingo-led.sh -- loop
+	else
+		# 关闭态也写一次结果文件，保证页面 fs.read 能读到 off 状态
+		/usr/libexec/bingo-led.sh off
+	fi
+}
+
+stop() {
+	start-stop-daemon -K -p "$PIDFILE" 2>/dev/null
+	rm -f "$PIDFILE"
+}
+
+restart() {
+	stop
+	start
+}
