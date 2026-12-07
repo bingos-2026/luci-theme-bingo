@@ -886,8 +886,8 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:0 0 16px}
 .td-kv>div{background:var(--canvas);border-radius:12px;padding:8px 12px;min-width:0}
 .td-kv dt{font-size:12px;color:var(--ink-3)}
-/* WiFi 卡频段行 SSID 用主题色（20261207 r79） */
-.td-kv .td-ssid{color:var(--accent);font-weight:700}
+/* WiFi 卡频段行 SSID 用主题色（20261207 r79；r84 改 .td-kv-ssid——原 .td-ssid 撞登录页 34px 大字规则） */
+.td-kv .td-kv-ssid{color:var(--accent);font-weight:700}
 .td-kv dd{margin:2px 0 0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .td-kv dt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .td-kv dd+dd{font-size:12px;color:var(--ink-3);margin-top:1px}
