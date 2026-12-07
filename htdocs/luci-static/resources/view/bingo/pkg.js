@@ -7,7 +7,7 @@
 
 /* 应用 → 软件包：简化应用管理页（替代原生 系统-软件包）。
  * 三卡：软件源（ImmortalWrt 24.10.6 / OpenWrt 24.10.6 / 手动，默认 ImmortalWrt）/
- * 已安装应用（luci-app-* 列表 + 卸载）/ 可安装应用（搜索 + 安装）。
+ * 已安装应用（luci-app-* + 非 LuCI 应用白名单，默认 tailscale，uci bingo.pkg.apps 可扩展 + 卸载）/ 可安装应用（搜索 + 安装）。
  * 全部经 /usr/libexec/bingo-pkg.sh（acl 白名单），不开放裸 opkg。
  * 新装 luci-app 的页面会自动进入「应用」导航（GROUPS prefix 收编）。 */
 

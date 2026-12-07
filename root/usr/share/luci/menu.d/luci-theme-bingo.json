@@ -81,6 +81,16 @@
       "acl": [ "luci-theme-bingo" ]
     }
   },
+  "admin/bingo/tailscale": {
+    "title": "Tailscale",
+    "action": {
+      "type": "view",
+      "path": "bingo/tailscale"
+    },
+    "depends": {
+      "acl": [ "luci-theme-bingo" ]
+    }
+  },
   "admin/bingo/pkg": {
     "title": "Apps",
     "order": 39,

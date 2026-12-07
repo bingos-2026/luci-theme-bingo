@@ -53,7 +53,13 @@ setfeed)
 	echo "OK: $(cat "$FEEDS" | head -1)"
 	;;
 installed)
-	opkg list-installed 2>/dev/null | grep -E '^luci-app-' || true
+	# 系统组件（firewall/package-manager）不列入「已安装应用」，仅列出真正的应用
+	opkg list-installed 2>/dev/null | grep -E '^luci-app-' | grep -vE '^luci-app-(firewall|package-manager)\b' || true
+	# 非 LuCI 应用（纯 CLI，无 Web 页面）：默认名单 + uci bingo.pkg.apps 可扩展。
+	# 只展示白名单内的包，避免 dnsmasq/firewall 等系统服务混入应用列表。
+	apps="tailscale $(uci -q get bingo.pkg.apps 2>/dev/null | tr ' ' '\n' | tr '\n' ' ')"
+	extra="$(printf '%s' "$apps" | tr ' ' '\n' | sed '/^$/d' | sort -u | awk 'NR>1{printf "|"}{printf $1}')"
+	[ -n "$extra" ] && opkg list-installed 2>/dev/null | grep -E "^($extra)" || true
 	;;
 search)
 	kw="$(printf '%s' "$2" | tr -cd 'A-Za-z0-9_-')"

@@ -12,7 +12,7 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261207bp';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261207bq';
 /* 主题打包版本（Bingo_V<yyyyMMddHHMM>）：bingo-pack.sh 打包时 sed 注入、打包后还原为 Bingo_V0 模板 */
 const BUILD = 'Bingo_V0';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
@@ -115,7 +115,7 @@ const GROUPS = [
 	{ id: 'security', icon: 'shield', label: T('安全', 'Security'),
 	  pages: [ 'admin/bingo/secmgmt', 'admin/bingo/nattype', 'admin/bingo/secdns', 'admin/bingo/secipmac', 'admin/bingo/securl', 'admin/bingo/secfw' ] },
 	{ id: 'apps', icon: 'grid', label: T('应用', 'Apps'), mob: false,
-	  pages: [ 'admin/bingo/pkg' ],
+	  pages: [ 'admin/bingo/pkg', 'admin/bingo/tailscale' ],
 	  prefix: [ 'admin/services', 'admin/vpn', 'admin/nas', 'admin/docker', 'admin/statistics' ] },
 	{ id: 'system', icon: 'gear', label: T('系统', 'System'), short: T('更多', 'More'),
 	  pages: [ 'admin/status/overview', 'admin/system/system', 'admin/bingo/time', 'admin/bingo/reboot', 'admin/bingo/backup', 'admin/bingo/sched' ],
@@ -286,6 +286,24 @@ function software(tree) {
 
 let menuPromise;
 
+/* 纯 CLI 应用（Tailscale）未安装时，从菜单树摘掉入口——导航 pills/侧栏/手机抽屉/⌘K 搜索
+ * 都消费 loadMenu() 的这棵树，单点摘除即全隐藏（页面直达 URL 仍可访问，页内自显「未安装」引导）。 */
+function pruneApps(tree) {
+	try {
+		const bingo = tree && tree.children && tree.children.admin && tree.children.admin.children
+			&& tree.children.admin.children.bingo;
+		if (!bingo || !bingo.children || !bingo.children.tailscale)
+			return tree;
+		return L.resolveDefault(fs.exec('/usr/libexec/bingo-tailscale.sh', ['installed'])).then(r => {
+			if (String(r.stdout || '').indexOf('yes') < 0)
+				delete bingo.children.tailscale;
+			return tree;
+		});
+	} catch (e) {
+		return tree;
+	}
+}
+
 /* A menu cached before switching themes can omit our home page. Refresh it once and share the
  * result between navigation and views; never invent entries that the server did not authorize. */
 function loadMenu() {
@@ -294,11 +312,11 @@ function loadMenu() {
 		menuPromise = ui.menu.load().then(tree => {
 			const home = tree && tree.children && tree.children.admin && tree.children.admin.children && tree.children.admin.children.home;
 			if (!ACTIVE || (home && home.satisfied && home.action && home.action.path == 'bingo/home'))
-				return tree;
+				return pruneApps(tree);
 
 			ui.menu.flushCache();
 			ui.menu.menu = null;
-			return ui.menu.load();
+			return ui.menu.load().then(pruneApps);
 		});
 
 	return menuPromise;

@@ -152,6 +152,7 @@
       },
       "uci": [
         "bingo",
+        "tailscale",
         "dhcp",
         "firewall",
         "parent_control",
@@ -217,6 +218,7 @@
     },
       "uci": [
         "bingo",
+        "tailscale",
         "dhcp",
         "luci",
         "network",
@@ -281,6 +283,9 @@
           "exec"
         ],
         "/usr/libexec/bingo-fw.sh": [
+          "exec"
+        ],
+        "/usr/libexec/bingo-tailscale.sh": [
           "exec"
         ]
       }
