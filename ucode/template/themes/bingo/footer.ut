@@ -4,7 +4,11 @@
 -#}
 		{% if (!blank_page): %}
 					<footer class="td-footer">
-						<span>{{ version.distname }} {{ version.distversion }} · BingOS</span>
+						{% if (match(dispatcher.lang ?? '', /^zh/)): %}
+						<span>BingOS・让 OpenWrt 更易用!</span>
+						{% else: %}
+						<span>BingOS・OpenWrt Made Simple!</span>
+						{% endif %}
 					</footer>
 				</div>
 			</main>

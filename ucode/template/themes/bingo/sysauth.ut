@@ -8,9 +8,9 @@
 {%
 	const zh = !!match(dispatcher.lang ?? '', /^zh/);
 	const T = (z, e) => zh ? z : e;
-	const sprite = `${media}/icons.svg?v=20261207bs`;
+	const sprite = `${media}/icons.svg?v=20261207bt`;
 	/* 与 header.ut 的 ver 同步 bump（资源缓存版本） */
-	const ver = '20261207bs';
+	const ver = '20261207bt';
 	const user = duser ?? 'root';
 	const custom = fuser && fuser != user;
 	const board = ubus.call('system', 'board') ?? {};
@@ -45,7 +45,7 @@
 		<p class="td-luser" id="td-luser"{% if (custom): %} hidden{% endif %}>{{ T('将以', 'Signing in as') }} <b>{{ entityencode(user) }}</b> {{ T('身份登录', '') }} · <button type="button" id="td-switch">{{ T('换个用户', 'Other user') }}</button></p>
 	</form>
 
-	<div class="td-lfoot">{{ version.distname }} {{ version.distversion }} · BingOS</div>
+	<div class="td-lfoot">{{ T('BingOS・让 OpenWrt 更易用!', 'BingOS・OpenWrt Made Simple!') }}</div>
 </div>
 
 <script>

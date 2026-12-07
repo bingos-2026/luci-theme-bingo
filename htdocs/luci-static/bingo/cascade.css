@@ -675,7 +675,7 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 /* diagnostics: LuCI spaces host + action with an inline 5px margin sized for its own, shorter controls */
 [data-page=admin-network-diagnostics] .td>input{display:block;width:100%;margin:0 0 8px!important}
 .breadcrumb,#modemenu{display:none!important}
-.td-footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line-soft);font-size:12px;color:var(--ink-3);display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between}
+.td-footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line-soft);font-size:12px;color:var(--ink-3);display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center}
 .td-footer a{color:var(--ink-3)}
 
 /* ============================== narrow content: LuCI tables & values ==============================
