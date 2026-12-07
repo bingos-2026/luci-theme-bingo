@@ -176,7 +176,7 @@ return view.extend({
 		for (const [ k, html ] of [
 			[ 'ports', card('ports', 'k-ports', `
 					<div class="td-card-h"><h3>${esc(T('网口', 'Ports'))}</h3><span class="td-muted" id="td-ports-n"></span></div>
-					<dl class="td-kv" id="td-ports"></dl>`) ],
+					<dl class="td-ports" id="td-ports"></dl>`) ],
 			[ 'dev', card('dev', 'k-dev', `
 					<div class="td-card-h"><h3>${esc(T('在线设备', 'Online devices'))}</h3><a href="${L.url('admin/clients')}">${esc(T('全部', 'All'))}${icon('chev')}</a></div>
 					<div id="td-devs"><div class="td-empty-row">${esc(T('正在读取…', 'Loading…'))}</div></div>`) ],
@@ -409,7 +409,7 @@ return view.extend({
 				const m = /^lan(\d+)$/.exec(p.name);
 				const name = p.line || (m ? 'LAN ' + m[1] : lan.length > 1 ? 'LAN ' + ++k : 'LAN');
 				const speed = !p.up ? T('未接网线', 'Unplugged') : p.speed > 0 ? (p.speed >= 1000 ? p.speed / 1000 + ' Gbps' : p.speed + ' Mbps') : T('已连接', 'Connected');
-				return `<div${p.up ? '' : ' class="off"'}><dt>${esc(name)}</dt><dd>${esc(speed)}</dd></div>`;
+				return `<div class="td-port${p.up ? ' up' : ' off'}"><i class="td-led"></i><div><dt>${esc(name)}</dt><dd>${esc(speed)}</dd></div></div>`;
 			}).join(''));
 		});
 	},

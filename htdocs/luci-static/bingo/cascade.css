@@ -893,6 +893,14 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-kv dd+dd{font-size:12px;color:var(--ink-3);margin-top:1px}
 .td-kv .off dd{color:var(--ink-3)}
 .td-card>.td-kv:last-child,#td-wifi>.td-kv,#td-ports{margin-bottom:0}
+/* 端口状态卡：网口插口式瓦片——LED 点 + 口名 + 速率；未接口变暗（20261207 用户定稿美观优化） */
+.td-ports{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:0}
+.td-port{display:flex;align-items:center;gap:8px;min-width:0;background:var(--canvas);border:1px solid var(--line-soft);border-radius:10px;padding:8px 10px}
+.td-port .td-led{flex:none;width:8px;height:8px;border-radius:50%;background:var(--line)}
+.td-port.up .td-led{background:var(--accent)}
+.td-port.off{opacity:.55}
+.td-port dt{margin:0;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-port dd{margin:1px 0 0;font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* storage */
 .td-meter+.td-meter{margin-top:16px}
 .td-meter p{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 8px;font-size:14px}
