@@ -38,6 +38,9 @@ if [ "$MODE" != "--pack-only" ]; then
     # 1b) banner 版本行同步为 BingOS_WR_V$T（SSH/串口登录横幅）
     sed -i "s#^ BingOS_WR_V.*# BingOS_WR_V$T#" package/base-files/files/etc/banner
 
+    # 1c) os-release 的 OPENWRT_RELEASE 同步（ubus system board → 页面固件版本真正源头）
+    sed -i "s#^OPENWRT_RELEASE=.*#OPENWRT_RELEASE=\"BingOS_WR_V$T\"#" package/base-files/files/usr/lib/os-release
+
     # 2) 强制重编 base-files（clean compile；勿 rm build_dir root.*）
     echo "==> 重编 base-files"
     make package/base-files/clean package/base-files/compile -j$(nproc)
@@ -51,6 +54,7 @@ if [ "$MODE" != "--pack-only" ]; then
     # 4) 还原模板（git 不留 diff；已编好的 rootfs/镜像不受影响）
     sed -i "s#^DISTRIB_DESCRIPTION=.*#DISTRIB_DESCRIPTION='%D %V %C'#" "$REL"
     sed -i "s#^ BingOS_WR_V.*# BingOS_WR_V0#" package/base-files/files/etc/banner
+    sed -i "s#^OPENWRT_RELEASE=.*#OPENWRT_RELEASE=\"BingOS_WR_V0\"#" package/base-files/files/usr/lib/os-release
 fi
 
 # 5) 镜像改名拷贝
