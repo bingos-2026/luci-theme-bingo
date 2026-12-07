@@ -141,7 +141,7 @@ return view.extend({
 		const relayNote = () => noteFill([
 			T('万能中继-本机桥接入上级网络：本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。', 'Repeater - bridges into the upstream network: local Wi-Fi names stay unchanged and the built-in DHCP server is off.'),
 			T('接口地址选「自动」由上级分配，选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" to get an address from upstream, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.'),
-			T('中继期间访问中继前的局域网地址（如 192.168.1.1）也可进入本机管理页；地址变化后请按新地址重新登录。', 'While relaying, the pre-relay LAN address (e.g. 192.168.1.1) also opens this router\'s admin page; use the new address if it changes.')
+			T('中继期间在浏览器输入 bingos.setup 即可打开本机管理页（无需知道新地址）。', "While relaying, open this router's admin page via bingos.setup — no need to know the new address.")
 		]);
 		const wispNote = () => noteFill([
 			T('热点放大-无线信号作为 WAN 上联走 NAT，路由 / DHCP / Wi-Fi 功能照常；WAN 口插线时作为备用上行。', 'WISP - the wireless link becomes the WAN uplink behind NAT; routing, DHCP and Wi-Fi keep working. A cable on the WAN port acts as a fallback uplink.'),
@@ -282,25 +282,40 @@ return view.extend({
 			if (uci.get('network', 'relay_wwan')) uci.remove('network', 'relay_wwan');
 		};
 
-		/* 192.168.1.1 管理页劫持（仅万能中继）：LAN 侧目的地为「中继前的局域网地址」的流量 DNAT 到本机，
-	 * 万能中继从上级取地址后，客户端仍可用习惯地址登录本机管理页。
-	 * 目的地随中继前 LAN IP 同步（路由/AP 模式下改过 LAN 地址则劫持跟着改，默认 192.168.1.1）；
-	 * 中继保持开启期间以既有规则里的值为准（relay 自动模式会清 lan.ipaddr，避免丢失记忆）。
-	 * fw4 实测支持 src_dip 匹配目的地：生成 ip daddr <地址> redirect（全端口）。 */
-		const HIJACK = 'bingo_relay_hijack';
-		const hijackSet = (enabled) => {
-			if (enabled && !uci.get('firewall', HIJACK)) {
-				const sid = uci.add('firewall', 'redirect');
-				uci.rename('firewall', sid, HIJACK);
+		/* 域名劫持（仅万能中继，20261207 用户定稿）：管理地址由 IP DNAT 改为域名 bingos.setup。
+		 * 两件套：① fw4 端口重定向——中继下 DHCP 关闭、客户端 DNS 指向上级，把 lan 侧 53 端口强制拉回本机 dnsmasq；
+		 * ② dnsmasq address=/bingos.setup/# —— '#' 按请求入接口地址应答，自动适配设备从上级拿到的 IP。
+		 * 旧版 IP 劫持段 bingo_relay_hijack 在 apply 时幂等清理。 */
+		const HIJACK = 'bingo_relay_hijack';      /* 遗留：按 IP 的 DNAT，一律清除 */
+		const DNS_HIJACK = 'bingo_relay_dns';     /* 新：lan→53 端口重定向 */
+		const HIJACK_DOMAIN = 'bingos.setup';
+		const dnsHijackSet = (enabled) => {
+			if (!uci.get('firewall', DNS_HIJACK) && !uci.get('firewall', 'bingo_relay_dns')) {
+				/* LuCI 浏览器端 uci 无 rename()：add 第三参数=命名段名，直接建具名 redirect */
+				uci.add('firewall', 'redirect', DNS_HIJACK);
 			}
-			if (!enabled && uci.get('firewall', HIJACK)) uci.remove('firewall', HIJACK);
+			if (enabled) {
+				uci.set('firewall', DNS_HIJACK, 'src', 'lan');
+				uci.set('firewall', DNS_HIJACK, 'proto', 'tcpudp');
+				uci.set('firewall', DNS_HIJACK, 'src_dport', '53');
+				uci.set('firewall', DNS_HIJACK, 'dest_port', '53');
+				uci.set('firewall', DNS_HIJACK, 'target', 'DNAT');
+				uci.set('firewall', DNS_HIJACK, 'name', DNS_HIJACK);
+				const dns0 = (uci.sections('dhcp', 'dnsmasq') || [])[0];
+				if (!dns0) { const s = uci.add('dhcp', 'dnsmasq'); uci.set('dhcp', s, 'address', '/' + HIJACK_DOMAIN + '/#'); }
+				else {
+					const list = (uci.get('dhcp', dns0['.name'], 'address') || []);
+					const addr = '/' + HIJACK_DOMAIN + '/#';
+					if (list.indexOf(addr) < 0) uci.add('dhcp', dns0['.name'], 'address', addr);
+				}
+				} else {
+				uci.remove('firewall', DNS_HIJACK);
+				const dns0 = (uci.sections('dhcp', 'dnsmasq') || [])[0];
+				if (dns0) uci.remove('dhcp', dns0['.name'], 'address');
+				}
 		};
-		const hijackWrite = (dst) => {
-			uci.set('firewall', HIJACK, 'src', 'lan');
-			uci.set('firewall', HIJACK, 'target', 'DNAT');
-			uci.set('firewall', HIJACK, 'src_dip', dst);
-			uci.set('firewall', HIJACK, 'name', 'bingo_relay_hijack');
-		};
+		/* 遗留 IP 劫持清理（幂等） */
+		const hijackLegacyClean = () => { if (uci.get('firewall', HIJACK)) uci.remove('firewall', HIJACK); };
 
 		/* 手动指定：IP/网关/主 DNS 必填且须为合法 IPv4（次 DNS 选填） */
 		const ipRe = /^\d{1,3}(\.\d{1,3}){3}$/;
@@ -370,16 +385,16 @@ return view.extend({
 			};
 
 			cleanLegacy();
-			/* 劫持目的地：既有规则值优先（中继保持开启不丢记忆），否则取中继前 LAN 地址，缺省 192.168.1.1。
-			 * 必须在分支改写 lan.ipaddr 之前取值，否则手动指定会把「新地址」误当中继前地址。 */
-			const hijackDst = uci.get('firewall', HIJACK, 'src_dip') || uci.get('network', 'lan', 'ipaddr') || '192.168.1.1';
+			hijackLegacyClean();
+			/* 劫持目的地记忆已废弃（IP DNAT→域名），不再读取既有规则值 */
 			if (!on) {
 				/* 关闭：STA 停用 + 还原路由态 */
 				if (uci.get('wireless', STA)) uci.set('wireless', STA, 'disabled', '1');
 				ports([ 'lan1', 'lan2' ]);
 				wanOn('wan', true); wanOn('wan6', true);
 				lanStatic();
-				hijackSet(false);
+				hijackLegacyClean();
+				dnsHijackSet(false);
 				modeMemo('router');
 			} else if (md == 'relay') {
 				staWrite('lan');
@@ -402,9 +417,8 @@ return view.extend({
 				}
 				uci.set('dhcp', 'lan', 'ignore', '1');
 				uci.set('dhcp', 'lan', 'ra', 'disabled');
-				/* 万能中继：启用管理页劫持（目的地=中继前局域网地址） */
-				hijackSet(true);
-				hijackWrite(hijackDst);
+				/* 万能中继：启用域名劫持（bingos.setup→本机，DNS 拉回+dnsmasq 应答） */
+				dnsHijackSet(true);
 				modeMemo('relay');
 			} else {
 				staWrite('wan');
@@ -426,7 +440,7 @@ return view.extend({
 					uci.unset('network', 'wan', 'dns');
 				}
 				/* 热点放大：本机 LAN 仍是 192.168.1.1，无需劫持 */
-				hijackSet(false);
+				dnsHijackSet(false);
 				lanStatic();
 				modeMemo('wisp');
 			}
@@ -436,7 +450,7 @@ return view.extend({
 					'<div class="alert-message info"><h4>' + esc(
 						on
 						? (md == 'relay'
-							? T('已开启中继（万能中继）。本机地址改由上级分配，若页面失联请用上级路由的客户端列表找到新地址。', 'Repeater enabled. This device now gets its address from upstream — if the page disconnects, find the new address in the upstream client list.')
+							? T('已开启中继（万能中继）。本机地址改由上级分配，浏览器访问 bingos.setup 即可回到管理页。', 'Repeater enabled. This device now gets its address from upstream — reach the admin page via bingos.setup.')
 							: T('已开启中继（热点放大），无线作为 WAN 走 NAT。', 'WISP enabled — the wireless link is the WAN uplink behind NAT.'))
 						: T('已关闭中继，网络恢复路由模式。', 'Relay disabled; back to router mode.')
 					) + '</h4></div>';
