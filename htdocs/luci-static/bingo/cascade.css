@@ -1061,6 +1061,9 @@ body:has(.td-mode) .cbi-page-actions{display:none!important}
 .md-card p{margin:4px 0 0;font-size:13px;color:var(--ink-2);line-height:1.5}
 .md-cfg{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 16px;margin-bottom:16px}
 .md-note{font-size:13px;color:var(--ink-2);line-height:1.6;margin:12px 0 0;padding-top:8px;border-top:1px dashed var(--line)}
+/* 注条目分段：每条独立段落、条目间留段距（用户定稿「注内容需要分段」） */
+.md-note>span{display:block;margin:0 0 6px}
+.md-note>span:last-child{margin-bottom:0}
 .td-hr{border-top:1px dashed var(--line);margin:12px 0}
 .md-hint{font-size:13px;color:var(--ink-2);line-height:1.6;margin:12px 0 0;padding-top:8px;border-top:1px dashed var(--line)}
 /* 多WAN 页：上行状态行 + 状态点（绿=在线，红=离线，灰=未知/未参与） */
