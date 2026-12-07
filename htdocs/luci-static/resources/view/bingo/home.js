@@ -164,6 +164,7 @@ return view.extend({
 					<!-- 信息区：型号/版本/本地时间，标签加粗与值同行（20261201） -->
 					<dl class="td-facts td-sysfacts">
 						<div><dt>${esc(T('设备型号', 'Model'))}</dt><dd id="td-sys-model">—</dd></div>
+						<div><dt>${esc(T('主题版本', 'Theme version'))}</dt><dd id="td-sys-theme">—</dd></div>
 						<div><dt>${esc(T('固件版本', 'Firmware version'))}</dt><dd id="td-sys-ver">—</dd></div>
 						<div><dt>${esc(T('本地时间', 'Local time'))}</dt><dd id="td-sys-time">—</dd></div>
 					</dl>`);
@@ -417,6 +418,7 @@ return view.extend({
 	paintSys() {
 		const b = this.s.board || {}, rel = b.release || {};
 		this.set('td-sys-model', b.model || '—');
+		this.set('td-sys-theme', td.BUILD || '—');
 		this.set('td-sys-ver', rel.description || [ rel.distribution, rel.version ].filter(Boolean).join(' ') || '—');
 		this.paintTime();
 	},
@@ -647,9 +649,8 @@ return view.extend({
 				grid.appendChild(ln);
 			}
 			const [ nv, nu ] = td.rate(max * k / 6, this.s.inBytes);
-			/* 顶部满刻度带完整单位（19.7Kbps），其余沿用紧凑后缀（23.84M / 500K）——纵轴单位信息可见 */
-			const fmt = n => n >= 100 ? String(Math.round(n)) : String(Math.round(n * 100) / 100);
-			yItems.push([ L - 4, y + 3, k == 0 ? '0' : k == 6 ? fmt(nv) + nu : yLabel(nv, nu) ]);
+			/* 全部刻度沿用紧凑后缀（23.84M / 500K / 0），单位在卡片图例处展示（20261207 用户定案：纵轴不再带完整单位） */
+			yItems.push([ L - 4, y + 3, yLabel(nv, nu) ]);
 		}
 		if (gy) setText(gy, yItems);
 

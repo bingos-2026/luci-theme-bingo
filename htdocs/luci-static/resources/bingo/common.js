@@ -12,7 +12,9 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261207bg';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261207bi';
+/* 主题打包版本（Bingo_V<yyyyMMddHHMM>）：bingo-pack.sh 打包时 sed 注入、打包后还原为 Bingo_V0 模板 */
+const BUILD = 'Bingo_V0';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -975,5 +977,9 @@ return baseclass.extend({
 	/* 未保存指示器自动刷新（用户定案：保存并应用后暂存清零，右上角「未保存的配置」应随之关闭；
 	 * ui.js 的指示器只在页面加载时渲染一次，保存后须重算 uci.changes() 并 setIndicator） */
 	refreshChangesIndicator: refreshChangesIndicator,
-	note: noteLines
+	note: noteLines,
+	/* 主题资源版本（icons.svg?v=xxx 三处同步的 ver），供 home 主题版本行展示 */
+	SPRITE: SPRITE,
+	/* 主题打包版本 Bingo_V<yyyyMMddHHMM>（打包脚本注入） */
+	BUILD: BUILD
 });

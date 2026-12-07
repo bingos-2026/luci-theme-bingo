@@ -8,9 +8,9 @@
 {%
 	const zh = !!match(dispatcher.lang ?? '', /^zh/);
 	const T = (z, e) => zh ? z : e;
-	const sprite = `${media}/icons.svg?v=20261207bg`;
+	const sprite = `${media}/icons.svg?v=20261207bi`;
 	/* 与 header.ut 的 ver 同步 bump（资源缓存版本） */
-	const ver = '20261207bg';
+	const ver = '20261207bi';
 	const user = duser ?? 'root';
 	const custom = fuser && fuser != user;
 	const board = ubus.call('system', 'board') ?? {};
