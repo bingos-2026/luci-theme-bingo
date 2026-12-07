@@ -514,7 +514,7 @@ table table td,.cbi-value-field table td{border:0}
 .cbi-filebrowser .upload>div>input{width:100%}
 
 /* ============================== modal ============================== */
-#modal_overlay{position:fixed;inset:0;z-index:900;overflow:auto;background:rgba(20,20,19,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);opacity:0;visibility:hidden;transition:opacity var(--fast) var(--ease),visibility 0s var(--fast)}
+#modal_overlay{position:fixed;inset:0;z-index:900;overflow:auto;background:rgba(20,20,19,.45);opacity:0;visibility:hidden;transition:opacity var(--fast) var(--ease),visibility 0s var(--fast)}
 body.modal-overlay-active{overflow:hidden;height:100vh}
 body.modal-overlay-active #modal_overlay{opacity:1;visibility:visible;transition:opacity var(--base) var(--ease)}
 .modal{width:92%;max-width:600px;min-width:270px;margin:9vh auto 5vh;padding:24px 28px 24px;background:var(--surface);color:var(--ink);border:1px solid var(--line-soft);border-radius:22px;box-shadow:var(--shadow-pop);transform:translateY(6px);transition:transform var(--fast) var(--ease);line-height:1.6;container:main/inline-size}
@@ -985,13 +985,13 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-login{position:relative;min-height:100vh;display:grid;place-items:center;overflow:hidden;padding:24px;background:repeating-linear-gradient(0deg,color-mix(in srgb,var(--ink) 2.5%,transparent) 0 1px,transparent 1px 40px),repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 2.5%,transparent) 0 1px,transparent 1px 40px),radial-gradient(56rem 56rem at 14% -8%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 60%),radial-gradient(44rem 44rem at 98% 10%,color-mix(in srgb,var(--second) 10%,transparent),transparent 62%),radial-gradient(40rem 40rem at 50% 118%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 60%),linear-gradient(165deg,var(--canvas),var(--surface-2))}
 .td-login .glow{position:absolute;width:900px;height:900px;right:-260px;bottom:-420px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 22%,transparent),transparent);pointer-events:none}
 .td-login .arcs{position:absolute;right:-120px;bottom:-120px;width:620px;height:620px;color:var(--accent);opacity:.22;pointer-events:none}
-.td-lbox{position:relative;z-index:1;width:min(380px,100%);text-align:center;animation:td-rise var(--slow) var(--ease);background:color-mix(in srgb,var(--surface) 86%,transparent);backdrop-filter:blur(14px) saturate(1.15);-webkit-backdrop-filter:blur(14px) saturate(1.15);border:1px solid var(--line-soft);border-radius:24px;padding:40px 32px 32px;box-shadow:0 24px 60px rgba(27,28,40,.12),0 4px 14px rgba(27,28,40,.06)}
+.td-lbox{position:relative;z-index:1;width:min(380px,100%);text-align:center;animation:td-rise var(--slow) var(--ease);background:var(--surface);border:1px solid var(--line-soft);border-radius:24px;padding:40px 32px 32px;box-shadow:0 4px 14px rgba(27,28,40,.06)}
 @media (max-width:480px){.td-lbox{padding:28px 20px 24px;border-radius:20px}}
 .td-logo{width:auto;height:52px;max-width:240px;margin:0 auto 16px;display:block}
 .td-lbox h1{font-size:40px;margin:0 0 8px}
 .td-lbox .td-sub{margin:0 0 36px}
-.td-field{display:flex;align-items:center;gap:8px;width:100%;height:50px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface) 68%,transparent);box-shadow:inset 0 1px 2px rgba(27,28,40,.05);transition:border-color var(--fast) var(--ease),box-shadow var(--fast) var(--ease),background var(--fast) var(--ease);margin-bottom:8px;color:var(--ink-3);text-align:left;cursor:text}
-.td-field:focus-within{border-color:var(--accent);background:color-mix(in srgb,var(--surface) 82%,transparent);box-shadow:inset 0 1px 2px rgba(27,28,40,.05),0 0 0 4px var(--tint)}
+.td-field{display:flex;align-items:center;gap:8px;width:100%;height:50px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);box-shadow:inset 0 1px 2px rgba(27,28,40,.05);transition:border-color var(--fast) var(--ease),box-shadow var(--fast) var(--ease),background var(--fast) var(--ease);margin-bottom:8px;color:var(--ink-3);text-align:left;cursor:text}
+.td-field:focus-within{border-color:var(--accent);background:var(--surface);box-shadow:inset 0 1px 2px rgba(27,28,40,.05),0 0 0 4px var(--tint)}
 .td-field input{flex:1;border:0!important;background:none!important;box-shadow:none!important;outline:0;height:100%!important;padding:0!important;font-size:15px;min-width:0;width:auto;color:var(--ink)}
 .td-field .eye{background:none;border:0;color:var(--ink-3);cursor:pointer;display:grid;place-items:center;padding:4px;border-radius:8px}
 /* 全局密码框眼睛：input 连同眼睛包进相对定位容器，眼睛位于输入框内部右端 */
@@ -1000,8 +1000,8 @@ button.td-eye-auto{background:none;border:0;color:var(--ink-3);cursor:pointer;di
 button.td-eye-auto:hover{color:var(--ink)}
 button.td-eye-auto svg{width:18px;height:18px;display:block}
 .td-field .eye:hover{color:var(--ink)}
-.td-lbox .btn{width:100%;height:50px;border-radius:14px;margin-top:4px;font-size:15px;background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 72%,var(--second)));box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 28%,transparent);border-color:transparent;transition:filter var(--fast) var(--ease),transform var(--fast) var(--ease),box-shadow var(--fast) var(--ease)}
-.td-lbox .btn:hover{filter:brightness(1.06);transform:translateY(-1px);box-shadow:0 12px 26px color-mix(in srgb,var(--accent) 34%,transparent)}
+.td-lbox .btn{width:100%;height:50px;border-radius:14px;margin-top:4px;font-size:15px;background:var(--accent);border-color:var(--accent);transition:filter var(--fast) var(--ease),box-shadow var(--fast) var(--ease)}
+.td-lbox .btn:hover{filter:brightness(1.06)}
 .td-lbox .btn:active{transform:translateY(0)}
 .td-lerr{margin:0 0 12px;padding:8px 16px;border-radius:12px;background:var(--bad-soft);color:var(--bad);font-size:13px;text-align:left;animation:td-shake var(--slow) var(--ease)}
 @keyframes td-shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
