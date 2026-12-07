@@ -267,11 +267,9 @@ return view.extend({
 
 	greet() {
 		const d = new Date(), h = d.getHours();
-		const hi = T(h < 5 ? '夜深了' : h < 11 ? '早上好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好',
-		             h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening');
-		/* 多WAN：任一条上行在线即算"网络正常" */
+		/* 多WAN：任一条上行在线即算"网络正常"；unslop 文案轮：问候语改状态陈述 */
 		const ok = (this.s.wan && this.s.wan.up) || (this.s.relay && this.s.relay.up);
-		this.set('td-greet', ok ? hi + T('，一切都好', ', all good') : T('网络好像断开了', 'You seem to be offline'));
+		this.set('td-greet', ok ? T('网络正常', 'Network is up') : T('网络已断开', 'Network is down'));
 		this.set('td-today', td.ZH ? `星期${'日一二三四五六'[d.getDay()]} · ${d.getMonth() + 1} 月 ${d.getDate()} 日`
 		                           : d.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' }));
 	},
