@@ -715,7 +715,7 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
   input.cbi-input-password{width:calc(100% - 46px)}
 }
 @media (max-width:760px){
-  input,select,textarea,.cbi-dropdown:not(.btn):not(.cbi-button)>ul>li{font-size:16px}
+  input,select,textarea,.cbi-dropdown:not(.btn):not(.cbi-button)>ul>li{font-size:14px}
   .modal{margin:4vh auto;padding:24px 16px 16px;border-radius:20px;width:94%}
   .modal .button-row>button:first-of-type{margin-right:0}
   .modal .button-row>*{flex:1 1 auto}
@@ -886,6 +886,8 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:0 0 16px}
 .td-kv>div{background:var(--canvas);border-radius:12px;padding:8px 12px;min-width:0}
 .td-kv dt{font-size:12px;color:var(--ink-3)}
+/* WiFi 卡频段行 SSID 用主题色（20261207 r79） */
+.td-kv .td-ssid{color:var(--accent);font-weight:700}
 .td-kv dd{margin:2px 0 0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .td-kv dt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .td-kv dd+dd{font-size:12px;color:var(--ink-3);margin-top:1px}
@@ -1236,6 +1238,10 @@ body:has(.td-spec) .cbi-page-actions{display:none!important}
 	.td-tablecard table { min-width: 520px; }
 	.td-tablecard table td { white-space: nowrap; }
 	.net-f>.net-i, .wz-f>.wz-i { width: 100%; max-width: 100%; }
+	/* 设置向导手机端：label 独占一行、输入框占满整行（原 120px label + 100% 输入框同 flex 行必溢出） */
+	.wz-f { flex-wrap: wrap; gap: 6px 12px; }
+	.wz-f > label { flex: 0 0 100%; font-size: 13px; }
+	.wz-f > .wz-i { flex: 1 1 100%; }
 	.adv-tbl input { width: 100%; max-width: 100%; }
 	.adv-tbl select { width: 100%; max-width: 100%; }
 	.adv-ipwrap { width: 100%; max-width: 100%; }

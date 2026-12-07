@@ -382,7 +382,7 @@ return view.extend({
 			const mine = aps.filter(a => a.radio == r && a != guest);
 			/* 本频段自己的 SSID：优先取该 radio 下第一个在线 AP 的 ssid，离线时取配置里的第一个 */
 			const own = (mine.find(a => a.up) || mine[0] || {}).ssid || '';
-			const label = td.bandName(c.band) + (own ? ' · <b>' + esc(own) + '</b>' : '');
+			const label = td.bandName(c.band) + (own ? ' · <b class="td-ssid">' + esc(own) + '</b>' : '');
 			return tileHtml(label,
 				on ? devs(mine.reduce((a, ap) => a + ap.stations.length, 0)) : T('已关闭', 'Off'),
 				on ? `${T('信道', 'Ch')} ${iw.channel || c.channel || 'auto'}${width ? ` · ${width} MHz` : ''}` : '', !on);
