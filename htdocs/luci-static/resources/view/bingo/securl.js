@@ -86,11 +86,15 @@ return view.extend({
 			}
 			if (err) throw err;
 
-			/* uci 持久化（bingo.urlfilter：开段落必须先 add） */
+			/* uci 持久化（bingo.urlfilter：开段落必须先 add）。
+			 * 空 list 不能 set（rpcd 对 values:{x:[]} 报「无效参数」），须改走 delete */
 			if (!uci.get('bingo', 'urlfilter'))
 				uci.add('bingo', 'urlfilter', 'urlfilter');
 			uci.set('bingo', 'urlfilter', 'enabled', on ? '1' : '0');
-			uci.set('bingo', 'urlfilter', 'domain', out);
+			if (out.length)
+				uci.set('bingo', 'urlfilter', 'domain', out);
+			else
+				uci.unset('bingo', 'urlfilter', 'domain');
 
 			/* dnsmasq 生效：address 列表整体归我们管理（覆盖写） */
 			if (on && out.length) {
