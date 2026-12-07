@@ -12,7 +12,7 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261207bq';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261207br';
 /* 主题打包版本（Bingo_V<yyyyMMddHHMM>）：bingo-pack.sh 打包时 sed 注入、打包后还原为 Bingo_V0 模板 */
 const BUILD = 'Bingo_V0';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
@@ -134,6 +134,8 @@ const OWN_VIEW = /^(status|system|admin_status)\//, OWN_ALIAS = /^admin\/(status
  * 网络接口 → 互联网/局域网页；DHCP/DNS → 局域网页；
  * mwan3 原生配置/状态页 → 多WAN 简化页（高级用户可直达 admin/network/mwan3）。 */
 const HIDDEN = { 'admin/network/network': 1, 'admin/network/dhcp': 1, 'admin/network/mwan3': 1, 'admin/status/mwan3': 1,
+	/* WireGuard 状态页（luci-proto-wireguard）：VPN 简化页已覆盖，导航隐藏（直达 URL 仍可访问，20261207 r85） */
+	'admin/status/wireguard': 1,
 	'admin/system/mounts': 1,
 	'admin/network/routes': 1, 'admin/status/routes': 1, 'admin/status/routesj': 1, 'admin/network/wireless': 1, 'admin/status/channel_analysis': 1,
 	'admin/network/diagnostics': 1,
