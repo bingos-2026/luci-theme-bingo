@@ -1,0 +1,33 @@
+diff --git a/modules/luci-mod-status/htdocs/luci-static/resources/view/status/bandwidth.js b/modules/luci-mod-status/htdocs/luci-static/resources/view/status/bandwidth.js
+index 5f3165a5..bdaeffa8 100644
+--- a/modules/luci-mod-status/htdocs/luci-static/resources/view/status/bandwidth.js
++++ b/modules/luci-mod-status/htdocs/luci-static/resources/view/status/bandwidth.js
+@@ -37,7 +37,8 @@ return view.extend({
+ 
+ 		var view = document.querySelector('#view');
+ 
+-		var width  = view.offsetWidth - 2;
++		/* 量自身容器（卡片内宽），不用 #view 全宽——手机端卡片内边距会吃掉宽度，坐标超出被裁（20261207） */
++		var width  = ((svg.offsetWidth || (svg.parentNode && svg.parentNode.offsetWidth)) || view.offsetWidth) - 2;
+ 		var height = 300 - 2;
+ 		var step   = 5;
+ 
+@@ -286,7 +287,8 @@ return view.extend({
+ 				E('div', {'class': 'cbi-section-create'})
+ 			]));
+ 
+-			this.updateGraph(ifname, csvg, [ { line: 'rx', counter: true }, null, { line: 'tx', counter: true } ], function(svg, info) {
++			/* 渲染时节点尚未挂载，offsetWidth=0：rAF 推迟到挂载后再量宽建图 */
++			requestAnimationFrame(L.bind(this.updateGraph, this, ifname, csvg, [ { line: 'rx', counter: true }, null, { line: 'tx', counter: true } ], function(svg, info) {
+ 				var G = svg.firstElementChild, tab = svg.parentNode;
+ 
+ 				G.getElementById('label_25').firstChild.data = rate(info.label_25).join('');
+@@ -302,7 +304,7 @@ return view.extend({
+ 				dom.content(tab.querySelector('#tx_bw_cur'), rate(info.line_current[1], true));
+ 				dom.content(tab.querySelector('#tx_bw_avg'), rate(info.line_average[1], true));
+ 				dom.content(tab.querySelector('#tx_bw_peak'), rate(info.line_peak[1], true));
+-			});
++			}));
+ 		}
+ 
+ 		ui.tabs.initTabGroup(v.firstElementChild.childNodes);
