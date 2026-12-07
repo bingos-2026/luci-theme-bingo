@@ -1238,10 +1238,22 @@ body:has(.td-spec) .cbi-page-actions{display:none!important}
 	.td-tablecard table { min-width: 520px; }
 	.td-tablecard table td { white-space: nowrap; }
 	.net-f>.net-i, .wz-f>.wz-i { width: 100%; max-width: 100%; }
+	/* 工作模式/网络行手机端：同 .wz-f——label 独占一行、控件占满整行（120px label + 100% 控件同行必溢出） */
+	.net-f { flex-wrap: wrap; gap: 6px 12px; }
+	.net-f > label { flex: 0 0 100%; font-size: 13px; }
+	.net-f > .net-i { flex: 1 1 100%; }
 	/* 设置向导手机端：label 独占一行、输入框占满整行（原 120px label + 100% 输入框同 flex 行必溢出） */
 	.wz-f { flex-wrap: wrap; gap: 6px 12px; }
 	.wz-f > label { flex: 0 0 100%; font-size: 13px; }
 	.wz-f > .wz-i { flex: 1 1 100%; }
+	/* 静态 IP 添加行：360px 定宽输入手机端改满行 */
+	#view .si-add input { flex: 1 1 100%; width: 100%; }
+	/* 诊断页：覆盖 .td-diag 的 label 行内规则，与 .net-f 同步独行满行 */
+	.td-diag .net-f { flex-wrap: wrap; }
+	.td-diag .net-f > label { flex: 0 0 100%; min-width: 0; white-space: normal; }
+	/* 密码眼睛包装：手机端随 flex 行占满，内层输入框收缩给眼睛按钮留位 */
+	.td-eye-wrap { flex: 1 1 100%; max-width: 100%; }
+	.td-eye-wrap > .wz-i, .td-eye-wrap > .net-i, .td-eye-wrap > input { flex: 1 1 auto; min-width: 0; width: auto; max-width: none; }
 	.adv-tbl input { width: 100%; max-width: 100%; }
 	.adv-tbl select { width: 100%; max-width: 100%; }
 	.adv-ipwrap { width: 100%; max-width: 100%; }
