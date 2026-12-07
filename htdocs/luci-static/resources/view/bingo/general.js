@@ -75,7 +75,7 @@ return view.extend({
 					<div class="td-seg" id="td-units"><button type="button" data-m="bit">Mbps</button><button type="button" data-m="byte">MB/s</button></div></div>
 			</section>
 
-			<div class="td-hint">${icon('info')}<span>${esc(T('注：保存方式——语言和主题切换后页面会自动刷新；外观与主机名修改后请点击下方按钮保存。', 'Note: How to save — switching language or design reloads the page; save hostname and style edits with the button below.'))}</span></div>
+			<div class="td-hint"><span style="display:block">${esc(T('注：', 'Note:'))}</span><span style="display:block">${esc(T('1、保存方式-自动刷新与手动保存：语言和主题切换后页面会自动刷新。', '1. How to save - auto reload vs save: switching language or design reloads the page automatically.'))}</span><span style="display:block">${esc(T('2、外观与主机名修改后请点击下方按钮保存。', '2. Save hostname and style edits with the button below.'))}</span></div>
 
 			<div class="td-actions"><button type="button" class="btn primary large" id="gd-apply">${esc(T('保存并应用', 'Save & apply'))}</button></div>
 		</div>`);

@@ -151,8 +151,7 @@ return view.extend({
 
 		const routerCfg = E('div', { 'class': 'md-cfg', 'id': 'md-cfg-router' }, [
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-proto' }, [T('联网方式', 'Connection method')]), proto]),
-			pp, st, dnsRow, dnsManual,
-			E('p', { 'class': 'md-note' }, [T('注：AP 模式——同时恢复：LAN 静态地址（沿用上次设置）、本机 DHCP 服务开启、WAN 口独占。', 'Note: AP mode — also restores: static LAN address (as previously set), built-in DHCP server on, WAN port dedicated.')])
+			pp, st, dnsRow, dnsManual
 		]);
 
 		/* ---- AP 模式：LAN IP / 掩码 / 网关（DHCP 服务恒关，由上级分配） ---- */
@@ -164,8 +163,7 @@ return view.extend({
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-dns1' }, [T('主 DNS 服务器', 'Primary DNS')]),
 				E('input', { id: 'md-ap-dns1', 'class': 'net-i', type: 'text', value: (Array.isArray(lan.dns) ? lan.dns[0] : (lan.dns || '')), placeholder: T('如 223.5.5.5', 'e.g. 223.5.5.5') })]),
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-dns2' }, [T('次 DNS 服务器', 'Secondary DNS')]),
-				E('input', { id: 'md-ap-dns2', 'class': 'net-i', type: 'text', value: (Array.isArray(lan.dns) ? lan.dns[1] : ''), placeholder: T('如 114.114.114.114', 'e.g. 114.114.114.114') })]),
-			E('p', { 'class': 'md-note' }, [T('注：中继/放大——WAN 口自动并入 LAN 桥当网口用；本机 DHCP 服务关闭，客户端地址由上级路由分配。若上级网络也是 192.168.1.x，请改本机 IP 避免冲突。改完本机 IP 后，请用新地址重新登录管理页。', 'Note: Repeater/Extender — the WAN port joins the LAN bridge; this device\'s DHCP server is off and clients get addresses from the upstream router. If the upstream network is also 192.168.1.x, change this IP to avoid conflicts — after applying, sign in at the new address.')])
+				E('input', { id: 'md-ap-dns2', 'class': 'net-i', type: 'text', value: (Array.isArray(lan.dns) ? lan.dns[1] : ''), placeholder: T('如 114.114.114.114', 'e.g. 114.114.114.114') })])
 		]);
 
 		/* ---- 中继/放大共用：频段 + 扫描选 SSID + 密码 ---- */
@@ -210,8 +208,25 @@ return view.extend({
 		const syncIfMode = () => { ifFields.style.display = (ifMode.value == 'static') ? '' : 'none'; };
 		ifMode.addEventListener('change', syncIfMode);
 
-		const relayNote = T('本机作为上级网络的桥接客户端：两个频段的本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。接口地址选“自动”由上级分配，选“手动”填上级网段的地址。地址变化后请按新地址重新登录管理页。', 'This device bridges into the upstream network; local Wi-Fi names stay unchanged and its own DHCP server is off. Pick "Automatic" to get the interface address from upstream, or "Manual" to enter one in the upstream subnet. Sign in at the new address if it changes.');
-		const wispNote = T('无线信号作为 WAN 上联走 NAT，路由 / DHCP / Wi-Fi 功能照常；WAN 口插线时作为备用上行。接口地址默认由上级自动分配，也可手动指定上级网段的静态地址。', 'The wireless link becomes the WAN uplink behind NAT; routing, DHCP and Wi-Fi keep working. A cable on the WAN port acts as a fallback uplink. The interface address is obtained automatically by default, or set a static one in the upstream subnet.');
+		/* 页面唯一注（一页一注）：全部参数说明合并，随工作模式切换内容 */
+		const pageNote = E('p', { 'class': 'md-note', id: 'md-page-note' });
+		const routerNote = () => td.note(pageNote, [
+			T('路由模式-联网方式：WAN 口按所选方式联网（PPPoE 拨号 / 静态 IP / DHCP 自动获取），参数与「互联网」页一致。', 'Router - connection method: the WAN port connects with the chosen method (PPPoE / static IP / DHCP), same parameters as the Internet page.')
+		]);
+		const apNote = () => td.note(pageNote, [
+			T('AP 模式-切换时同时恢复：LAN 静态地址（沿用上次设置）。', 'AP mode - also restores on switch: the static LAN address (as previously set).'),
+			T('本机 DHCP 服务关闭，客户端地址由上级路由分配。', 'The built-in DHCP server is off; clients get addresses from the upstream router.'),
+			T('WAN 口独占，不再作为 LAN 网口。', 'The WAN port is dedicated and no longer acts as a LAN port.')
+		]);
+		const relayNote = () => td.note(pageNote, [
+			T('万能中继-本机桥接入上级网络：本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。', 'Repeater - bridges into the upstream network: local Wi-Fi names stay unchanged and the built-in DHCP server is off.'),
+			T('接口地址选「自动」由上级分配，选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" to get an address from upstream, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.'),
+			T('中继期间访问中继前的局域网地址（如 192.168.1.1）也可进入本机管理页；地址变化后请按新地址重新登录。', 'While relaying, the pre-relay LAN address (e.g. 192.168.1.1) also opens this router\'s admin page; use the new address if it changes.')
+		]);
+		const wispNote = () => td.note(pageNote, [
+			T('热点放大-无线信号作为 WAN 上联走 NAT，路由 / DHCP / Wi-Fi 功能照常；WAN 口插线时作为备用上行。', 'WISP - the wireless link becomes the WAN uplink behind NAT; routing, DHCP and Wi-Fi keep working. A cable on the WAN port acts as a fallback uplink.'),
+			T('接口地址默认由上级自动分配，选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" for an upstream address, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.')
+		]);
 
 		/* 中继/放大共用的一组控件节点：只建一次，切换模式时在两个容器间挪位。
 		 * 行节点保存引用（render 阶段未挂载，不能 getElementById） */
@@ -234,7 +249,7 @@ return view.extend({
 		];
 		const relayCfg = E('div', { 'class': 'md-cfg', 'id': 'md-cfg-relay' }, []);
 		const wispCfg = E('div', { 'class': 'md-cfg', 'id': 'md-cfg-wisp' }, []);
-		const sharedNote = E('p', { 'class': 'md-note' });
+		const sharedNote = null; /* 已并入页面级 pageNote（一页一注），保留变量名避免残留引用 */
 		/* 按当前选中模式把控件挪进对应容器（节点复用，不重建）；
 		 * 接口地址字段按模式回填：中继=LAN 接口现状，放大=WAN 接口现状 */
 		const fillIf = (sec, proto) => {
@@ -250,12 +265,11 @@ return view.extend({
 		const moveShared = () => {
 			const dst = (self._curMode == 'wisp') ? wispCfg : relayCfg;
 			sharedBits.forEach(n => dst.appendChild(n));
-			dst.appendChild(sharedNote);
 			if (self._curMode == 'wisp') {
-				sharedNote.textContent = wispNote;
+				wispNote();
 				fillIf(data.wan, data.wan.proto || 'dhcp');
 			} else {
-				sharedNote.textContent = relayNote;
+				relayNote();
 				fillIf(data.lan, data.lan.proto || 'static');
 			}
 		};
@@ -303,6 +317,8 @@ return view.extend({
 				self._modeEls[id].classList.toggle('md-on', id == self._curMode);
 			}
 			if (self._curMode == 'relay' || self._curMode == 'wisp') moveShared();
+			else if (self._curMode == 'ap') apNote();
+			else routerNote();
 		};
 		this.select = (id) => {
 			if (id == self._curMode) return;
@@ -334,6 +350,7 @@ return view.extend({
 			]),
 			E('div', { 'class': 'md-grid' }, cards),
 			routerCfg, apCfg, relayCfg, wispCfg,
+			pageNote,
 			applyBtn,
 			E('div', { id: 'md-result' })
 		]);

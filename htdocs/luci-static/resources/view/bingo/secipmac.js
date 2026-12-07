@@ -259,9 +259,17 @@ return view.extend({
 					E('label', {}, [T('过滤模式', 'Mode')]),
 					modeSel
 				]),
-				E('div', { 'class': 'md-hint' }, [T('注：与 Wi-Fi 黑白名单的区别——那边管"能不能连上 Wi-Fi"，这边管"连上后能不能上网"（含网线接入的设备）。', 'Note: vs the Wi-Fi ACL page — that one controls Wi-Fi association; this controls internet access, including wired devices.')]),
-				tbl, addBtn,
-				E('div', { 'class': 'td-hint' }, [T('注：匹配规则——MAC 与 IP 都填时必须同时匹配；只填其一按单条件匹配。白名单模式下未列入名单的设备全部禁止上网，请先确认本机在名单内。', 'Note: Matching rules — both MAC and IP must match when both set. In whitelist mode, unlisted devices lose internet — make sure this device is listed first.')])
+				E('div', { 'class': 'md-hint' }, (() => {
+					const np = E('div', { 'class': 'md-hint' });
+					/* 页面唯一注：黑白名单区别 + 匹配规则合并（一页一注） */
+					td.note(np, [
+						T('与 Wi-Fi 黑白名单的区别-管辖范围：那边管「能不能连上 Wi-Fi」，这边管「连上后能不能上网」（含网线接入的设备）。', 'Vs the Wi-Fi ACL page - scope: that page controls Wi-Fi association; this one controls internet access, including wired devices.'),
+						T('匹配规则-多条件匹配：MAC 与 IP 都填时必须同时匹配；只填其一按单条件匹配。', 'Matching rules - multi-condition: when both MAC and IP are set, both must match; either one alone matches on its own.'),
+						T('白名单模式下未列入名单的设备全部禁止上网，请先确认本机在名单内。', 'In whitelist mode every unlisted device is blocked from internet — make sure this device is listed first.')
+					]);
+					return np;
+				})()),
+				tbl, addBtn
 			],
 			apply: this.apply
 		});

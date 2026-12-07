@@ -88,18 +88,41 @@ return view.extend({
 		/* 手动指定：多网段，英文逗号分隔，逐条生成 network route 走 vpn 接口 */
 		const rtIn = E('input', { id: 'vpn-routes', 'class': 'net-i', type: 'text', value: (data.routes || []).join(','), placeholder: T('如 192.168.10.0/24,10.8.0.0/16', 'e.g. 192.168.10.0/24,10.8.0.0/16') });
 		const rtGrp = E('div', { 'class': 'net-f' }, [E('label', { 'for': 'vpn-routes' }, [T('指定网段', 'Subnets')]), rtIn]);
-		/* 代理范围三选项的差异化提示（随 gSel 切换，始终显示） */
+		/* 代理范围三选项的差异化提示（随 gSel 切换，始终显示）——注格式：多项说明序号分行 */
 		const GNOTES = {
-			on: T('注：代理范围（全局代理）——所有上网流量（默认路由）将经 VPN 转发。VPN 断开期间外网访问会中断，请谨慎用于生产环境。', 'Note: Routing scope (Global) — ALL traffic (default route) goes through the VPN. Internet access breaks while the VPN is down — use with caution in production.'),
-			manual: T('注：代理范围（手动指定）——多个网段之间用英文逗号隔开，如 192.168.10.0/24,10.8.0.0/16。仅所填网段的访问流量经 VPN 转发，其余流量直连。', 'Note: Routing scope (Manual) — separate multiple subnets with commas, e.g. 192.168.10.0/24,10.8.0.0/16. Only traffic to these subnets goes through the VPN; the rest is direct.'),
-			off: T('注：代理范围（仅接口路由）——仅 VPN 接口自身的点对点路由生效（通常只有隧道两端可达），局域网设备的流量不经过 VPN。', 'Note: Routing scope (Interface routes only) — only the point-to-point routes of the VPN interface itself take effect (usually only both tunnel ends are reachable); LAN traffic does not go through the VPN.')
+			on: [
+				T('代理范围-全局代理：所有上网流量（默认路由）将经 VPN 转发。', 'Routing scope - Global: ALL traffic (default route) goes through the VPN.'),
+				T('VPN 断开期间外网访问会中断，请谨慎用于生产环境。', 'Internet access breaks while the VPN is down — use with caution in production.')
+			],
+			manual: [
+				T('代理范围-手动指定网段：多个网段之间用英文逗号隔开，如 192.168.10.0/24,10.8.0.0/16。', 'Routing scope - Manual: separate multiple subnets with commas, e.g. 192.168.10.0/24,10.8.0.0/16.'),
+				T('仅所填网段的访问流量经 VPN 转发，其余流量直连。', 'Only traffic to these subnets goes through the VPN; the rest is direct.')
+			],
+			off: [
+				T('代理范围-仅接口路由：仅 VPN 接口自身的点对点路由生效（通常只有隧道两端可达）。', 'Routing scope - Interface routes only: only the point-to-point routes of the VPN interface itself take effect (usually only both tunnel ends are reachable).'),
+				T('局域网设备的流量不经过 VPN。', 'LAN traffic does not go through the VPN.')
+			]
 		};
 		const GNOTES_WG = {
-			on: T('注：代理范围（全局代理）——「允许的网段」为 0.0.0.0/0，所有上网流量（默认路由）经 VPN 转发。VPN 断开期间外网访问会中断，请谨慎用于生产环境。', 'Note: Routing scope (Global) — Allowed IPs is 0.0.0.0/0: ALL traffic (default route) goes through the VPN. Internet access breaks while the VPN is down — use with caution in production.'),
-			manual: T('注：代理范围（手动指定）——「允许的网段」填目标网段，多个用英文逗号隔开（如 192.168.10.0/24,10.8.0.0/16）。仅这些网段的访问流量经 VPN 转发，其余流量直连。', 'Note: Routing scope (Manual) — set Allowed IPs to the target subnets, comma-separated (e.g. 192.168.10.0/24,10.8.0.0/16). Only those subnets go through the VPN; the rest is direct.'),
-			off: T('注：代理范围（仅接口路由）——「允许的网段」仅填隧道网段（如 172.100.3.0/24），仅隧道两端可达，局域网设备的流量不经过 VPN。', 'Note: Routing scope (Interface routes only) — Allowed IPs covers the tunnel subnet only (e.g. 172.100.3.0/24); only both tunnel ends are reachable, LAN traffic does not go through the VPN.')
+			on: [
+				T('代理范围-全局代理：「允许的网段」为 0.0.0.0/0，所有上网流量（默认路由）经 VPN 转发。', 'Routing scope - Global: Allowed IPs is 0.0.0.0/0: ALL traffic (default route) goes through the VPN.'),
+				T('VPN 断开期间外网访问会中断，请谨慎用于生产环境。', 'Internet access breaks while the VPN is down — use with caution in production.')
+			],
+			manual: [
+				T('代理范围-手动指定网段：「允许的网段」填目标网段，多个用英文逗号隔开（如 192.168.10.0/24,10.8.0.0/16）。', 'Routing scope - Manual: set Allowed IPs to the target subnets, comma-separated (e.g. 192.168.10.0/24,10.8.0.0/16).'),
+				T('仅这些网段的访问流量经 VPN 转发，其余流量直连。', 'Only those subnets go through the VPN; the rest is direct.')
+			],
+			off: [
+				T('代理范围-仅接口路由：「允许的网段」仅填隧道网段（如 172.100.3.0/24），仅隧道两端可达。', 'Routing scope - Interface routes only: Allowed IPs covers the tunnel subnet only (e.g. 172.100.3.0/24); only both tunnel ends are reachable.'),
+				T('局域网设备的流量不经过 VPN。', 'LAN traffic does not go through the VPN.')
+			]
 		};
-		const rtNote = E('p', { 'class': 'md-note', id: 'vpn-rt-note' }, [GNOTES[data.global || 'off'] || GNOTES.off]);
+		const rtNote = E('p', { 'class': 'md-note', id: 'vpn-rt-note' });
+		/* 初始按回填的 VPN 类型选注（data.mode 由 load() 提供），sync() 里再随切换更新 */
+		/* 页面唯一注：代理范围（随选项切换）+ 断联自动重拨（一页一注） */
+		const RENOTE = T('断联自动重拨-掉线自愈：开启后系统每分钟检测 VPN 状态，断联时自动重拨（WireGuard 无连接概念，等效于自动重启接口）。', 'Auto reconnect - self-healing: when on, the system checks the VPN every minute and reconnects on failure (WireGuard is connectionless — the interface is restarted instead).');
+		const fillRtNote = (items) => td.note(rtNote, items.concat([RENOTE]));
+		fillRtNote(((data.mode == 'wireguard') ? GNOTES_WG : GNOTES)[data.global || 'off'] || GNOTES.off);
 	/* 分隔横线：与注说明（.md-note）的 border-top 同款 */
 	const hrLine = E('div', { 'class': 'td-hr' });
 
@@ -200,8 +223,7 @@ return view.extend({
 
 		const kaSec = E('section', { 'class': 'td-card td-sect' }, [
 			E('div', { 'class': 'td-head' }, [E('h2', {}, [T('保活设置', 'Keepalive')])]),
-			kaGrp,
-			E('p', { 'class': 'md-note' }, [T('注：断联自动重拨——开启后系统每分钟检测 VPN 状态，断联时自动重拨（WireGuard 无连接概念，等效于自动重启接口）。', 'Note: Auto reconnect — the system checks the VPN every minute and reconnects on failure (WireGuard is connectionless — the interface is restarted instead).')])
+			kaGrp
 		]);
 
 		/* ---- 条件显隐 ---- */
@@ -216,8 +238,8 @@ return view.extend({
 				wgGrp.style.display = isWg ? '' : 'none';
 				ovGrp.style.display = isOv ? '' : 'none';
 				rtGrp.style.display = (gSel.value == 'manual' && !isWg) ? '' : 'none';
-				/* 提示随代理范围选项切换，始终显示；WireGuard 用「允许的网段」口径的专属提示 */
-				rtNote.textContent = (isWg ? GNOTES_WG : GNOTES)[gSel.value] || (isWg ? GNOTES_WG.off : GNOTES.off);
+				/* 提示随代理范围选项切换，始终显示（并入重拨说明，一页一注）；WireGuard 用「允许的网段」口径的专属提示 */
+				fillRtNote((isWg ? GNOTES_WG : GNOTES)[gSel.value] || (isWg ? GNOTES_WG.off : GNOTES.off));
 				rtNote.style.display = '';
 			}
 		};

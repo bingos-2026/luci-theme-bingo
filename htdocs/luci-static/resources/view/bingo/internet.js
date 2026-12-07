@@ -16,6 +16,12 @@ const callWanStatus = rpc.declare({
 	object: 'network.interface.wan', method: 'status', expect: { '': {} }
 });
 
+/* 设备层状态（luci-rpc getNetworkDevices）：取 WAN 物理口 MAC 作克隆占位符。
+ * 注意：返回直接是设备字典（无 devices 包裹），字段名是 mac 字符串 */
+const callDevices = rpc.declare({
+	object: 'luci-rpc', method: 'getNetworkDevices', expect: { '': {} }
+});
+
 function opt(section, name, fallback) {
 	const v = section ? section[name] : null;
 	return (v == null || v === '') ? (fallback || '') : v;
@@ -24,12 +30,21 @@ function opt(section, name, fallback) {
 return view.extend({
 	load() {
 		return L.resolveDefault(uci.load(['network']), null).then(() => {
-			return { wan: uci.get('network', 'wan') || {} };
+			/* WAN 物理口 MAC：wan.device 可能挂 VLAN 子口（wan.N），先剥回物理口名再取 macaddr */
+			const base = String((uci.get('network', 'wan') || {}).device || 'wan').split('.')[0];
+			/* luci-rpc getNetworkDevices 的字段名是 mac（字符串；ubus network.device status 才叫 macaddr 数组） */
+			return L.resolveDefault(callDevices(), {}).then(devs => {
+				const d = devs && devs[base];
+				const raw = d && (d.mac || d.macaddr);
+				const mac = Array.isArray(raw) ? (raw[0] || '') : (raw || '');
+				return { wan: uci.get('network', 'wan') || {}, hwMac: String(mac) };
+			});
 		});
 	},
 
 	render(data) {
 		const wan = data.wan;
+		const hwMac = data.hwMac || '';
 		const oldProto = wan.proto || 'dhcp';
 
 		/* ---- VLAN：wan.device 形如 'wan.N' 视为已开启（N=VLAN ID）；复用已有的 8021q 子设备段 ----
@@ -92,13 +107,29 @@ return view.extend({
 		const mtuDefault = wan.mtu || (oldProto == 'pppoe' ? '1492' : '1500');
 		const mtu = fld('net-mtu', T('MTU（字节）', 'MTU (bytes)'), mtuDefault);
 
+		/* ---- MAC 地址克隆：三种联网方式通用；值=已克隆 MAC（无则空），占位=物理 WAN MAC；
+		 * netifd 对 wan 接口的 option macaddr 即整机外网 MAC，留空=还原物理 MAC ---- */
+		const mac = E('input', { id: 'net-mac', 'class': 'net-i', type: 'text',
+			value: (wan.macaddr || '').toUpperCase(), placeholder: hwMac });
+		const macRow = E('div', { 'class': 'net-f' },
+			[E('label', { 'for': 'net-mac' }, [T('MAC 地址克隆', 'MAC address clone')]), mac]);
+		const macNote = E('p', { 'class': 'md-note', id: 'net-mac-note' });
+		/* 页面唯一注：MAC 克隆 + 外网 VLAN 的全部参数说明合并（一页一注） */
+		td.note(macNote, [
+			T('MAC 地址克隆-外网口 MAC 覆盖：修改外网口使用的 MAC 地址（格式如 AA:BB:CC:DD:EE:FF），用于运营商绑定 MAC 的场景。', 'MAC clone - WAN MAC override: changes the MAC used on the WAN port (e.g. AA:BB:CC:DD:EE:FF), for ISPs that bind to a MAC.'),
+			T('占位符显示当前 WAN 口 MAC；留空则还原出厂物理 MAC。', 'The placeholder shows the current WAN MAC; leave empty to restore the factory physical MAC.'),
+			T('外网 VLAN-运营商打标场景：用于运营商要求外网线路打 VLAN 标签的场景（如 QINQ、专线认证），开启后本机外网数据经指定 VLAN ID 打标转发。', 'WAN VLAN - ISP tagging: for ISPs that require VLAN tagging on the WAN line (e.g. QINQ, dedicated-line auth); when on, WAN traffic is tagged with the VLAN ID.'),
+			T('VLAN ID 范围 1–4094，其中 1、2 及 IPTV VLAN 为系统保留，不可使用。', 'The VLAN ID range is 1–4094; 1, 2 and the IPTV VLAN are reserved by the system and cannot be used.'),
+			T('关闭则直通转发。', 'When off, traffic is forwarded untagged.')
+		]);
+		const netNote = macNote;
+
 		/* ---- VLAN 开关（联网方式上方）：开=wan 走 wan.vid 子接口打 802.1Q 标签 ---- */
 		const vlanSw = E('button', { 'class': 'td-switch', 'type': 'button', 'role': 'switch', 'id': 'net-vlan-sw', 'aria-checked': curVid ? 'true' : 'false' });
 		if (curVid) vlanSw.classList.add('on');
 		const vlanIn = E('input', { id: 'net-vlan-id', 'class': 'net-i', type: 'text', value: curVid, placeholder: T('如 100（1–4094）', 'e.g. 100 (1–4094)') });
 		const vlanGrp = E('div', { 'class': 'net-f' }, [E('label', { 'for': 'net-vlan-id' }, [T('VLAN ID', 'VLAN ID')]), vlanIn]);
-		const vlanNote = E('p', { 'class': 'md-note', id: 'net-vlan-note' },
-			[T('注：外网 VLAN——用于运营商要求外网线路打 VLAN 标签的场景（如 QINQ、专线认证）。开启后本机外网数据经指定 VLAN ID 打标转发，VLAN ID 范围 1–4094（1、2 及 IPTV VLAN 为系统保留，不可使用）；关闭则直通转发。', 'Note: WAN VLAN — for ISPs that require VLAN tagging on the WAN line (e.g. QINQ, dedicated-line auth). WAN traffic is tagged with the VLAN ID (1–4094; 1, 2 and the IPTV VLAN are reserved); disabled means untagged pass-through.')]);
+		const vlanNote = null; /* 已并入 macNote（一页一注），占位避免残留引用 */
 		const syncVlan = () => {
 			const on = vlanSw.classList.contains('on');
 			vlanGrp.style.display = on ? '' : 'none';
@@ -122,7 +153,7 @@ return view.extend({
 		const applyBtn = E('button', { 'class': 'btn primary large', 'style': 'margin-top:14px' },
 			[T('保存并应用', 'Save and apply')]);
 		applyBtn.addEventListener('click', ui.createHandlerFn(this, 'apply'));
-		this._ctx = { proto: proto, dnsMode: dnsMode, vlanSw: vlanSw, vlanSid: vlanSid, resVids: RES_VIDS };
+		this._ctx = { proto: proto, dnsMode: dnsMode, vlanSw: vlanSw, vlanSid: vlanSid, resVids: RES_VIDS, hwMac: hwMac };
 
 		const root = E('div', { 'class': 'td-internet' }, [
 			E('div', { 'class': 'td-head' }, [
@@ -134,7 +165,7 @@ return view.extend({
 				E('div', { 'class': 'net-f' }, [E('label', { 'for': 'net-vlan-sw' }, [T('VLAN', 'VLAN')]), vlanSw]),
 				vlanGrp,
 				E('div', { 'class': 'net-f' }, [E('label', { 'for': 'net-proto' }, [T('联网方式', 'Connection method')]), proto]),
-				pp, st, dnsRow, dnsManual, mtu, vlanNote
+				pp, st, dnsRow, dnsManual, mtu, macRow, macNote
 			]),
 			applyBtn,
 			E('div', { id: 'net-result' })
@@ -235,6 +266,19 @@ return view.extend({
 			wanSet.mtu = mtuV;
 		} else {
 			wanDel.push('mtu');
+		}
+
+		/* ---- MAC 地址克隆：填了才写（冒号分隔 12 位十六进制），留空=还原物理 MAC（删除 macaddr） ---- */
+		const macV = document.getElementById('net-mac').value.trim();
+		if (macV) {
+			const m = macV.toUpperCase();
+			if (!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(m) || m == (ctx.hwMac || '').toUpperCase()) {
+				td.toast(T('MAC 地址格式不正确（如 AA:BB:CC:DD:EE:FF），或与 WAN 口物理 MAC 相同无需克隆', 'Invalid MAC address (e.g. AA:BB:CC:DD:EE:FF), or identical to the WAN physical MAC — no clone needed'));
+				return;
+			}
+			wanSet.macaddr = m;
+		} else {
+			wanDel.push('macaddr');
 		}
 
 		return uci.load(['network']).then(() => {

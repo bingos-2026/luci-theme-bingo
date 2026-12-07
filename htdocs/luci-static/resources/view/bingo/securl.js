@@ -60,14 +60,15 @@ return view.extend({
 			E('div', { 'class': 'td-head' }, [E('h2', {}, [T('网址过滤', 'URL filter')])]),
 			E('div', { 'class': 'net-f' }, [E('label', {}, [T('启用网址过滤', 'Enable')]), sw]),
 			E('div', { 'class': 'net-f' }, [E('label', {}, [T('过滤列表', 'Blocked sites')]), ta]),
-			E('div', { 'class': 'md-hint' }, [
-				T('每行一条域名，支持通配符：', 'One domain per line. Wildcard:') +
-				E('br'), E('code', {}, ['*.example.com']),
-				T(' 拦截该域名及其全部子域名；直接写 example.com 同样拦截主域与子域。', ' blocks the domain and all sub-domains (writing example.com alone has the same effect).')
-			]),
-			E('div', { 'class': 'md-hint' }, [
-				T('说明：通过 DNS 解析拦截。设备若手动指定外部 DNS 或使用加密 DNS 可绕过，请开启「DNS 安全」页的防劫持开关。', 'Blocking works via DNS. Devices with custom or encrypted DNS can bypass it — enable DNS hijack protection on the DNS Security page.')
-			])
+			(() => {
+				const np = E('div', { 'class': 'md-note' });
+				/* 页面唯一注：过滤列表通配符 + DNS 拦截说明合并（一页一注） */
+				td.note(np, [
+					T('过滤列表-每行一条域名：支持通配符 *.example.com（拦截该域名及其全部子域名）；直接写 example.com 同样拦截主域与子域。', 'Filter list - one domain per line: wildcard *.example.com blocks the domain and all sub-domains (writing example.com alone has the same effect).'),
+					T('拦截原理-经 DNS 解析：设备若手动指定外部 DNS 或使用加密 DNS 可绕过，请开启「DNS 安全」页的防劫持开关。', 'Blocking via DNS: devices with custom or encrypted DNS can bypass it — enable DNS hijack protection on the DNS Security page.')
+				]);
+				return np;
+			})()
 		]);
 
 		this.apply = function() {

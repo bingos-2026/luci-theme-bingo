@@ -57,8 +57,7 @@ return view.extend({
 		td.pwdEye(pw2);
 		const cardPw = mkCard(T('管理密码', 'Admin password'), [
 			mkRow(T('新密码', 'New password'), pw1),
-			mkRow(T('确认新密码', 'Confirm'), pw2),
-			E('div', { 'class': 'md-hint' }, [T('注：管理员密码——留空表示不修改密码。出厂默认密码建议尽快更改。', 'Note: Admin password — leave empty to keep current password.')])
+			mkRow(T('确认新密码', 'Confirm'), pw2)
 		]);
 
 		/* ---- 卡片 2：WEB 管理 ---- */
@@ -93,30 +92,32 @@ return view.extend({
 		              (uci.get('dropbear', 'main', 'enabled') || '1') != '0';
 		const sshSw = mkSwitch(sshOn);
 		const sshScope = E('select', { id: 'sec-ssh-scope', 'class': 'net-i' }, [
-			E('option', { value: 'lan' }, [T('仅限 LAN 口', 'LAN only')]),
-			E('option', { value: 'any' }, [T('WAN/LAN 口', 'WAN/LAN')])
+			E('option', { value: 'lan' }, [T('仅局域网', 'LAN only')]),
+			E('option', { value: 'any' }, [T('LAN + WAN', 'LAN + WAN')])
 		]);
 		const curIf = uci.get('dropbear', 'main', 'Interface');
 		sshScope.value = (curIf == 'lan') ? 'lan' : 'any';
 		const sshPort = E('input', { id: 'sec-ssh-port', 'class': 'net-i', type: 'text',
 			value: uci.get('dropbear', 'main', 'Port') || '', placeholder: SSH_PORT_DEFAULT, autocomplete: 'off' });
-		const sshHint = E('div', { 'class': 'md-hint', id: 'sec-ssh-scope-hint' });
 		const cardSsh = mkCard(T('SSH 服务', 'SSH service'), [
 			mkRow(T('启用 SSH', 'Enable SSH'), sshSw.btn),
 			mkRow(T('监听范围', 'Listen on'), sshScope),
 			mkRow(T('端口', 'Port'), sshPort,
-				T('1-65535；留空使用默认 22。', '1-65535. Empty = default 22.')),
-			sshHint
+				T('1-65535；留空使用默认 22。', '1-65535. Empty = default 22.'))
 		]);
-
-		/* 监听范围随选择更新说明（WAN/LAN 时给安全提醒） */
-		const paintScopeHint = () => {
-			sshHint.textContent = sshScope.value == 'lan'
-				? T('SSH 仅在局域网内可达，不对公网开放。', 'SSH is restricted to the LAN and never exposed to WAN.')
-				: T('警告：SSH 将同时监听 WAN 口，公网可直达，请务必使用强密码并考虑改用非常用端口。', 'Warning: SSH will also listen on WAN and be reachable from the internet.');
+		/* 页面唯一注（一页一注）：管理密码 + SSH 监听范围（随选择更新） */
+		const pageNote = E('div', { 'class': 'md-note', id: 'sec-mgmt-note' });
+		const paintNote = () => {
+			td.note(pageNote, [
+				T('管理员密码-留空不修改：留空表示不修改密码。', 'Admin password - empty keeps current: leave empty to keep the current password.'),
+				T('出厂默认密码建议尽快更改。', 'Change the factory default password as soon as possible.'),
+				sshScope.value == 'lan'
+					? T('SSH 监听范围-仅局域网：SSH 仅在局域网内可达，不对公网开放。', 'SSH scope - LAN only: SSH is restricted to the LAN and never exposed to WAN.')
+					: T('SSH 监听范围-含 WAN：SSH 将同时监听 WAN 口，公网可直达，请务必使用强密码并考虑改用非常用端口。', 'SSH scope - incl. WAN: SSH will also listen on WAN and be reachable from the internet; use a strong password and consider a non-default port.')
+			]);
 		};
-		sshScope.addEventListener('change', paintScopeHint);
-		paintScopeHint();
+		sshScope.addEventListener('change', paintNote);
+		paintNote();
 
 		this.apply = function() {
 			/* 密码：留空 = 不改 */
@@ -273,6 +274,7 @@ return view.extend({
 				E('small', {}, [T('管理密码、远程管理入口与 SSH 服务的加固设置。', 'Harden admin password, remote access and SSH.')])
 			]),
 			cardPw, cardWan, cardSsh,
+			pageNote,
 			saveBtn,
 			result
 		]);

@@ -234,8 +234,16 @@ return view.extend({
 			title: T('端口转发', 'Port forwarding'),
 			desc: T('将公网指定端口转发到内网设备，用于 NAS 远程访问、摄像头查看等。仅填写需要开放的端口，避免整台设备暴露。', 'Forward WAN ports to LAN hosts.'),
 			body: [tbl, addBtn,
-				E('div', { 'class': 'td-hint' }, [T('注：端口填写规则——单个端口 1-65535，如 8080；端口段用「-」连接，如 5000-6000；外部与内部端口均支持。内部端口留空表示与外部端口相同。', 'Note: Port rules — single 1-65535 (e.g. 8080); range with "-" (e.g. 5000-6000). Leave internal port empty to use the same as external.')])
-			],
+				(() => {
+					const np = E('div', { 'class': 'td-hint' });
+					td.note(np, [
+						T('端口填写规则-单端口与端口段：单个端口 1–65535，如 8080。', 'Port rules - single & range: a single port is 1-65535, e.g. 8080.'),
+						T('端口段用「-」连接，如 5000-6000；外部与内部端口均支持。', 'A range joins two ports with "-", e.g. 5000-6000. Both external and internal ports support this.'),
+						T('内部端口留空表示与外部端口相同。', 'Leave the internal port empty to use the same as the external port.')
+					]);
+					return np;
+				})()
+				],
 			apply: this.apply
 		});
 	}

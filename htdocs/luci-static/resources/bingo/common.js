@@ -12,7 +12,7 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261204ax';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261204bc';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -454,6 +454,19 @@ function toast(msg) {
 	clearTimeout(toastTimer);
 	toastTimer = setTimeout(() => leave(t), 1800);
 }
+
+	/* ---------------- 注格式（用户定稿，版式与 Wi-Fi-中继页一致） ---------------- */
+
+	/* 注说明规范：「注：」单独一行 + 「1、2、…」序号分行（span display:block）；
+	 * 首条带「主题-概要：」前缀，其余条目直接说明。单项说明保持原句不拆。
+	 * el 为注容器元素（.md-note/.td-hint 等），items 为已翻译的说明数组。 */
+	function noteLines(el, items) {
+		if (!el) return;
+		const spans = [E('span', { style: 'display:block' }, T('注：', 'Note:'))];
+		for (let i = 0; i < items.length; i++)
+			spans.push(E('span', { style: 'display:block' }, ['%d、'.format(i + 1), items[i]]));
+		el.replaceChildren.apply(el, spans);
+	}
 
 /* ---------------- formatting ---------------- */
 
@@ -955,5 +968,6 @@ return baseclass.extend({
 	sysinfo: () => L.resolveDefault(callInfo(), {}),
 	services: () => L.resolveDefault(callServices(), {}), mounts: () => L.resolveDefault(callMounts(), []),
 	uciType: uciType, uciSection: uciSection,
-	uciSet: (config, section, values) => callUciSet(config, section, values).then(() => callUciCommit(config))
+	uciSet: (config, section, values) => callUciSet(config, section, values).then(() => callUciCommit(config)),
+	note: noteLines
 });
