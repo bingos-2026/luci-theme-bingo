@@ -1230,6 +1230,11 @@ body:has(.td-spec) .cbi-page-actions{display:none!important}
 /* ============================== 手机端适配 ============================== */
 /* 窄屏：控件恢复流式宽度，表格列允许收缩换行，避免固定宽度溢出 */
 @media (max-width:760px) {
+	/* 全站表格统一：≤760px 卡片内横向滚动，列保持可读宽度（20261207 r75）
+	   修复 DHCP 列表/在线用户等 table.table 单元格被压竖排断行；adv-tbl/td-rt-tbl 堆叠卡方案不受影响 */
+	.td-tablecard { overflow-x: auto; }
+	.td-tablecard table { min-width: 520px; }
+	.td-tablecard table td { white-space: nowrap; }
 	.net-f>.net-i, .wz-f>.wz-i { width: 100%; max-width: 100%; }
 	.adv-tbl input { width: 100%; max-width: 100%; }
 	.adv-tbl select { width: 100%; max-width: 100%; }

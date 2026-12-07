@@ -1,9 +1,10 @@
 /* NAT 类型：对称 / 全锥 / 全锥+IPv6（firewall @defaults fullcone(_6)）。数据面 /usr/libexec/bingo-fw.sh */
 'use strict';
-const T = (zh, en) => (/^zh/i.test(document.documentElement.getAttribute('lang') || '') ? zh : en);
 'require fs';
 'require dom';
 'require view';
+
+const T = (zh, en) => (/^zh/i.test(document.documentElement.getAttribute('lang') || '') ? zh : en);
 
 var HELPER = '/usr/libexec/bingo-fw.sh';
 

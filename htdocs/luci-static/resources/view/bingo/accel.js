@@ -1,9 +1,13 @@
 /* 快速转发：无 / 软件转发 / 硬件转发（firewall @defaults flow_offloading(_hw)）。数据面 /usr/libexec/bingo-fw.sh */
 'use strict';
-const T = (zh, en) => (/^zh/i.test(document.documentElement.getAttribute('lang') || '') ? zh : en);
 'require fs';
 'require dom';
 'require view';
+
+/* 修正（20261207 r75）：const T 原先夹在 require 指令块之前，
+   LuCI 加载器只解析文件开头连续的 'require xxx' 指令，语句一中断
+   view/fs/dom 均未导入，页面报 TypeError: view.extend is not a function */
+const T = (zh, en) => (/^zh/i.test(document.documentElement.getAttribute('lang') || '') ? zh : en);
 
 var HELPER = '/usr/libexec/bingo-fw.sh';
 
