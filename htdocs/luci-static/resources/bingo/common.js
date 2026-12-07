@@ -12,7 +12,7 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261207bv';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261207bw';
 /* 主题打包版本（Bingo_V<yyyyMMddHHMM>）：bingo-pack.sh 打包时 sed 注入、打包后还原为 Bingo_V0 模板 */
 const BUILD = 'Bingo_V0';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
@@ -68,6 +68,7 @@ const PALETTES = [
 /* 菜单标题翻译：menu.d 的 title 是服务端静态字符串（浏览器标签页标题/导航/搜索共用），
  *LuCI 目录表不含主题自定义页标题，英文界面下需按语言取词；已属英文的标题原样通过 */
 const MENUTITLES = {
+	'系统状态':      [ '系统状态', 'System status' ],
 	'DHCP列表':     [ 'DHCP列表', 'DHCP Leases' ],
 	'在线用户':     [ '在线用户', 'Online Devices' ],
 	'无线用户':     [ '无线用户', 'Wireless Clients' ],

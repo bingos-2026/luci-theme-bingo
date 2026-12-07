@@ -19,6 +19,26 @@
       }
     }
   },
+  "admin/status/system": {
+    "title": "系统状态",
+    "order": 1,
+    "action": {
+      "type": "view",
+      "path": "bingo/status"
+    },
+    "depends": {
+      "acl": [
+        "luci-theme-bingo"
+      ],
+      "uci": {
+        "luci": {
+          "main": {
+            "mediaurlbase": "/luci-static/bingo"
+          }
+        }
+      }
+    }
+  },
   "admin/bingo/dhcplist": {
     "title": "DHCP列表",
     "order": 2,
@@ -27,7 +47,9 @@
       "path": "bingo/devices"
     },
     "depends": {
-      "acl": [ "luci-theme-bingo" ]
+      "acl": [
+        "luci-theme-bingo"
+      ]
     }
   },
   "admin/bingo/online": {
@@ -38,7 +60,9 @@
       "path": "bingo/devices"
     },
     "depends": {
-      "acl": [ "luci-theme-bingo" ]
+      "acl": [
+        "luci-theme-bingo"
+      ]
     }
   },
   "admin/bingo/wclients": {
@@ -48,7 +72,9 @@
       "path": "bingo/devices"
     },
     "depends": {
-      "acl": [ "luci-theme-bingo" ]
+      "acl": [
+        "luci-theme-bingo"
+      ]
     }
   },
   "admin/bingo/staticip": {
@@ -58,7 +84,9 @@
       "path": "bingo/staticip"
     },
     "depends": {
-      "acl": [ "luci-theme-bingo" ]
+      "acl": [
+        "luci-theme-bingo"
+      ]
     }
   },
   "admin/bingo/arptable": {
@@ -68,7 +96,9 @@
       "path": "bingo/arptable"
     },
     "depends": {
-      "acl": [ "luci-theme-bingo" ]
+      "acl": [
+        "luci-theme-bingo"
+      ]
     }
   },
   "admin/bingo/blacklist": {
@@ -78,7 +108,9 @@
       "path": "bingo/blacklist"
     },
     "depends": {
-      "acl": [ "luci-theme-bingo" ]
+      "acl": [
+        "luci-theme-bingo"
+      ]
     }
   },
   "admin/bingo/tailscale": {
@@ -88,7 +120,9 @@
       "path": "bingo/tailscale"
     },
     "depends": {
-      "acl": [ "luci-theme-bingo" ]
+      "acl": [
+        "luci-theme-bingo"
+      ]
     }
   },
   "admin/bingo/pkg": {
