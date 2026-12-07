@@ -168,6 +168,8 @@ return view.extend({
 					srv0 = list.join('\n');
 					en0 = enSel.value;
 					td.toast(tr('已保存并应用', 'Saved and applied'));
+					/* 刷新「未保存的配置」徽标：以服务端 uci.changes() 为准（用户定案） */
+					try { td.refreshChangesIndicator(); window.setTimeout(() => td.refreshChangesIndicator(), 1500); } catch (e) {}
 				})
 				.catch(e => ui.addNotification(null, E('p', tr('保存失败：', 'Could not save: ') + String(e.message || e)), 'error'))
 				.finally(() => { saveBtn.disabled = false; });

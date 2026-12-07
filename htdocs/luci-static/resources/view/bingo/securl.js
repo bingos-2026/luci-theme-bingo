@@ -125,6 +125,8 @@ return view.extend({
 			result.textContent = T('正在保存…', 'Saving…');
 			Promise.resolve().then(() => this.apply()).then(msg => {
 				result.textContent = msg;
+				/* 应用成功后刷新「未保存的配置」徽标：以服务端 uci.changes() 为准（用户定案） */
+				try { td.refreshChangesIndicator(); window.setTimeout(() => td.refreshChangesIndicator(), 1500); } catch (e) {}
 				saveBtn.disabled = false;
 			}).catch(e => {
 				result.textContent = T('应用失败：', 'Apply failed: ') + (e && e.message ? e.message : e);

@@ -225,6 +225,7 @@ return view.extend({
 				if (sec) await uciSetSec('bingo', 'specauto', { enabled: en, time: t });
 				else await uciAddSec('bingo', 'specauto', 'specauto', { enabled: en, time: t });
 				await uciCommitCfg('bingo');
+				if (td && td.refreshChangesIndicator) td.refreshChangesIndicator();
 				await L.resolveDefault(callSurvey('/etc/init.d/bingo-auto', ['restart']), null);
 				td.toast(T('自动优化设置已保存', 'Auto-optimize settings saved'));
 				st.innerHTML = td.esc((en === '1'

@@ -12,7 +12,7 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261204bc';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261204bd';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -21,6 +21,14 @@ const callUciSet = rpc.declare({ object: 'uci', method: 'set', params: [ 'config
 const callUciAdd = rpc.declare({ object: 'uci', method: 'add', params: [ 'config', 'type', 'name', 'values' ] });
 const callUciDelete = rpc.declare({ object: 'uci', method: 'delete', params: [ 'config', 'section', 'options' ] });
 const callUciCommit = rpc.declare({ object: 'uci', method: 'commit', params: [ 'config' ] });
+const callUciChanges = rpc.declare({ object: 'uci', method: 'changes', expect: { changes: {} } });
+
+/* 未保存指示器自动刷新：ui.js 的指示器只在页面加载时渲染一次，bingo 页保存即 commit，
+ * 暂存清零后须重算 uci.changes() 并 setIndicator(n)，n=0 时 hideIndicator 自动关闭（用户定案）。 */
+const refreshChangesIndicator = () => callUciChanges().then((changes) => {
+	const n = Object.keys(changes || {}).reduce((s, c) => s + (changes[c] || []).length, 0);
+	return L.require('ui').then(ui => ui.changes.setIndicator(n));
+}).catch(() => {});
 const callFileRead64 = rpc.declare({ object: 'file', method: 'read', params: [ 'path', 'base64' ], expect: { data: '' } });
 const callLeases = rpc.declare({ object: 'luci-rpc', method: 'getDHCPLeases', expect: { '': {} } });
 const callHints = rpc.declare({ object: 'luci-rpc', method: 'getHostHints', expect: { '': {} } });
@@ -404,7 +412,7 @@ function saveSettings(values) {
 		if (del.length)
 			steps.push(() => L.resolveDefault(callUciDelete('bingo', 'main', del), null));
 
-		steps.push(() => callUciCommit('bingo'));
+		steps.push(() => callUciCommit('bingo').then(() => refreshChangesIndicator()));
 
 		return steps.reduce((p, fn) => p.then(fn), Promise.resolve());
 	});
@@ -925,18 +933,10 @@ function makePage(view, opts) {
 		result.textContent = T('正在保存…', 'Saving…');
 		Promise.resolve().then(() => opts.apply.call(view)).then(msg => {
 			result.textContent = msg || T('应用完成。', 'Done.');
-			/* 应用成功后刷新顶部「未保存的配置」徽标：框架只在页面加载时刷一次；
-			 * apply 提交可能有短暂延迟，取到空 changes 直接摘徽标，1.5s 后再兜底刷一次 */
-			const refreshBadge = () => L.uci.changes().then(c => {
-				const n = Object.keys(c || {}).reduce((a, k) => a + ((c[k] || []).length), 0);
-				if (n === 0) {
-					const el = document.querySelector('#indicators span[data-indicator="uci-changes"]');
-					if (el) el.remove();
-				} else if (L.ui && L.ui.changes && L.ui.changes.init) {
-					L.ui.changes.init();
-				}
-			}).catch(() => {});
-			try { refreshBadge(); window.setTimeout(refreshBadge, 1500); } catch (e) {}
+			/* 应用成功后刷新顶部「未保存的配置」徽标：以服务端 uci.changes() 为准（用户定案：保存并应用后应自动关闭）。
+			 * 注意不能用 L.uci.changes()——那是客户端内存 delta，uci.save() 后不清空，会把徽标钉死在旧数；
+			 * apply 提交可能有短暂延迟，刷新两次（立即 + 1.5s 兜底） */
+			try { refreshChangesIndicator(); window.setTimeout(refreshChangesIndicator, 1500); } catch (e) {}
 			saveBtn.disabled = false;
 		}).catch(e => {
 			result.textContent = T('应用失败：', 'Apply failed: ') + (e && e.message ? e.message : e);
@@ -968,6 +968,12 @@ return baseclass.extend({
 	sysinfo: () => L.resolveDefault(callInfo(), {}),
 	services: () => L.resolveDefault(callServices(), {}), mounts: () => L.resolveDefault(callMounts(), []),
 	uciType: uciType, uciSection: uciSection,
-	uciSet: (config, section, values) => callUciSet(config, section, values).then(() => callUciCommit(config)),
+	uciSet: (config, section, values) =>
+		callUciSet(config, section, values)
+			.then(() => callUciCommit(config))
+			.then(() => refreshChangesIndicator()),
+	/* 未保存指示器自动刷新（用户定案：保存并应用后暂存清零，右上角「未保存的配置」应随之关闭；
+	 * ui.js 的指示器只在页面加载时渲染一次，保存后须重算 uci.changes() 并 setIndicator） */
+	refreshChangesIndicator: refreshChangesIndicator,
 	note: noteLines
 });

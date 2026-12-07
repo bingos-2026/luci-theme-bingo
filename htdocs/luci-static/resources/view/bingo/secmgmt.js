@@ -253,14 +253,8 @@ return view.extend({
 			result.textContent = T('正在保存…', 'Saving…');
 			Promise.resolve().then(() => this.apply()).then(msg => {
 				result.textContent = msg;
-				const refreshBadge = () => L.uci.changes().then(c => {
-					const n = Object.keys(c || {}).reduce((a, k) => a + ((c[k] || []).length), 0);
-					if (n === 0) {
-						const el = document.querySelector('#indicators span[data-indicator="uci-changes"]');
-						if (el) el.remove();
-					} else if (L.ui && L.ui.changes && L.ui.changes.init) L.ui.changes.init();
-				}).catch(() => {});
-				try { refreshBadge(); window.setTimeout(refreshBadge, 1500); } catch (e) {}
+				/* 应用成功后刷新「未保存的配置」徽标：以服务端 uci.changes() 为准（用户定案） */
+				try { td.refreshChangesIndicator(); window.setTimeout(() => td.refreshChangesIndicator(), 1500); } catch (e) {}
 				saveBtn.disabled = false;
 			}).catch(e => {
 				result.textContent = T('应用失败：', 'Apply failed: ') + (e && e.message ? e.message : e);
