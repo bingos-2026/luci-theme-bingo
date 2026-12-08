@@ -28,7 +28,7 @@ const MODES = [
 	{ id: 'ap',     icon: 'devices', label: T('AP', 'Access Point'),
 	  desc: T('有线桥接入上级网络，WAN 口当 LAN 口用', 'Bridge into the upstream network, WAN port acts as LAN') },
 	{ id: 'relay',  icon: 'wifi',   label: T('万能中继', 'Repeater'),
-	  desc: T('无线关联上级并桥入 LAN（Client+AP），设备从上级取 IP', 'Wireless uplink bridged into LAN (Client+AP), DHCP from upstream') },
+	  desc: T('无线关联上级并 WDS 桥入 LAN（上级 AP 需支持 WDS），设备从上级取一个 IP', 'Wireless uplink WDS-bridged into LAN (upstream must support WDS); one IP from upstream') },
 	{ id: 'wisp',   icon: 'wand',   label: T('热点放大', 'WISP'),
 	  desc: T('无线当 WAN 走 NAT，路由功能照常（有线 WAN 保留兜底）', 'Wireless uplink as WAN with NAT; wired WAN kept as fallback') }
 ];
@@ -221,9 +221,9 @@ return view.extend({
 			T('WAN 口独占，不再作为 LAN 网口。', 'The WAN port is dedicated and no longer acts as a LAN port.')
 		]);
 		const relayNote = () => td.note(pageNote, [
-			T('万能中继-本机桥接入上级网络：本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。', 'Repeater - bridges into the upstream network: local Wi-Fi names stay unchanged and the built-in DHCP server is off.'),
-			T('接口地址选「自动」由上级分配，选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" to get an address from upstream, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.'),
-			T('中继期间访问中继前的局域网地址（如 192.168.1.1）也可进入本机管理页；地址变化后请按新地址重新登录。', 'While relaying, the pre-relay LAN address (e.g. 192.168.1.1) also opens this router\'s admin page; use the new address if it changes.')
+			T('万能中继-本机桥接入上级网络：本机与上级二层互通（WDS 四地址），本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。', 'Repeater - bridges into the upstream network over WDS (4-address): local Wi-Fi names stay unchanged and the built-in DHCP server is off.'),
+			T('LAN 口与无线客户端同桥，电脑直接取上级网段地址；设备自身也向上级取一个地址作管理地址。注意：上级 AP 需支持 WDS，不支持的上级会无法通信。', 'The LAN ports, wireless clients and the upstream link share one bridge - computers get upstream addresses directly, and the device itself takes one upstream address as its management address. Note: the upstream AP must support WDS.'),
+			T('接口地址选「自动」= 本机向上级 DHCP 取管理地址；选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" to let the device take its management address from upstream DHCP, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.')
 		]);
 		const wispNote = () => td.note(pageNote, [
 			T('热点放大-无线信号作为 WAN 上联走 NAT，路由 / DHCP / Wi-Fi 功能照常；WAN 口插线时作为备用上行。', 'WISP - the wireless link becomes the WAN uplink behind NAT; routing, DHCP and Wi-Fi keep working. A cable on the WAN port acts as a fallback uplink.'),
@@ -406,7 +406,10 @@ return view.extend({
 			return true;
 		};
 		const staOff = () => {
-			if (uci.get('wireless', 'mode_sta')) uci.set('wireless', 'mode_sta', 'disabled', '1');
+			if (uci.get('wireless', 'mode_sta')) {
+				uci.set('wireless', 'mode_sta', 'disabled', '1');
+				uci.unset('wireless', 'mode_sta', 'wds');   /* 真桥 WDS 标志回收 */
+			}
 		};
 		/* 独立 wwan/relay_bridge 辅助（与 relay.js 同口径，20261208 定稿） */
 		const dropAuxIfaces = () => {
@@ -495,13 +498,12 @@ return view.extend({
 			staOff();
 		}
 		else if (mode == 'relay') {
-			/* 万能中继：relayd 伪桥（20261208 定稿），不依赖上游 WDS——
-			 * 3 地址 STA 不允许直接桥入 br-lan（BRIDGE_NOT_ALLOWED）。 */
-			if (!staWrite('wwan', true)) return;
-			ensureWwan();
-			if (!uci.get('network', 'relay_bridge')) uci.add('network', 'interface', 'relay_bridge');
-			uci.set('network', 'relay_bridge', 'proto', 'relay');
-			uci.set('network', 'relay_bridge', 'network', ['lan', 'wwan']);
+			/* 万能中继：WDS 四地址真桥（20261208 用户定案，与 relay.js 同口径）。
+			 * STA 带 wds=1 桥入 br-lan（上级 AP 需支持 WDS），lan 向上级取一个地址。 */
+			if (!staWrite('lan', true)) return;
+			uci.set('wireless', 'mode_sta', 'wds', '1');
+			dropRelayBridge();
+			dropAuxIfaces();
 			ports([ 'lan1', 'lan2' ]);
 			wanOn('wan', false); wanOn('wan6', false);
 			if (document.getElementById('md-if-mode').value == 'static') {

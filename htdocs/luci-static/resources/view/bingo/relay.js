@@ -8,8 +8,9 @@
 /* 中继页 v2 —— Wi-Fi 组第二个子页（20261124 需求定稿）：
  * 1) 中继开关 = td-switch 点一下开/关；
  * 2) 工作模式套用「工作模式」页（mode.js）的万能中继 / 热点放大语义：
- *    - 万能中继：STA 具名段 wireless.mode_sta 桥入 lan（Client+AP），
- *      wan/wan6 disabled，lan proto=dhcp（静态字段留存）或手动静态，DHCP 服务关；
+ *    - 万能中继：STA 具名段 wireless.mode_sta 带 wds=1 桥入 lan（Client+AP 真桥，
+ *      20261208 用户定案放开 WDS 红线），wan/wan6 disabled，lan proto=dhcp（静态字段留存）
+ *      或手动静态，DHCP 服务关；lan 取上级一个地址作管理地址。
  *    - 热点放大：mode_sta 并入 wan 走 NAT（有线 WAN 保留兜底），lan 静态，DHCP 服务开。
  *    与 mode.js 共用 wireless.mode_sta 具名段与 bingo.mode.cur 模式记忆，两边页面互认。
  *    旧版 wifi_relay_sta/ap + relay_wwan 段在 apply 时幂等清理。
@@ -148,8 +149,9 @@ return view.extend({
 			));
 		};
 		const relayNote = () => noteFill([
-			T('万能中继-本机桥接入上级网络：本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。', 'Repeater - bridges into the upstream network: local Wi-Fi names stay unchanged and the built-in DHCP server is off.'),
-			T('接口地址选「自动」由上级分配，选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" to get an address from upstream, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.'),
+			T('万能中继-本机桥接入上级网络：本机与上级二层互通（WDS 四地址），本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。', 'Repeater - bridges into the upstream network over WDS (4-address): local Wi-Fi names stay unchanged and the built-in DHCP server is off.'),
+			T('LAN 口与无线客户端同桥，电脑直接取上级网段地址；设备自身也向上级取一个地址作管理地址。注意：上级 AP 需支持 WDS，不支持的上级会无法通信。', 'The LAN ports, wireless clients and the upstream link share one bridge - computers get upstream addresses directly, and the device itself takes one upstream address as its management address. Note: the upstream AP must support WDS.'),
+			T('接口地址选「自动」= 本机向上级 DHCP 取管理地址；选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" to let the device take its management address from upstream DHCP, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.'),
 			T('中继期间在浏览器输入 bingos.setup 即可打开本机管理页（无需知道新地址）。', "While relaying, open this router's admin page via bingos.setup — no need to know the new address.")
 		]);
 		const wispNote = () => noteFill([
@@ -322,18 +324,22 @@ return view.extend({
 			});
 		};
 
-		/* 域名劫持（仅万能中继，20261207 用户定稿）：管理地址由 IP DNAT 改为域名 bingos.setup。
-		 * 两件套：① fw4 端口重定向——中继下 DHCP 关闭、客户端 DNS 指向上级，把 lan 侧 53 端口强制拉回本机 dnsmasq；
-		 * ② dnsmasq address=/bingos.setup/# —— '#' 按请求入接口地址应答，自动适配设备从上级拿到的 IP。
+		/* 域名劫持（仅万能中继，20261208 r95 修订，wan input 放行按用户定案）：
+		 * 万能中继是桥模式，不存在传统 WAN——上级流量从 wwan（wan zone）入栈也是"本机桥入侧"，
+		 * 防火墙 wan zone input 直接放行（关闭中继还原 REJECT）。
+		 * 域名可达三件套：
+		 * ① fw4 端口重定向 bingo_relay_dns——lan 侧 53 拉回本机 dnsmasq，dest_ip（=STA 实际地址）
+		 *   由 hotplug 60-bingo-relay-mgmt 动态写入（br-lan 无 IP 时裸 redirect 到不了 dnsmasq，实测坑）；
+		 * ② wan zone input='ACCEPT'（本函数内，随中继开关切换）；
+		 * ③ 设备端 addnhosts（/tmp/bingo-relay-mgmt.hosts，hotplug 维护）应答 bingos.setup——
+		 *   旧 address=/域名/# 的 '#' 按入接口地址应答，br-lan 无 IP 时永远答不出，方案废弃。
 		 * 旧版 IP 劫持段 bingo_relay_hijack 在 apply 时幂等清理。 */
 		const HIJACK = 'bingo_relay_hijack';      /* 遗留：按 IP 的 DNAT，一律清除 */
-		const DNS_HIJACK = 'bingo_relay_dns';     /* 新：lan→53 端口重定向 */
+		const DNS_HIJACK = 'bingo_relay_dns';     /* lan→53 端口重定向（dest_ip 由 hotplug 维护） */
 		const HIJACK_DOMAIN = 'bingos.setup';
+		const wanZone = () => (uci.sections('firewall', 'zone') || []).find(z => z.name === 'wan');
 		const dnsHijackSet = (enabled) => {
-			if (!uci.get('firewall', DNS_HIJACK) && !uci.get('firewall', 'bingo_relay_dns')) {
-				/* LuCI 浏览器端 uci 无 rename()：add 第三参数=命名段名，直接建具名 redirect */
-				uci.add('firewall', 'redirect', DNS_HIJACK);
-			}
+			if (!uci.get('firewall', DNS_HIJACK)) uci.add('firewall', 'redirect', DNS_HIJACK);
 			if (enabled) {
 				uci.set('firewall', DNS_HIJACK, 'src', 'lan');
 				uci.set('firewall', DNS_HIJACK, 'proto', 'tcpudp');
@@ -341,18 +347,17 @@ return view.extend({
 				uci.set('firewall', DNS_HIJACK, 'dest_port', '53');
 				uci.set('firewall', DNS_HIJACK, 'target', 'DNAT');
 				uci.set('firewall', DNS_HIJACK, 'name', DNS_HIJACK);
-				const dns0 = (uci.sections('dhcp', 'dnsmasq') || [])[0];
-				if (!dns0) { const s = uci.add('dhcp', 'dnsmasq'); uci.set('dhcp', s, 'address', '/' + HIJACK_DOMAIN + '/#'); }
-				else {
-					const list = (uci.get('dhcp', dns0['.name'], 'address') || []);
-					const addr = '/' + HIJACK_DOMAIN + '/#';
-					if (list.indexOf(addr) < 0) uci.add('dhcp', dns0['.name'], 'address', addr);
-				}
-				} else {
+				uci.unset('firewall', DNS_HIJACK, 'dest_ip');  /* 待 hotplug 按 STA 地址写入 */
+				const wz = wanZone();
+				if (wz) uci.set('firewall', wz['.name'], 'input', 'ACCEPT');  /* 桥模式无传统 WAN，放行上级侧入栈 */
+				/* 旧 address/# 残留清理（addnhosts 由设备端 hotplug 用 CLI list 语义维护） */
+				for (const d of (uci.sections('dhcp', 'dnsmasq') || [])) uci.remove('dhcp', d['.name'], 'address');
+			} else {
 				uci.remove('firewall', DNS_HIJACK);
-				const dns0 = (uci.sections('dhcp', 'dnsmasq') || [])[0];
-				if (dns0) uci.remove('dhcp', dns0['.name'], 'address');
-				}
+				const wz = wanZone();
+				if (wz && wz.input === 'ACCEPT') uci.set('firewall', wz['.name'], 'input', 'REJECT');
+				for (const d of (uci.sections('dhcp', 'dnsmasq') || [])) uci.remove('dhcp', d['.name'], 'address');
+			}
 		};
 		/* 遗留 IP 劫持清理（幂等） */
 		const hijackLegacyClean = () => { if (uci.get('firewall', HIJACK)) uci.remove('firewall', HIJACK); };
@@ -429,23 +434,27 @@ return view.extend({
 			/* 劫持目的地记忆已废弃（IP DNAT→域名），不再读取既有规则值 */
 			if (!on) {
 				/* 关闭：STA 停用 + 还原路由态 */
-				if (uci.get('wireless', STA)) uci.set('wireless', STA, 'disabled', '1');
-				ports([ 'lan1', 'lan2' ]);
-				wanOn('wan', true); wanOn('wan6', true);
-				dropAuxIfaces();
-				lanStatic();
-				hijackLegacyClean();
-				dnsHijackSet(false);
-				modeMemo('router');
+				if (uci.get('wireless', STA)) {
+				uci.set('wireless', STA, 'disabled', '1');
+				uci.unset('wireless', STA, 'wds');   /* 真桥 WDS 标志回收 */
+			}
+			ports([ 'lan1', 'lan2' ]);
+			wanOn('wan', true); wanOn('wan6', true);
+			dropAuxIfaces();
+			lanStatic();
+			hijackLegacyClean();
+			dnsHijackSet(false);
+			modeMemo('router');
 			} else if (md == 'relay') {
-				/* 万能中继：relayd 伪桥（20261208 定稿）。STA 独立 wwan 接口，DHCP 由 relayd
-				 * 在 lan/wwan 间透传，LAN 客户端直接取上级地址，不依赖上游 WDS（修复
-				 * BRIDGE_NOT_ALLOWED：3 地址 STA 不允许直接桥入 br-lan）。 */
-				ensureWwan();
-				staWrite('wwan');
-				if (!uci.get('network', 'relay_bridge')) uci.add('network', 'interface', 'relay_bridge');
-				uci.set('network', 'relay_bridge', 'proto', 'relay');
-				uci.set('network', 'relay_bridge', 'network', ['lan', 'wwan']);
+				/* 万能中继：WDS 四地址真桥（20261208 用户定案，放开「不用 WDS」红线）。
+				 * STA 带 wds=1 桥入 br-lan，LAN1/LAN2 与无线 AP/STA 同桥；lan 接口向上级
+				 * DHCP 取一个地址（设备管理可达），LAN 客户端经真桥透传直接取上级租约。
+				 * 不用 relayd 伪桥（其不代理设备自身地址，管理页不可达，实测坑）。
+				 * bingos.setup 劫持依赖 kmod-br-netfilter 拦桥上 DNS（fw4 DNAT 生效前提）。 */
+				staWrite('lan');
+				uci.set('wireless', STA, 'wds', '1');
+				dropRelayBridge();
+				dropAuxIfaces();
 				ports([ 'lan1', 'lan2' ]);
 				wanOn('wan', false); wanOn('wan6', false);
 				if (document.getElementById('rl-if-mode').value == 'static') {
@@ -503,7 +512,7 @@ return view.extend({
 					'<div class="alert-message info"><h4>' + esc(
 						on
 						? (md == 'relay'
-							? T('已开启中继（万能中继）。本机地址改由上级分配，浏览器访问 bingos.setup 即可回到管理页。', 'Repeater enabled. This device now gets its address from upstream — reach the admin page via bingos.setup.')
+							? T('已开启中继（万能中继，WDS 桥）。本机与上级二层互通，本机管理地址由上级分配（一个地址），浏览器访问 bingos.setup 即可回到管理页。', 'Repeater enabled (WDS bridge). This device is L2-bridged to the upstream and takes one upstream address as its management address — reach the admin page via bingos.setup.')
 							: T('已开启中继（热点放大），无线作为 WAN 走 NAT。', 'WISP enabled — the wireless link is the WAN uplink behind NAT.'))
 						: T('已关闭中继，网络恢复路由模式。', 'Relay disabled; back to router mode.')
 					) + '</h4></div>';

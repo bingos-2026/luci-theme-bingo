@@ -8,12 +8,12 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-theme-bingo
 PKG_VERSION:=1.0.21
-PKG_RELEASE:=94
+PKG_RELEASE:=96
 
 LUCI_TITLE:=Bingo — an elegant, lightweight LuCI theme
 LUCI_DESCRIPTION:=A calm, card based LuCI theme with five palettes, light/dark mode, \
 	a friendly home dashboard and grouped navigation. Built for OpenWrt 23.05+ (ucode LuCI).
-LUCI_DEPENDS:=+luci-base +gawk
+LUCI_DEPENDS:=+luci-base +gawk +kmod-br-netfilter
 LUCI_PKGARCH:=all
 
 # JS 原样发布（buildroot 的 jsmin 会误读部分正则字面量）。

@@ -1,0 +1,33 @@
+#!/bin/sh
+# BingOS 万能中继（WDS 真桥）管理可达性维护（20261208 r96）
+# 桥态：STA(WDS) 与 LAN 口同桥，lan=br-lan 向上级取一个地址作管理地址。
+# 职责（lan 拿到上级地址后）：
+#   ① /tmp/bingo-relay-mgmt.hosts 应答 bingos.setup（addnhosts；# 方案在桥态同样失效，废弃）
+#   ② firewall.bingo_relay_dns.dest_ip = br-lan 地址（桥上 DNS 依赖 kmod-br-netfilter 进入 fw4 dstnat）
+#   ③ 补 dnsmasq 段与 addnhosts 选项（CLI list 语义）并确保 bridge-nf-call-iptables=1
+# 触发条件：firewall.bingo_relay_dns 存在（中继开且域名劫持启用），INTERFACE=lan ifup。
+
+[ "$INTERFACE" = "lan" ] || exit 0
+[ "$ACTION" = "ifup" ] || exit 0
+uci -q get firewall.bingo_relay_dns >/dev/null 2>&1 || exit 0
+
+IP=$(ip -4 addr show br-lan 2>/dev/null | awk '/inet /{split($2,a,"/");print a[1];exit}')
+[ -n "$IP" ] || exit 0
+echo "$IP bingos.setup" > /tmp/bingo-relay-mgmt.hosts
+
+# 桥上 DNS 劫持前提：bridged 包进入 iptables/nft
+[ -f /proc/sys/net/bridge/bridge-nf-call-iptables ] && echo 1 > /proc/sys/net/bridge/bridge-nf-call-iptables
+
+# dnsmasq：补段 + addnhosts（幂等，list 语义）
+uci -q get dhcp.@dnsmasq[0] >/dev/null 2>&1 || uci -q add dhcp dnsmasq
+uci -q del_list dhcp.@dnsmasq[0].addnhosts='/tmp/bingo-relay-mgmt.hosts' 2>/dev/null
+uci -q add_list dhcp.@dnsmasq[0].addnhosts='/tmp/bingo-relay-mgmt.hosts'
+uci -q delete dhcp.@dnsmasq[0].address 2>/dev/null   # 清理旧 # 方案残留
+uci -q commit dhcp
+
+# DNS 拉回目的地 = 本机桥地址
+uci -q set firewall.bingo_relay_dns.dest_ip="$IP"
+uci -q commit firewall
+
+/etc/init.d/dnsmasq reload >/dev/null 2>&1
+/etc/init.d/firewall reload >/dev/null 2>&1
