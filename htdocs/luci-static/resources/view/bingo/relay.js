@@ -41,8 +41,15 @@ return view.extend({
 			const sta = uci.get('wireless', STA) || {};
 			const on = !!sta['.name'] && sta.disabled != '1';
 			let mode = uci.get('bingo', 'mode', 'cur') || '';
-			if (mode != 'relay' && mode != 'wisp')
-				mode = (asList(sta.network).indexOf('wan') > -1) ? 'wisp' : 'relay';
+			if (mode != 'relay' && mode != 'wisp') {
+				const nets = asList(sta.network);
+				if (nets.indexOf('wan') > -1)
+					mode = 'wisp';
+				else if (nets.indexOf('wwan') > -1)
+					mode = uci.get('network', 'relay_bridge') ? 'relay' : 'wisp';
+				else
+					mode = 'relay';
+			}
 			return {
 				on: on,
 				mode: (on ? mode : (uci.get('bingo', 'mode', 'cur') == 'wisp' ? 'wisp' : 'relay')),
@@ -124,7 +131,9 @@ return view.extend({
 		const fillIf = () => {
 			const sec = (md.value == 'wisp') ? data.wan : data.lan;
 			const dnsList = Array.isArray(sec.dns) ? sec.dns : (sec.dns ? [sec.dns] : []);
-			ifMode.value = (sec.proto == 'static') ? 'static' : 'auto';
+			/* 接口地址恒默认「自动获取」（20261208 定稿）：出厂 lan/wan 为 static，
+			 * 若镜像当前 proto 会让表单默认卡在「手动指定」且网关为空，保存被校验拦下导致看似无响应。 */
+			ifMode.value = 'auto';
 			ifIp.value = sec.ipaddr || '';
 			ifMask.value = sec.netmask || '255.255.255.0';
 			ifGw.value = sec.gateway || '';
@@ -254,20 +263,24 @@ return view.extend({
 	},
 
 	async _report(delay) {
-		return new Promise(res => setTimeout(res, delay == null ? 8000 : delay)).then(() =>
-			L.resolveDefault(callWlStatus(), {}).then(async s => {
-				const el = document.getElementById('rl-status');
-				if (!el) return;
+		/* apply 后 netifd 重建需要时间（STA 挂上 + wwan 拿租约可超 10s），轮询重试避免误报「未连上」 */
+		return new Promise(res => setTimeout(res, delay == null ? 8000 : delay)).then(async () => {
+			const el = document.getElementById('rl-status');
+			if (!el) return;
+			let sta = false;
+			for (let n = 0; n < 4 && !sta; n++) {
+				const s = await L.resolveDefault(callWlStatus(), {});
 				let staIf = '';
 				for (const r in s) for (const i of (s[r].interfaces || []))
 					if (i.section == STA && (i.config || {}).mode == 'sta') staIf = i.ifname || '';
-				let sta = false;
 				if (staIf) {
 					const al = await L.resolveDefault(callAssoc(staIf), []);
 					sta = (al || []).length > 0;
 				}
-				el.textContent = sta ? T('已连接上级网络，中继运行中。', 'Connected to upstream.') : T('未连上上级，请检查名称/密码。', 'Not connected — check SSID/key.');
-			}));
+				if (!sta && n < 3) await new Promise(res => setTimeout(res, 6000));
+			}
+			el.textContent = sta ? T('已连接上级网络，中继运行中。', 'Connected to upstream.') : T('未连上上级，请检查名称/密码。', 'Not connected — check SSID/key.');
+		});
 	},
 
 	apply() {
@@ -280,6 +293,33 @@ return view.extend({
 			for (const s of LEGACY) if (uci.get('wireless', s)) uci.remove('wireless', s);
 			for (const s of LEGACY_FW) if (uci.get('firewall', s)) uci.remove('firewall', s);
 			if (uci.get('network', 'relay_wwan')) uci.remove('network', 'relay_wwan');
+		};
+		/* wisp/relay 各自切换时回收对方的接口段（relayd 由 init 的 network reload 触发自动停启） */
+		const dropRelayBridge = () => {
+			if (uci.get('network', 'relay_bridge')) uci.remove('network', 'relay_bridge');
+		};
+		/* 独立 wwan/relay_bridge 段的幂等清理（wisp/relay 各自使用，关闭时一并回收） */
+		const dropAuxIfaces = () => {
+			if (uci.get('network', 'wwan')) uci.remove('network', 'wwan');
+			if (uci.get('network', 'relay_bridge')) uci.remove('network', 'relay_bridge');
+			/* wan zone 里可能残留 wwan 成员（浏览器端 uci 无 @zone[N] 语法，遍历具名段） */
+			uci.sections('firewall', 'zone').forEach(z => {
+				if (z.name != 'wan') return;
+				const nets = uci.get('firewall', z['.name'], 'network') || [];
+				if (nets.indexOf('wwan') > -1)
+					uci.set('firewall', z['.name'], 'network', nets.filter(n => n != 'wwan'));
+			});
+		};
+		/* wisp/relay 共用：确保独立 wwan 接口（STA 独占 DHCP 上行），并挂进 wan zone */
+		const ensureWwan = () => {
+			if (!uci.get('network', 'wwan')) uci.add('network', 'interface', 'wwan');
+			uci.set('network', 'wwan', 'proto', 'dhcp');
+			uci.set('network', 'wwan', 'metric', '20');
+			uci.sections('firewall', 'zone').forEach(z => {
+				if (z.name != 'wan') return;
+				const nets = uci.get('firewall', z['.name'], 'network') || [];
+				if (nets.indexOf('wwan') < 0) uci.set('firewall', z['.name'], 'network', nets.concat(['wwan']));
+			});
 		};
 
 		/* 域名劫持（仅万能中继，20261207 用户定稿）：管理地址由 IP DNAT 改为域名 bingos.setup。
@@ -392,12 +432,20 @@ return view.extend({
 				if (uci.get('wireless', STA)) uci.set('wireless', STA, 'disabled', '1');
 				ports([ 'lan1', 'lan2' ]);
 				wanOn('wan', true); wanOn('wan6', true);
+				dropAuxIfaces();
 				lanStatic();
 				hijackLegacyClean();
 				dnsHijackSet(false);
 				modeMemo('router');
 			} else if (md == 'relay') {
-				staWrite('lan');
+				/* 万能中继：relayd 伪桥（20261208 定稿）。STA 独立 wwan 接口，DHCP 由 relayd
+				 * 在 lan/wwan 间透传，LAN 客户端直接取上级地址，不依赖上游 WDS（修复
+				 * BRIDGE_NOT_ALLOWED：3 地址 STA 不允许直接桥入 br-lan）。 */
+				ensureWwan();
+				staWrite('wwan');
+				if (!uci.get('network', 'relay_bridge')) uci.add('network', 'interface', 'relay_bridge');
+				uci.set('network', 'relay_bridge', 'proto', 'relay');
+				uci.set('network', 'relay_bridge', 'network', ['lan', 'wwan']);
 				ports([ 'lan1', 'lan2' ]);
 				wanOn('wan', false); wanOn('wan6', false);
 				if (document.getElementById('rl-if-mode').value == 'static') {
@@ -421,7 +469,12 @@ return view.extend({
 				dnsHijackSet(true);
 				modeMemo('relay');
 			} else {
-				staWrite('wan');
+				/* 热点放大：STA 独占 wwan 接口（修复：旧实现与有线 wan 共用接口，
+				 * udhcpc 只跑在有线 netdev 上，纯无线场景拿不到地址）。网线插着时
+				 * wan 仍是备用上行（同 zone 双 DHCP，wwan metric=20 优先级靠后）。 */
+				ensureWwan();
+				dropRelayBridge();
+				staWrite('wwan');
 				ports([ 'lan1', 'lan2' ]);
 				wanOn('wan', true); wanOn('wan6', true);
 				if (document.getElementById('rl-if-mode').value == 'static') {

@@ -53,7 +53,9 @@ function detectMode(network, wireless) {
 	if (sta) {
 		const nets = asList(sta.network);
 		if (nets.indexOf('lan') > -1) return 'relay';
-		if (nets.indexOf('wan') > -1 || nets.indexOf('wwan') > -1) return 'wisp';
+		if (nets.indexOf('wan') > -1) return 'wisp';
+		if (nets.indexOf('wwan') > -1)
+			return uci.get('network', 'relay_bridge') ? 'relay' : 'wisp';
 	}
 	if (wan.disabled == '1' && ports.indexOf('wan') > -1) return 'ap';
 	return 'router';
@@ -406,6 +408,30 @@ return view.extend({
 		const staOff = () => {
 			if (uci.get('wireless', 'mode_sta')) uci.set('wireless', 'mode_sta', 'disabled', '1');
 		};
+		/* 独立 wwan/relay_bridge 辅助（与 relay.js 同口径，20261208 定稿） */
+		const dropAuxIfaces = () => {
+			if (uci.get('network', 'wwan')) uci.remove('network', 'wwan');
+			if (uci.get('network', 'relay_bridge')) uci.remove('network', 'relay_bridge');
+			uci.sections('firewall', 'zone').forEach(z => {
+				if (z.name != 'wan') return;
+				const nets = uci.get('firewall', z['.name'], 'network') || [];
+				if (nets.indexOf('wwan') > -1)
+					uci.set('firewall', z['.name'], 'network', nets.filter(n => n != 'wwan'));
+			});
+		};
+		const ensureWwan = () => {
+			if (!uci.get('network', 'wwan')) uci.add('network', 'interface', 'wwan');
+			uci.set('network', 'wwan', 'proto', 'dhcp');
+			uci.set('network', 'wwan', 'metric', '20');
+			uci.sections('firewall', 'zone').forEach(z => {
+				if (z.name != 'wan') return;
+				const nets = uci.get('firewall', z['.name'], 'network') || [];
+				if (nets.indexOf('wwan') < 0) uci.set('firewall', z['.name'], 'network', nets.concat(['wwan']));
+			});
+		};
+		const dropRelayBridge = () => {
+			if (uci.get('network', 'relay_bridge')) uci.remove('network', 'relay_bridge');
+		};
 
 		let ok = true;
 		if (mode == 'router') {
@@ -444,6 +470,7 @@ return view.extend({
 			ports([ 'lan1', 'lan2' ]);
 			wanOn('wan', true); wanOn('wan6', true);
 			lanStatic();
+			dropAuxIfaces();
 			staOff();
 			for (const k in wSet) uci.set('network', 'wan', k, wSet[k]);
 			for (const o of wDel) uci.unset('network', 'wan', o);
@@ -464,10 +491,17 @@ return view.extend({
 			/* AP 模式 DHCP 服务恒关，客户端地址由上级路由分配 */
 			dhcpSet.ignore = '1';
 			dhcpSet.ra = 'server'; dhcpSet.ra_slaac = '1';
+			dropAuxIfaces();
 			staOff();
 		}
 		else if (mode == 'relay') {
-			if (!staWrite('lan', true)) return;
+			/* 万能中继：relayd 伪桥（20261208 定稿），不依赖上游 WDS——
+			 * 3 地址 STA 不允许直接桥入 br-lan（BRIDGE_NOT_ALLOWED）。 */
+			if (!staWrite('wwan', true)) return;
+			ensureWwan();
+			if (!uci.get('network', 'relay_bridge')) uci.add('network', 'interface', 'relay_bridge');
+			uci.set('network', 'relay_bridge', 'proto', 'relay');
+			uci.set('network', 'relay_bridge', 'network', ['lan', 'wwan']);
 			ports([ 'lan1', 'lan2' ]);
 			wanOn('wan', false); wanOn('wan6', false);
 			if (document.getElementById('md-if-mode').value == 'static') {
@@ -491,31 +525,41 @@ return view.extend({
 			dhcpSet.ra = 'disabled';
 		}
 		else if (mode == 'wisp') {
-			if (!staWrite('wan', true)) return;
+			/* 热点放大：STA 独占 wwan（修复：旧实现并入 wan 与有线共用 udhcpc，纯无线拿不到地址） */
+			if (!staWrite('wwan', true)) return;
+			ensureWwan();
+			dropRelayBridge();
 			ports([ 'lan1', 'lan2' ]);
-			/* 有线 WAN 保留兜底（metric 10 优先，无线 STA 并入 wan 网络同区） */
+			/* 有线 WAN 保留兜底（wan metric 10 优先，wwan metric 20 随后） */
 			wanOn('wan', true); wanOn('wan6', true);
 			if (document.getElementById('md-if-mode').value == 'static') {
-				/* 手动指定：中继接口（wan）静态地址 */
+				/* 手动指定：中继接口（wwan）静态地址 */
 				const ip = document.getElementById('md-if-ip').value.trim();
 				const gw = document.getElementById('md-if-gw').value.trim();
 				if (!ip || !gw) { td.toast(T('请填写 IP 地址和网关', 'Please enter the IPv4 address and gateway')); return; }
-				uci.set('network', 'wan', 'proto', 'static');
-				uci.set('network', 'wan', 'ipaddr', ip);
-				uci.set('network', 'wan', 'netmask', document.getElementById('md-if-mask').value.trim() || '255.255.255.0');
-				uci.set('network', 'wan', 'gateway', gw);
+				uci.set('network', 'wwan', 'proto', 'static');
+				uci.set('network', 'wwan', 'ipaddr', ip);
+				uci.set('network', 'wwan', 'netmask', document.getElementById('md-if-mask').value.trim() || '255.255.255.0');
+				uci.set('network', 'wwan', 'gateway', gw);
 				const w1 = document.getElementById('md-if-dns1').value.trim();
 				const w2 = document.getElementById('md-if-dns2').value.trim();
-				if (w1 || w2) uci.set('network', 'wan', 'dns', [w1, w2].filter(v => v));
-				else uci.unset('network', 'wan', 'dns');
+				if (w1 || w2) uci.set('network', 'wwan', 'dns', [w1, w2].filter(v => v));
+				else uci.unset('network', 'wwan', 'dns');
 			} else {
-				/* 自动获取：wan 走 DHCP */
-				uci.set('network', 'wan', 'proto', 'dhcp');
-				uci.unset('network', 'wan', 'ipaddr');
-				uci.unset('network', 'wan', 'netmask');
-				uci.unset('network', 'wan', 'gateway');
-				uci.unset('network', 'wan', 'dns');
+				/* 自动获取：wwan 走 DHCP */
+				uci.set('network', 'wwan', 'proto', 'dhcp');
+				uci.unset('network', 'wwan', 'ipaddr');
+				uci.unset('network', 'wwan', 'netmask');
+				uci.unset('network', 'wwan', 'gateway');
+				uci.unset('network', 'wwan', 'dns');
 			}
+			/* 防残留：手动指定时 wan 可能遗留静态字段 */
+			uci.set('network', 'wan', 'proto', 'dhcp');
+			uci.unset('network', 'wan', 'ipaddr');
+			uci.unset('network', 'wan', 'netmask');
+			uci.unset('network', 'wan', 'gateway');
+			uci.unset('network', 'wan', 'dns');
+			uci.unset('network', 'wan', 'metric');
 			lanStatic();
 		}
 
