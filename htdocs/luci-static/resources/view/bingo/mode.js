@@ -6,7 +6,7 @@
 'require bingo.common as td';
 
 /* 网络模式页 —— 网络 → 模式（网络分组第一项）。
- * 四种模式：路由 / AP / 万能中继（Client+AP）/ 热点放大（WISP）。
+ * 四种模式：路由 / AP / WDS 中继（WDS 真桥，20261208 改名）/ 万能中继（无线 NAT，原热点放大）。
  * 每种模式只展示自己的配置项，应用时把 network/dhcp/wireless 写到位。
  * 约定：
  *  - 模式记忆存 bingo.mode.cur（uci add 建 section，缺省按现状探测）；
@@ -27,9 +27,9 @@ const MODES = [
 	  desc: T('WAN 口接光猫/上级路由，本机 NAT 出网（默认）', 'Wired WAN uplink with NAT (default)') },
 	{ id: 'ap',     icon: 'devices', label: T('AP', 'Access Point'),
 	  desc: T('有线桥接入上级网络，WAN 口当 LAN 口用', 'Bridge into the upstream network, WAN port acts as LAN') },
-	{ id: 'relay',  icon: 'wifi',   label: T('万能中继', 'Repeater'),
-	  desc: T('无线关联上级并 WDS 桥入 LAN（上级 AP 需支持 WDS），设备从上级取一个 IP', 'Wireless uplink WDS-bridged into LAN (upstream must support WDS); one IP from upstream') },
-	{ id: 'wisp',   icon: 'wand',   label: T('热点放大', 'WISP'),
+	{ id: 'relay',  icon: 'wifi',   label: T('WDS 中继', 'WDS Bridge'),
+	  desc: T('无线关联上级并 WDS 桥入 LAN（二层互通无 NAT，上级 AP 需支持 WDS），设备从上级取一个 IP', 'Wireless uplink WDS-bridged into LAN (L2, no NAT; upstream must support WDS); one IP from upstream') },
+	{ id: 'wisp',   icon: 'wand',   label: T('万能中继', 'Universal Repeater'),
 	  desc: T('无线当 WAN 走 NAT，路由功能照常（有线 WAN 保留兜底）', 'Wireless uplink as WAN with NAT; wired WAN kept as fallback') }
 ];
 
@@ -221,12 +221,12 @@ return view.extend({
 			T('WAN 口独占，不再作为 LAN 网口。', 'The WAN port is dedicated and no longer acts as a LAN port.')
 		]);
 		const relayNote = () => td.note(pageNote, [
-			T('万能中继-本机桥接入上级网络：本机与上级二层互通（WDS 四地址），本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。', 'Repeater - bridges into the upstream network over WDS (4-address): local Wi-Fi names stay unchanged and the built-in DHCP server is off.'),
+			T('WDS 中继-本机桥接入上级网络：本机与上级二层互通（WDS 四地址，无 NAT），本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。', 'WDS Bridge - bridges into the upstream network over WDS (4-address, no NAT): local Wi-Fi names stay unchanged and the built-in DHCP server is off.'),
 			T('LAN 口与无线客户端同桥，电脑直接取上级网段地址；设备自身也向上级取一个地址作管理地址。注意：上级 AP 需支持 WDS，不支持的上级会无法通信。', 'The LAN ports, wireless clients and the upstream link share one bridge - computers get upstream addresses directly, and the device itself takes one upstream address as its management address. Note: the upstream AP must support WDS.'),
 			T('接口地址选「自动」= 本机向上级 DHCP 取管理地址；选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" to let the device take its management address from upstream DHCP, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.')
 		]);
 		const wispNote = () => td.note(pageNote, [
-			T('热点放大-无线信号作为 WAN 上联走 NAT，路由 / DHCP / Wi-Fi 功能照常；WAN 口插线时作为备用上行。', 'WISP - the wireless link becomes the WAN uplink behind NAT; routing, DHCP and Wi-Fi keep working. A cable on the WAN port acts as a fallback uplink.'),
+			T('万能中继-无线信号作为 WAN 上联走 NAT，路由 / DHCP / Wi-Fi 功能照常；WAN 口插线时作为备用上行。', 'Universal Repeater - the wireless link becomes the WAN uplink behind NAT; routing, DHCP and Wi-Fi keep working. A cable on the WAN port acts as a fallback uplink.'),
 			T('接口地址默认由上级自动分配，选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" for an upstream address, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.')
 		]);
 
@@ -498,7 +498,7 @@ return view.extend({
 			staOff();
 		}
 		else if (mode == 'relay') {
-			/* 万能中继：WDS 四地址真桥（20261208 用户定案，与 relay.js 同口径）。
+			/* WDS 中继：WDS 四地址真桥（20261208 用户定案，与 relay.js 同口径）。
 			 * STA 带 wds=1 桥入 br-lan（上级 AP 需支持 WDS），lan 向上级取一个地址。 */
 			if (!staWrite('lan', true)) return;
 			uci.set('wireless', 'mode_sta', 'wds', '1');
@@ -527,7 +527,7 @@ return view.extend({
 			dhcpSet.ra = 'disabled';
 		}
 		else if (mode == 'wisp') {
-			/* 热点放大：STA 独占 wwan（修复：旧实现并入 wan 与有线共用 udhcpc，纯无线拿不到地址） */
+			/* 万能中继：STA 独占 wwan（修复：旧实现并入 wan 与有线共用 udhcpc，纯无线拿不到地址） */
 			if (!staWrite('wwan', true)) return;
 			ensureWwan();
 			dropRelayBridge();
@@ -580,7 +580,7 @@ return view.extend({
 				const box = document.getElementById('md-result');
 				this._savedMode = mode;
 				const tip = (mode == 'relay')
-					? T('已切换为中继。本机地址改由上级分配，若页面失联请用上级路由的客户端列表找到新地址。', 'Switched to Repeater. This device now gets its address from upstream — if the page disconnects, find the new address in the upstream router client list.')
+					? T('已切换为 WDS 中继。本机地址改由上级分配，若页面失联请用上级路由的客户端列表找到新地址。', 'Switched to WDS Bridge. This device now gets its address from upstream — if the page disconnects, find the new address in the upstream router client list.')
 					: (mode == 'ap')
 						? T('已切换为 AP。请按配置的本机 IP 重新登录管理页。', 'Switched to AP. Sign in again at the device IP you configured.')
 						: T('已切换并应用。', 'Switched and applied.');

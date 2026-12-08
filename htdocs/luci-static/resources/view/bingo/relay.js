@@ -7,11 +7,11 @@
 
 /* 中继页 v2 —— Wi-Fi 组第二个子页（20261124 需求定稿）：
  * 1) 中继开关 = td-switch 点一下开/关；
- * 2) 工作模式套用「工作模式」页（mode.js）的万能中继 / 热点放大语义：
- *    - 万能中继：STA 具名段 wireless.mode_sta 带 wds=1 桥入 lan（Client+AP 真桥，
+ * 2) 工作模式套用「工作模式」页（mode.js）的 WDS 中继 / 万能中继语义（20261208 改名定案）：
+ *    - WDS 中继（id=relay）：STA 具名段 wireless.mode_sta 带 wds=1 桥入 lan（Client+AP 真桥，
  *      20261208 用户定案放开 WDS 红线），wan/wan6 disabled，lan proto=dhcp（静态字段留存）
  *      或手动静态，DHCP 服务关；lan 取上级一个地址作管理地址。
- *    - 热点放大：mode_sta 并入 wan 走 NAT（有线 WAN 保留兜底），lan 静态，DHCP 服务开。
+ *    - 万能中继（id=wisp）：mode_sta 并入 wan 走 NAT（有线 WAN 保留兜底），lan 静态，DHCP 服务开。
  *    与 mode.js 共用 wireless.mode_sta 具名段与 bingo.mode.cur 模式记忆，两边页面互认。
  *    旧版 wifi_relay_sta/ap + relay_wwan 段在 apply 时幂等清理。
  * 关闭中继 = 还原路由态：mode_sta disabled、wan/wan6 启用、lan 静态恢复、DHCP 服务开。
@@ -81,10 +81,10 @@ return view.extend({
 			E('span', { 'class': 'td-v6-val', id: 'rl-status' }, [data.on ? '—' : T('未开启', 'Off')])
 		]);
 
-		/* ---- 中继参数（工作模式套用 mode.js 的万能中继/热点放大） ---- */
+		/* ---- 中继参数（工作模式套用 mode.js 的 WDS 中继/万能中继） ---- */
 		const md = E('select', { id: 'rl-mode', 'class': 'net-i' }, [
-			E('option', { value: 'relay' }, [T('万能中继（桥入上级网络，本机从上级取 IP）', 'Repeater (bridged into upstream)')]),
-			E('option', { value: 'wisp' }, [T('热点放大（无线当 WAN 走 NAT，路由照常）', 'WISP (wireless WAN with NAT)')])
+			E('option', { value: 'relay' }, [T('WDS 中继（桥入上级网络，本机从上级取 IP）', 'WDS Bridge (bridged into upstream)')]),
+			E('option', { value: 'wisp' }, [T('万能中继（无线当 WAN 走 NAT，路由照常）', 'Universal Repeater (wireless WAN with NAT)')])
 		]);
 		md.value = data.mode;
 
@@ -107,7 +107,7 @@ return view.extend({
 		const scanBtn = E('button', { 'class': 'btn', 'type': 'button' }, [T('重新扫描', 'Rescan')]);
 		const scanState = E('span', { 'class': 'md-hint', id: 'rl-scan-state' });
 
-		/* 接口地址：万能中继落在 LAN，热点放大落在 WAN（与 mode.js 同口径） */
+		/* 接口地址：WDS 中继落在 LAN，万能中继落在 WAN（与 mode.js 同口径） */
 		const ifMode = E('select', { id: 'rl-if-mode', 'class': 'net-i' }, [
 			E('option', { value: 'auto' }, [T('自动获取（DHCP）', 'Automatic (DHCP)')]),
 			E('option', { value: 'static' }, [T('手动指定（Static）', 'Manual (Static IP)')])
@@ -149,13 +149,13 @@ return view.extend({
 			));
 		};
 		const relayNote = () => noteFill([
-			T('万能中继-本机桥接入上级网络：本机与上级二层互通（WDS 四地址），本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。', 'Repeater - bridges into the upstream network over WDS (4-address): local Wi-Fi names stay unchanged and the built-in DHCP server is off.'),
+			T('WDS 中继-本机桥接入上级网络：本机与上级二层互通（WDS 四地址），本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。', 'WDS Bridge - bridges into the upstream network over WDS (4-address): local Wi-Fi names stay unchanged and the built-in DHCP server is off.'),
 			T('LAN 口与无线客户端同桥，电脑直接取上级网段地址；设备自身也向上级取一个地址作管理地址。注意：上级 AP 需支持 WDS，不支持的上级会无法通信。', 'The LAN ports, wireless clients and the upstream link share one bridge - computers get upstream addresses directly, and the device itself takes one upstream address as its management address. Note: the upstream AP must support WDS.'),
 			T('接口地址选「自动」= 本机向上级 DHCP 取管理地址；选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" to let the device take its management address from upstream DHCP, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.'),
 			T('中继期间在浏览器输入 bingos.setup 即可打开本机管理页（无需知道新地址）。', "While relaying, open this router's admin page via bingos.setup — no need to know the new address.")
 		]);
 		const wispNote = () => noteFill([
-			T('热点放大-无线信号作为 WAN 上联走 NAT，路由 / DHCP / Wi-Fi 功能照常；WAN 口插线时作为备用上行。', 'WISP - the wireless link becomes the WAN uplink behind NAT; routing, DHCP and Wi-Fi keep working. A cable on the WAN port acts as a fallback uplink.'),
+			T('万能中继-无线信号作为 WAN 上联走 NAT，路由 / DHCP / Wi-Fi 功能照常；WAN 口插线时作为备用上行。', 'Universal Repeater - the wireless link becomes the WAN uplink behind NAT; routing, DHCP and Wi-Fi keep working. A cable on the WAN port acts as a fallback uplink.'),
 			T('接口地址默认由上级自动分配，选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" for an upstream address, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.')
 		]);
 		const syncMode = () => {
@@ -253,7 +253,7 @@ return view.extend({
 		return E('div', { 'class': 'td-relay' }, [
 			E('div', { 'class': 'td-head' }, [
 				E('h1', {}, [T('中继', 'Relay')]),
-				E('small', {}, [T('把现有 Wi-Fi 信号放大扩展。万能中继桥入上级网络，热点放大走 NAT 放大。', 'Extend an existing Wi-Fi: Repeater bridges into the upstream network; WISP relays behind NAT.')])
+				E('small', {}, [T('把现有 Wi-Fi 信号放大扩展。WDS 中继桥入上级网络（二层互通），万能中继走 NAT 放大。', 'Extend an existing Wi-Fi: WDS Bridge joins the upstream network at L2; Universal Repeater relays behind NAT.')])
 			]),
 			E('section', { 'class': 'td-card td-sect' }, [
 				E('div', { 'class': 'net-f' }, [E('label', {}, [T('中继开关', 'Relay switch')]), onSw.btn]),
@@ -324,8 +324,8 @@ return view.extend({
 			});
 		};
 
-		/* 域名劫持（仅万能中继，20261208 r95 修订，wan input 放行按用户定案）：
-		 * 万能中继是桥模式，不存在传统 WAN——上级流量从 wwan（wan zone）入栈也是"本机桥入侧"，
+		/* 域名劫持（仅 WDS 中继，20261208 r95 修订，wan input 放行按用户定案）：
+		 * WDS 中继是桥模式，不存在传统 WAN——上级流量从 wwan（wan zone）入栈也是"本机桥入侧"，
 		 * 防火墙 wan zone input 直接放行（关闭中继还原 REJECT）。
 		 * 域名可达三件套：
 		 * ① fw4 端口重定向 bingo_relay_dns——lan 侧 53 拉回本机 dnsmasq，dest_ip（=STA 实际地址）
@@ -446,7 +446,7 @@ return view.extend({
 			dnsHijackSet(false);
 			modeMemo('router');
 			} else if (md == 'relay') {
-				/* 万能中继：WDS 四地址真桥（20261208 用户定案，放开「不用 WDS」红线）。
+				/* WDS 中继：WDS 四地址真桥（20261208 用户定案，放开「不用 WDS」红线）。
 				 * STA 带 wds=1 桥入 br-lan，LAN1/LAN2 与无线 AP/STA 同桥；lan 接口向上级
 				 * DHCP 取一个地址（设备管理可达），LAN 客户端经真桥透传直接取上级租约。
 				 * 不用 relayd 伪桥（其不代理设备自身地址，管理页不可达，实测坑）。
@@ -474,11 +474,11 @@ return view.extend({
 				}
 				uci.set('dhcp', 'lan', 'ignore', '1');
 				uci.set('dhcp', 'lan', 'ra', 'disabled');
-				/* 万能中继：启用域名劫持（bingos.setup→本机，DNS 拉回+dnsmasq 应答） */
+				/* WDS 中继：启用域名劫持（bingos.setup→本机，DNS 拉回+dnsmasq 应答） */
 				dnsHijackSet(true);
 				modeMemo('relay');
 			} else {
-				/* 热点放大：STA 独占 wwan 接口（修复：旧实现与有线 wan 共用接口，
+				/* 万能中继：STA 独占 wwan 接口（修复：旧实现与有线 wan 共用接口，
 				 * udhcpc 只跑在有线 netdev 上，纯无线场景拿不到地址）。网线插着时
 				 * wan 仍是备用上行（同 zone 双 DHCP，wwan metric=20 优先级靠后）。 */
 				ensureWwan();
@@ -501,7 +501,7 @@ return view.extend({
 					uci.unset('network', 'wan', 'gateway');
 					uci.unset('network', 'wan', 'dns');
 				}
-				/* 热点放大：本机 LAN 仍是 192.168.1.1，无需劫持 */
+				/* 万能中继：本机 LAN 仍是 192.168.1.1，无需劫持 */
 				dnsHijackSet(false);
 				lanStatic();
 				modeMemo('wisp');
@@ -512,8 +512,8 @@ return view.extend({
 					'<div class="alert-message info"><h4>' + esc(
 						on
 						? (md == 'relay'
-							? T('已开启中继（万能中继，WDS 桥）。本机与上级二层互通，本机管理地址由上级分配（一个地址），浏览器访问 bingos.setup 即可回到管理页。', 'Repeater enabled (WDS bridge). This device is L2-bridged to the upstream and takes one upstream address as its management address — reach the admin page via bingos.setup.')
-							: T('已开启中继（热点放大），无线作为 WAN 走 NAT。', 'WISP enabled — the wireless link is the WAN uplink behind NAT.'))
+							? T('已开启中继（WDS 中继，二层桥）。本机与上级二层互通，本机管理地址由上级分配（一个地址），浏览器访问 bingos.setup 即可回到管理页。', 'Repeater enabled (WDS Bridge). This device is L2-bridged to the upstream and takes one upstream address as its management address — reach the admin page via bingos.setup.')
+							: T('已开启中继（万能中继，带 NAT）。无线作为 WAN 上联走 NAT。', 'Repeater enabled (Universal Repeater). The wireless link works as the WAN uplink behind NAT.'))
 						: T('已关闭中继，网络恢复路由模式。', 'Relay disabled; back to router mode.')
 					) + '</h4></div>';
 				if (on) return this._report();
