@@ -12,12 +12,12 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261208cg';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261208ci';
 /* 主题打包版本（Bingo_V<yyyyMMddHHMM>）：bingo-pack.sh 打包时 sed 注入、打包后还原为 Bingo_V0 模板 */
 const BUILD = 'Bingo_V0';
 /* 主题版本号 Bingo-V<pkgver>-r<release>：随 PKG_RELEASE bump 同步改（luci.mk 空 Build/Compile
  * 会覆盖 Makefile 注入，故源文件直写，r100 用户定案 Bingo-V1.0.21-rXX 格式总览展示） */
-const THEME_VER = 'Bingo-V1.0.21-r104';
+const THEME_VER = 'Bingo-V1.0.21-r106';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -908,14 +908,13 @@ function ports(up) {
 	const order = [ ...line.keys() ], rank = n => { const k = order.indexOf(n); return k < 0 ? order.length : k };
 	return L.resolveDefault(callDevices(), {}).then(devs => {
 		const ds = Object.values(devs || {});
-		/* DSA 架构下 CPU 上联口（如 eth0）是 conduit，不是面板网口，要排除（r102） */
-		const conduits = new Set(ds.filter(d => d.conduit).map(d => d.conduit));
-		/* wan 物理口兜底标注（r104）：上行探测没标到、又没入桥（master 空）时固定显示 WAN，
+		/* wan 物理口兜底标注（r106）：上行探测没标到、又没入桥（master 空）时固定显示 WAN，
 		 * 否则它会掉进 LAN 编号循环显示成 LAN 3（20261209 用户报障：本机 LAN1/LAN2 + WAN） */
 		ds.forEach(d => { if (d.name == 'wan' && !line.has('wan') && !d.master) line.set('wan', 'WAN'); });
-		return ds.filter(d => /^(ethernet|dsa)$/.test(d.devtype) && !d.wireless
-			&& d.name.indexOf('.') < 0 && !/^(docker|veth|br-)/.test(d.name)
-			&& (d.devtype == 'dsa' || !conduits.has(d.name)))
+		/* 面板口白名单（r106，20261209 报障）：getNetworkDevices 是扁平 netdev 汇总，会混入
+		 * lo/gre0/gretap0/erspan0 及 DSA CPU 上联口 eth0。BingOS 机型均为 MT7621 DSA，面板口
+		 * 就是 lanN（switch port）与 wan（gmac1），只收 devtype=dsa 与 lanN/wan 命名，其余排除。 */
+		return ds.filter(d => (d.devtype == 'dsa' || /^(lan\d+|wan)$/.test(d.name)) && !d.wireless && d.name.indexOf('.') < 0)
 			.map(d => ({ name: d.name, line: line.get(d.name), up: !!(d.link || {}).carrier, speed: +(d.link || {}).speed || 0 }))
 			.sort((a, b) => (rank(a.name) - rank(b.name)) || a.name.localeCompare(b.name, 'en', { numeric: true }));
 	});
