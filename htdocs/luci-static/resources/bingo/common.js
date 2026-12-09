@@ -12,12 +12,12 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261208cd';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261208cf';
 /* 主题打包版本（Bingo_V<yyyyMMddHHMM>）：bingo-pack.sh 打包时 sed 注入、打包后还原为 Bingo_V0 模板 */
 const BUILD = 'Bingo_V0';
 /* 主题版本号 Bingo-V<pkgver>-r<release>：随 PKG_RELEASE bump 同步改（luci.mk 空 Build/Compile
  * 会覆盖 Makefile 注入，故源文件直写，r100 用户定案 Bingo-V1.0.21-rXX 格式总览展示） */
-const THEME_VER = 'Bingo-V1.0.21-r100';
+const THEME_VER = 'Bingo-V1.0.21-r103';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -906,11 +906,16 @@ function ports(up) {
 	if (up && up.mode != 'side') { tag(up.port, 'WAN'); tag(up.device, 'WAN'); }
 	((up && up.more) || []).forEach(u => { tag(u.port, u.name); tag(u.device, u.name); });
 	const order = [ ...line.keys() ], rank = n => { const k = order.indexOf(n); return k < 0 ? order.length : k };
-	return L.resolveDefault(callDevices(), {}).then(devs => Object.values(devs || {})
-		.filter(d => /^(ethernet|dsa)$/.test(d.devtype) && !d.wireless && d.name.indexOf('.') < 0 && !/^(docker|veth|br-)/.test(d.name)
-		          && (d.master || line.has(d.name)))
-		.map(d => ({ name: d.name, line: line.get(d.name), up: !!(d.link || {}).carrier, speed: +(d.link || {}).speed || 0 }))
-		.sort((a, b) => (rank(a.name) - rank(b.name)) || a.name.localeCompare(b.name, 'en', { numeric: true })));
+	return L.resolveDefault(callDevices(), {}).then(devs => {
+		const ds = Object.values(devs || {});
+		/* DSA 架构下 CPU 上联口（如 eth0）是 conduit，不是面板网口，要排除（r102） */
+		const conduits = new Set(ds.filter(d => d.conduit).map(d => d.conduit));
+		return ds.filter(d => /^(ethernet|dsa)$/.test(d.devtype) && !d.wireless
+			&& d.name.indexOf('.') < 0 && !/^(docker|veth|br-)/.test(d.name)
+			&& (d.devtype == 'dsa' || !conduits.has(d.name)))
+			.map(d => ({ name: d.name, line: line.get(d.name), up: !!(d.link || {}).carrier, speed: +(d.link || {}).speed || 0 }))
+			.sort((a, b) => (rank(a.name) - rank(b.name)) || a.name.localeCompare(b.name, 'en', { numeric: true }));
+	});
 }
 
 function connName(c) {
