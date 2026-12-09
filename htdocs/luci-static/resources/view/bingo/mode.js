@@ -182,9 +182,9 @@ return view.extend({
 			E('option', { value: 'scan' }, [T('扫描选择', 'Pick from scan')]),
 			E('option', { value: 'manual' }, [T('手动输入', 'Enter manually')])
 		]);
-		const pass = E('input', { id: 'md-pass', 'class': 'net-i', type: 'password', value: '', placeholder: '' });
+		const pass = E('input', { id: 'md-pass', 'class': 'net-i', type: 'password',
+			value: data.sta.key || '' });
 		td.pwdEye(pass);
-		const passHint = E('span', { 'class': 'md-hint', id: 'md-pass-hint' });
 
 		const scanBtn = E('button', { 'class': 'btn', 'type': 'button' }, [T('重新扫描', 'Rescan')]);
 		const scanState = E('span', { 'class': 'md-hint', id: 'md-scan-state' });
@@ -245,7 +245,7 @@ return view.extend({
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ssid-mode' }, [T('SSID 方式', 'SSID source')]), ssidMode]),
 			scanRow,
 			manualRow,
-			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-pass' }, [T('Wi-Fi 密码', 'Wi-Fi password')]), pass, passHint]),
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-pass' }, [T('Wi-Fi 密码', 'Wi-Fi password')]), pass]),
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-if-mode' }, [T('接口地址', 'Interface address')]), ifMode]),
 			ifFields
 		];
@@ -333,8 +333,6 @@ return view.extend({
 		/* 首次进入：把当前模式的 STA 现状回显（与 relay.js 同口径：已配置 SSID 直显
 		 * 「当前配置」，不依赖扫描结果命中；重新扫描/换频段仍可更换） */
 		if (cur == 'relay' || cur == 'wisp') {
-			if (data.sta.encryption && data.sta.encryption != 'none')
-				passHint.textContent = T('留空保持现有密码', 'Leave empty to keep the current password');
 			if (data.sta.ssid) {
 				ssidSel.innerHTML = '';
 				ssidSel.appendChild(E('option', { value: data.sta.ssid },

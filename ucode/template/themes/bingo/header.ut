@@ -13,12 +13,12 @@
 	const mode = 'light'; /* 显示模式已下线，固定浅色 */
 	const zh = !!match(dispatcher.lang ?? '', /^zh/);
 	const T = (z, e) => zh ? z : e;
-	const ver = '20261208cb'; /* 跟随 PKG_RELEASE 递增，确保升级后浏览器强制拉取新 CSS/图标 */
+	const ver = '20261208cc'; /* 跟随 PKG_RELEASE 递增，确保升级后浏览器强制拉取新 CSS/图标 */
 	const hostname = striptags(boardinfo.hostname ?? 'OpenWrt');
 	/* 品牌文案：与主机名解耦，读 bingo.main.brand；uci 为空时回退 Immortalwrt。此区域后续可换 LOGO 图片 */
 	const brand = striptags(conf.brand || 'BingOS');
 	const model = striptags(boardModel(boardinfo));
-	const sprite = `${media}/icons.svg?v=20261208cb`;
+	const sprite = `${media}/icons.svg?v=20261208cc`;
 
 	http.prepare_content('text/html; charset=UTF-8');
 -%}
