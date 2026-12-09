@@ -144,7 +144,7 @@ make package/luci-theme-bingo/compile V=s
 
 ## 致谢
 
-- 上游项目 [itsmaiGe/luci-theme-bingo](README.itsmaiGe.md) —— 本仓库在其基础上深度定制，上游原文保留于 `README.itsmaiGe.md`
+- 上游项目 [itsmaiGe/luci-theme-bingo](https://github.com/itsmaiGe/luci-theme-bingo) —— 本仓库在其基础上深度定制，感谢上游的开源工作
 - [OpenWrt LuCI](https://github.com/openwrt/luci)
 
 ## License
