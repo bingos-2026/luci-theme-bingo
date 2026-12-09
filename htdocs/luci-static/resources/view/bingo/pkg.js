@@ -81,7 +81,11 @@ return view.extend({
 				srcOut.textContent = (r.stdout || '').trim() || T('软件源列表已刷新。', 'Package lists refreshed.');
 			}).catch(e => {
 				srcOut.textContent = String(e.message || e);
-			}).finally(() => { srcUpd.disabled = false; });
+			}).finally(() => {
+				/* 冷却 3 秒（r107，20261209 用户定案）：刷新结束后按钮保持禁用 3s 再恢复，
+				 * 避免 opkg update 秒回（如缓存命中/出错）时连点重复触发 */
+				window.setTimeout(() => { srcUpd.disabled = false; }, 3000);
+			});
 		});
 		srcSave.addEventListener('click', () => {
 			if (srcSave.disabled) return;

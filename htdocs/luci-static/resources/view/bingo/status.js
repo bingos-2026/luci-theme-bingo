@@ -59,18 +59,20 @@ return view.extend({
 			kv
 		]));
 
+		/* 原生 HTML 片段插入助手（r107）：此前误用不存在的 E.HTML 导致页面 TypeError
+		 * "E.HTML is not a function"（20261209 用户报障）。LuCI E() 会转义字符串节点， */
+		/* 需要原始 HTML 时建容器后赋 innerHTML。 */
+		const html = (cls, s) => { const d = E('div', cls ? { 'class': cls } : {}); d.innerHTML = s; return d; };
+
 		root.appendChild(E('section', { 'class': 'td-card td-sect' }, [
 			E('h2', {}, [T('运行负载', 'Runtime load')]),
-			E('div', { 'class': 'td-rings' }, E.HTML(
-				document.createDocumentFragment(),
-				[ring('cpu', T('处理器', 'CPU')) + ring('mem', T('内存', 'Memory'))]
-			)),
+			html('td-rings', ring('cpu', T('处理器', 'CPU')) + ring('mem', T('内存', 'Memory'))),
 			E('dl', { 'class': 'td-kv', 'id': 'st-load' })
 		]));
 
 		root.appendChild(E('section', { 'class': 'td-card td-sect' }, [
 			E('h2', {}, [T('存储空间', 'Storage')]),
-			E.HTML(E('div', {}), [meter('root', T('系统存储（root）', 'System (root)')) + meter('tmp', T('临时存储（/tmp，内存盘）', 'Temporary (/tmp, RAM)'))]),
+			html('', meter('root', T('系统存储（root）', 'System (root)')) + meter('tmp', T('临时存储（/tmp，内存盘）', 'Temporary (/tmp, RAM)'))),
 			E('div', { 'class': 'md-note', 'id': 'st-note' })
 		]));
 
