@@ -12,7 +12,7 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261208ca';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261208cb';
 /* 主题打包版本（Bingo_V<yyyyMMddHHMM>）：bingo-pack.sh 打包时 sed 注入、打包后还原为 Bingo_V0 模板 */
 const BUILD = 'Bingo_V0';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
@@ -878,7 +878,9 @@ function uplinks() {
 			const wb = String((u.wan && (u.wan.port || u.wan.device)) || '').split('.')[0];
 			const cp = wb ? L.resolveDefault(callDevices(), {}).then(devs => {
 				const d = Object.values(devs || {}).find(x => x.name == wb);
-				return !!(d && d.link && d.link.carrier);
+				/* 无线 STA 设备（phy*-sta*）也有 link.carrier，但不能算「有线口物理链路」，
+				 * 否则万能中继活动时总览卡会误显示有线图标与「有线网络」（20261208 用户报障） */
+				return !!(d && d.link && d.link.carrier && !d.wireless);
 			}) : Promise.resolve(false);
 			return cp.then(wired => { if (u.wan) u.wan.wired = wired; return u; });
 		});

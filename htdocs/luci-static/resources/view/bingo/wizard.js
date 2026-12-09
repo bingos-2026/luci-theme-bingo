@@ -6,7 +6,7 @@
 'require bingo.common as td';
 
 /* 设置向导：外网设置 + Wi-Fi 快速设置，一个页面设完。
- * 上网方式一级单选：有线 / 无线中继；有线再分自动获取/宽带拨号/手动指定；
+ * 上网方式一级单选：有线 / 万能中继；有线再分自动获取/宽带拨号/手动指定；
  * 中继新建独立 wwan 接口（proto dhcp、metric 20），不动 wan 与原有 AP 段。
  * 多WAN：wan metric 10 优先、wwan metric 20 兜底，双线上网不引入 mwan3。
  * 应用走 uci commit + uci.apply（netifd 会同时重载无线）。
@@ -65,11 +65,11 @@ return view.extend({
 		const wan = data.wan, wifi = data.wifi;
 		const oldProto = wan.proto || 'dhcp';
 
-		/* ---- 外网设置：一级单选（有线 / 无线中继） ---- */
+		/* ---- 外网设置：一级单选（有线 / 万能中继） ---- */
 		/* wz-i：向导页输入框/下拉框统一尺寸（宽高一致、左缘对齐，见 cascade.css） */
 		const connMode = E('select', { id: 'wz-proto', 'class': 'wz-i' }, [
 			E('option', { value: 'wire' }, [T('有线联网', 'Wired')]),
-			E('option', { value: 'relay' }, [T('无线中继', 'Wireless relay')])
+			E('option', { value: 'relay' }, [T('万能中继', 'Universal Repeater')])
 		]);
 		connMode.value = (oldProto == 'wisp') ? 'relay' : 'wire';
 
@@ -193,9 +193,12 @@ return view.extend({
 		E('div', { 'class': 'wz-f' }, [E('label', { 'for': 'wz-wisp-key' }, [T('Wi‑Fi 密码', 'Password')]), wispKey])
 	]);
 
-	let wispScanned = false; /* 首次选中继时只自动扫一次 */
-	/* 频段切换：清空已扫列表并重扫 */
-	wispRadio.addEventListener('change', () => { wispSsid.innerHTML = ''; scanWisp(); });
+	/* 不预扫描（用户定案 20261208）：点「扫描」按钮才扫描；频段切换只清空列表 */
+	const scanPlaceholder = () => {
+		wispSsid.innerHTML = '';
+		wispSsid.appendChild(E('option', { value: '' }, [T('（请点「扫描」扫描上级 Wi‑Fi）', '(press Scan to search)')]));
+	};
+	wispRadio.addEventListener('change', scanPlaceholder);
 
 	/* ---- 有线二级下拉行（一级选"有线"时才显示） ---- */
 	const wireRow = E('div', { 'class': 'wz-f' }, [E('label', { 'for': 'wz-wire-proto' }, [T('联网方式', 'Connection method')]), wireProto]);
@@ -226,8 +229,7 @@ return view.extend({
 			pp.style.display = (!relay && p == 'pppoe') ? '' : 'none';
 			st.style.display = (!relay && p == 'static') ? '' : 'none';
 			wisp.style.display = relay ? '' : 'none';
-			/* 首次切到中继：自动扫描一次选中频段的上级 Wi-Fi */
-			if (relay && !wispScanned) { wispScanned = true; scanWisp(); }
+			/* 首次切到中继：不预扫描（用户定案 20261208），点「扫描」按钮才扫描 */
 		};
 		connMode.addEventListener('change', sync);
 		wireProto.addEventListener('change', sync);

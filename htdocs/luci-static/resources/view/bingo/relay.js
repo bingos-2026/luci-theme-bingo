@@ -218,6 +218,7 @@ return view.extend({
 				scanState.textContent = T('已配置上级网络，点「重新扫描」可更换', 'Upstream configured — rescan to change');
 			} else {
 				ssidMode.value = 'manual';
+				ssidSel.appendChild(E('option', { value: '' }, [T('请扫描后选择', 'Scan and pick')]));
 			}
 		}
 		syncSsidMode();
@@ -239,7 +240,7 @@ return view.extend({
 		const syncOn = () => {
 			const on = onSw.get();
 			settingSec.style.display = on ? '' : 'none';
-			if (on && !ssidSel.options.length) fillScan(null);
+			/* 不预扫描（用户定案 20261208）：点「重新扫描」按钮才扫描 */
 		};
 		onSw.btn.addEventListener('click', syncOn);
 		syncOn();
@@ -508,6 +509,8 @@ return view.extend({
 			}
 
 			return uci.save().then(() => uci.apply(150, false)).then(() => {
+				/* 刷新「未保存的配置」徽标：以服务端 uci.changes() 为准（与其他页面同口径） */
+				try { td.refreshChangesIndicator(); window.setTimeout(() => td.refreshChangesIndicator(), 1500); } catch (e) {}
 				document.getElementById('rl-result').innerHTML =
 					'<div class="alert-message info"><h4>' + esc(
 						on

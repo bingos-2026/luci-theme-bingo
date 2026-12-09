@@ -326,17 +326,25 @@ return view.extend({
 			if (id == self._curMode) return;
 			self._curMode = id;
 			paint();
-			/* 进入中继/放大且下拉为空时自动扫一次 */
-			if ((id == 'relay' || id == 'wisp') && !ssidSel.options.length) fillScan(null);
+			/* 进入中继/放大：不预扫描（用户定案 20261208），点「重新扫描」按钮才扫描 */
 		};
 
 
-		/* 首次进入：把当前模式的 STA 现状回显 */
+		/* 首次进入：把当前模式的 STA 现状回显（与 relay.js 同口径：已配置 SSID 直显
+		 * 「当前配置」，不依赖扫描结果命中；重新扫描/换频段仍可更换） */
 		if (cur == 'relay' || cur == 'wisp') {
 			if (data.sta.encryption && data.sta.encryption != 'none')
 				passHint.textContent = T('留空保持现有密码', 'Leave empty to keep the current password');
-			if (data.sta.ssid) fillScan(data.sta.ssid); else fillScan(null);
-			if (!data.sta.ssid) ssidMode.value = 'manual';
+			if (data.sta.ssid) {
+				ssidSel.innerHTML = '';
+				ssidSel.appendChild(E('option', { value: data.sta.ssid },
+					[ data.sta.ssid + T('（当前配置）', ' (current)') ]));
+				ssidSel.value = data.sta.ssid;
+				scanState.textContent = T('已配置上级网络，点「重新扫描」可更换', 'Upstream configured — rescan to change');
+			} else {
+				ssidMode.value = 'manual';
+				ssidSel.appendChild(E('option', { value: '' }, [T('请扫描后选择', 'Scan and pick')]));
+			}
 		}
 		syncSsidMode();
 
@@ -577,6 +585,8 @@ return view.extend({
 			uci.set('bingo', 'mode', 'cur', mode);
 
 			return uci.save().then(() => uci.apply(150, false)).then(() => {
+				/* 刷新「未保存的配置」徽标：以服务端 uci.changes() 为准（与其他页面同口径） */
+				try { td.refreshChangesIndicator(); window.setTimeout(() => td.refreshChangesIndicator(), 1500); } catch (e) {}
 				const box = document.getElementById('md-result');
 				this._savedMode = mode;
 				const tip = (mode == 'relay')

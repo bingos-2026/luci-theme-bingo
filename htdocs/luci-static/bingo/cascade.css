@@ -1127,8 +1127,8 @@ body:has(.td-route) .cbi-page-actions{display:none!important}
 .diag-out{background:#101418;color:#cde3d3;font:12.5px/1.55 Menlo,Consolas,monospace;padding:16px;border-radius:8px;min-height:200px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto}
 .diag-stat{color:var(--ink-3);font-size:13px;margin-left:12px}
 .diag-actions{display:flex;align-items:center;margin-top:4px}
-/* 中继页扫描数量描述：提示性文字，不套注版式（无顶部虚线） */
-#rl-scan-state{border-top:none;padding-top:0;margin-top:0;display:inline}
+/* 中继页/工作模式页扫描数量描述：提示性文字，不套注版式（无顶部虚线，用户定案两页都不要） */
+#rl-scan-state,#md-scan-state{border-top:none;padding-top:0;margin-top:0;display:inline}
 /* 诊断页标签不换行，统一 min-width 让两行输入框左缘对齐；间距走 .net-f 的 12px gap */
 .td-diag .net-f>label{flex:0 0 auto;min-width:72px;white-space:nowrap}
 body:has(.td-iot) .cbi-page-actions{display:none!important}
