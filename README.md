@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/logo.svg" width="72" alt="BingOS">
+  <img src="docs/logo.svg" width="240" alt="BingOS">
 </p>
 
-<h1 align="center">BingOS · luci-theme-bingo</h1>
+<h1 align="center">luci-theme-bingo</h1>
 
 <p align="center">
   让 OpenWrt 更易用的 LuCI 主题 —— BingOS 设备固件的界面层<br>
