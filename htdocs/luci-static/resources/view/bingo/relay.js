@@ -176,7 +176,7 @@ return view.extend({
 			T('WDS 中继-本机桥接入上级网络：本机与上级二层互通（WDS 四地址），本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。', 'WDS Bridge - bridges into the upstream network over WDS (4-address): local Wi-Fi names stay unchanged and the built-in DHCP server is off.'),
 			T('LAN 口与无线客户端同桥，电脑直接取上级网段地址；设备自身也向上级取一个地址作管理地址。注意：上级 AP 需支持 WDS，不支持的上级会无法通信。', 'The LAN ports, wireless clients and the upstream link share one bridge - computers get upstream addresses directly, and the device itself takes one upstream address as its management address. Note: the upstream AP must support WDS.'),
 			T('接口地址选「自动」= 本机向上级 DHCP 取管理地址；选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" to let the device take its management address from upstream DHCP, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.'),
-			T('中继期间在浏览器输入 bingos.setup 即可打开本机管理页（无需知道新地址）。', "While relaying, open this router's admin page via bingos.setup — no need to know the new address.")
+			T('浏览器输入 bingos.setup 即可打开本机管理页（路由/中继等所有状态下均可用）。', "While relaying, open this router's admin page via bingos.setup — no need to know the new address.")
 		]);
 		const wispNote = () => noteFill([
 			T('万能中继-无线信号作为 WAN 上联走 NAT，路由 / DHCP / Wi-Fi 功能照常；WAN 口插线时作为备用上行。', 'Universal Repeater - the wireless link becomes the WAN uplink behind NAT; routing, DHCP and Wi-Fi keep working. A cable on the WAN port acts as a fallback uplink.'),
@@ -363,26 +363,22 @@ return view.extend({
 		const DNS_HIJACK = 'bingo_relay_dns';     /* lan→53 端口重定向（dest_ip 由 hotplug 维护） */
 		const HIJACK_DOMAIN = 'bingos.setup';
 		const wanZone = () => (uci.sections('firewall', 'zone') || []).find(z => z.name === 'wan');
+		/* bingos.setup 域名劫持全模式恒开（20261212 用户定案：所有状态下都能登录）——
+		 * redirect 段与 wan zone input 由 uci-defaults 46 出厂创建，本函数只做幂等维护，
+		 * dest_ip/addnhosts/bridge-nf 由设备端 hotplug 60 按 lan 实际地址维护（中继/路由/AP 通用）。 */
 		const dnsHijackSet = (enabled) => {
 			if (!uci.get('firewall', DNS_HIJACK)) uci.add('firewall', 'redirect', DNS_HIJACK);
-			if (enabled) {
-				uci.set('firewall', DNS_HIJACK, 'src', 'lan');
-				uci.set('firewall', DNS_HIJACK, 'proto', 'tcpudp');
-				uci.set('firewall', DNS_HIJACK, 'src_dport', '53');
-				uci.set('firewall', DNS_HIJACK, 'dest_port', '53');
-				uci.set('firewall', DNS_HIJACK, 'target', 'DNAT');
-				uci.set('firewall', DNS_HIJACK, 'name', DNS_HIJACK);
-				uci.unset('firewall', DNS_HIJACK, 'dest_ip');  /* 待 hotplug 按 STA 地址写入 */
-				const wz = wanZone();
-				if (wz) uci.set('firewall', wz['.name'], 'input', 'ACCEPT');  /* 桥模式无传统 WAN，放行上级侧入栈 */
-				/* 旧 address/# 残留清理（addnhosts 由设备端 hotplug 用 CLI list 语义维护） */
-				for (const d of (uci.sections('dhcp', 'dnsmasq') || [])) uci.remove('dhcp', d['.name'], 'address');
-			} else {
-				uci.remove('firewall', DNS_HIJACK);
-				const wz = wanZone();
-				if (wz && wz.input === 'ACCEPT') uci.set('firewall', wz['.name'], 'input', 'REJECT');
-				for (const d of (uci.sections('dhcp', 'dnsmasq') || [])) uci.remove('dhcp', d['.name'], 'address');
-			}
+			uci.set('firewall', DNS_HIJACK, 'src', 'lan');
+			uci.set('firewall', DNS_HIJACK, 'proto', 'tcpudp');
+			uci.set('firewall', DNS_HIJACK, 'src_dport', '53');
+			uci.set('firewall', DNS_HIJACK, 'dest_port', '53');
+			uci.set('firewall', DNS_HIJACK, 'target', 'DNAT');
+			uci.set('firewall', DNS_HIJACK, 'name', DNS_HIJACK);
+			uci.unset('firewall', DNS_HIJACK, 'dest_ip');  /* 待 hotplug 按本机地址写入 */
+			const wz = wanZone();
+			if (wz) uci.set('firewall', wz['.name'], 'input', 'ACCEPT');
+			/* 旧 address/# 残留清理（addnhosts 由设备端 hotplug 用 CLI list 语义维护） */
+			for (const d of (uci.sections('dhcp', 'dnsmasq') || [])) uci.remove('dhcp', d['.name'], 'address');
 		};
 		/* 遗留 IP 劫持清理（幂等） */
 		const hijackLegacyClean = () => { if (uci.get('firewall', HIJACK)) uci.remove('firewall', HIJACK); };

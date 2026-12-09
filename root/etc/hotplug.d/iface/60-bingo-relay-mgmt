@@ -5,11 +5,11 @@
 #   ① /tmp/bingo-relay-mgmt.hosts 应答 bingos.setup（addnhosts；# 方案在桥态同样失效，废弃）
 #   ② firewall.bingo_relay_dns.dest_ip = br-lan 地址（桥上 DNS 依赖 kmod-br-netfilter 进入 fw4 dstnat）
 #   ③ 补 dnsmasq 段与 addnhosts 选项（CLI list 语义）并确保 bridge-nf-call-iptables=1
-# 触发条件：firewall.bingo_relay_dns 存在（中继开且域名劫持启用），INTERFACE=lan ifup。
+# 触发条件：INTERFACE=lan ifup——全模式恒开（20261212 定案：bingos.setup 所有状态下可登录）。
+# 路由/AP/中继均在 lan ifup 后按本机实际地址维护应答与 DNAT 目的地。
 
 [ "$INTERFACE" = "lan" ] || exit 0
 [ "$ACTION" = "ifup" ] || exit 0
-uci -q get firewall.bingo_relay_dns >/dev/null 2>&1 || exit 0
 
 IP=$(ip -4 addr show br-lan 2>/dev/null | awk '/inet /{split($2,a,"/");print a[1];exit}')
 [ -n "$IP" ] || exit 0

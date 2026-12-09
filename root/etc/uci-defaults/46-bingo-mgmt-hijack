@@ -1,0 +1,36 @@
+#!/bin/sh
+# BingOS bingos.setup 全模式恒开域名劫持（20261212 用户定案：所有状态下都能登录）
+# 出厂即建劫持链，uci-defaults 仅在首次开机/复位后执行：
+#   ① firewall.bingo_relay_dns：lan 侧 53 端口重定向拉回本机 dnsmasq
+#     （dest_ip 由 hotplug 60-bingo-relay-mgmt 按 br-lan 实际地址动态写入；
+#      桥态依赖 kmod-br-netfilter 让桥上 DNS 进入 fw4 dstnat，r97 固件已内置）
+#   ② wan zone input=ACCEPT：放行上级侧入栈（桥/AP/路由全态均可从上级网访问管理页）
+#   ③ dnsmasq addnhosts 挂 /tmp/bingo-relay-mgmt.hosts（hotplug 维护 IP→域名应答）
+
+[ -f /etc/bingo-buildtime ] || exit 0
+
+# ① DNS 拉回 redirect（幂等）
+uci -q get firewall.bingo_relay_dns >/dev/null 2>&1 || uci -q add firewall redirect
+uci -q set firewall.bingo_relay_dns='redirect'
+uci -q set firewall.bingo_relay_dns.src='lan'
+uci -q set firewall.bingo_relay_dns.proto='tcpudp'
+uci -q set firewall.bingo_relay_dns.src_dport='53'
+uci -q set firewall.bingo_relay_dns.dest_port='53'
+uci -q set firewall.bingo_relay_dns.target='DNAT'
+uci -q set firewall.bingo_relay_dns.name='bingo_relay_dns'
+uci -q delete firewall.bingo_relay_dns.dest_ip
+
+# ② wan zone 入栈放行
+WZ=$(uci -q show firewall | awk -F'[.=]' '/\.name=.wan.$/{print $2; exit}')
+[ -n "$WZ" ] || WZ=$(uci -q show firewall | awk -F'[.=]' '/name='"'"'wan'"'"'/{sub(/\.name=.*/,"",$1); sub(/firewall\./,"",$1); print $1; exit}')
+[ -n "$WZ" ] && uci -q set firewall."$WZ".input='ACCEPT'
+
+# ③ dnsmasq addnhosts（CLI list 语义，幂等）
+uci -q get dhcp.@dnsmasq[0] >/dev/null 2>&1 || uci -q add dhcp dnsmasq
+uci -q delete dhcp.@dnsmasq[0].address 2>/dev/null
+uci -q add_list dhcp.@dnsmasq[0].addnhosts='/tmp/bingo-relay-mgmt.hosts'
+uci -q set dhcp.@dnsmasq[0].local_service='0'
+
+uci -q commit firewall
+uci -q commit dhcp
+exit 0
