@@ -57,12 +57,15 @@ return view.extend({
 				const ap = mainAp(r['.name']);
 				if (ap) wifi.push({ radio: r['.name'], band: r.band || (r['.name'].indexOf('0') > -1 ? '2g' : '5g'), ap: ap, disabled: !!r.disabled || !!ap.disabled });
 			});
-			return { wan: wan, wifi: wifi };
+			/* STA 现状回显（与 mode.js/relay.js 同口径：wisp_sta，legacy wwan 兼容） */
+			const sta = (uci.sections('wireless', 'wifi-iface') || [])
+				.find(s => s['.name'] == 'wisp_sta') || (uci.sections('wireless', 'wifi-iface') || []).find(s => s['.name'] == 'wwan') || null;
+			return { wan: wan, wifi: wifi, staSsid: sta ? (sta.ssid || '') : '', staKey: sta ? (sta.key || '') : '' };
 		});
 	},
 
 	render(data) {
-		const wan = data.wan, wifi = data.wifi;
+		const wan = data.wan, wifi = data.wifi, staSsid = data.staSsid || '', staKey = data.staKey || '';
 		const oldProto = wan.proto || 'dhcp';
 
 		/* ---- 外网设置：一级单选（有线 / 万能中继） ---- */
@@ -121,9 +124,16 @@ return view.extend({
 	const wispRadio = E('select', { id: 'wz-wisp-radio', 'class': 'wz-i' },
 		radios.map(r => E('option', { value: r['.name'] }, [bandLabel(r)])));
 
-	/* 上级 SSID：下拉展示扫描结果，旁边可手输；apply 以当前下拉值为准（手输兜底） */
+	/* SSID 方式（与 mode.js/relay.js 同款实现，20261209 用户定稿三处统一）：
+	 * 扫描选择=下拉展示扫描结果；手动输入=独立手输行 */
+	const wispSsidMode = E('select', { id: 'wz-ssid-mode', 'class': 'wz-i' }, [
+		E('option', { value: 'scan' }, [T('扫描选择', 'Pick from scan')]),
+		E('option', { value: 'manual' }, [T('手动输入', 'Enter manually')])
+	]);
+	/* 上级 SSID：下拉展示扫描结果 */
 	const wispSsid = E('select', { id: 'wz-wisp-ssid', 'class': 'wz-i' }, [E('option', { value: '' }, [T('（点"扫描"查找上级 Wi‑Fi）', '(press "Scan" to find upstream Wi‑Fi)')])]);
-	const wispSsidManual = E('input', { id: 'wz-wisp-ssid-manual', 'class': 'wz-i', type: 'text', placeholder: T('或手动输入 SSID', 'or enter SSID manually') });
+	const wispSsidManual = E('input', { id: 'wz-wisp-ssid-manual', 'class': 'wz-i', type: 'text', placeholder: T('上级 Wi-Fi 名称（手动填写）', 'Upstream SSID (manual)') });
+	const wispScanState = E('span', { 'class': 'md-hint', id: 'wz-scan-state' });
 	const wispKey = E('input', { id: 'wz-wisp-key', 'class': 'wz-i', type: 'password', placeholder: T('留空 = 开放网络', 'empty = open network') });
 	td.pwdEye(wispKey);
 
@@ -225,16 +235,23 @@ return view.extend({
 	const scanBtn = E('button', { 'class': 'btn', 'type': 'button' }, [T('扫描', 'Scan')]);
 	scanBtn.addEventListener('click', scanWisp);
 
+	const wispScanRow = E('div', { 'class': 'wz-f', 'id': 'wz-ssid-scan-row' }, [
+		E('label', { 'for': 'wz-wisp-ssid' }, [T('上级 Wi‑Fi 名称', 'Upstream SSID')]),
+		wispSsid,
+		scanBtn,
+		wispScanState
+	]);
+	const wispManualRow = E('div', { 'class': 'wz-f', 'id': 'wz-ssid-manual-row' }, [
+		E('label', { 'for': 'wz-wisp-ssid-manual' }, [T('上级 Wi‑Fi 名称', 'Upstream SSID')]),
+		wispSsidManual
+	]);
 	const wisp = E('div', { 'class': 'wz-grp' }, [
 		E('div', { 'class': 'wz-f' }, [E('label', { 'for': 'wz-rl-proto' }, [T('联网方式', 'Connection method')]), relayProto]),
 		relayAddr,
 		E('div', { 'class': 'wz-f' }, [E('label', { 'for': 'wz-wisp-radio' }, [T('中继频段', 'Relay band')]), wispRadio]),
-		E('div', { 'class': 'wz-f' }, [
-			E('label', { 'for': 'wz-wisp-ssid' }, [T('上级 Wi‑Fi 名称', 'Upstream SSID')]),
-			wispSsid,
-			scanBtn,
-			wispSsidManual
-		]),
+		E('div', { 'class': 'wz-f' }, [E('label', { 'for': 'wz-ssid-mode' }, [T('SSID 方式', 'SSID source')]), wispSsidMode]),
+		wispScanRow,
+		wispManualRow,
 		E('div', { 'class': 'wz-f' }, [E('label', { 'for': 'wz-wisp-key' }, [T('Wi‑Fi 密码', 'Password')]), wispKey])
 	]);
 
@@ -281,10 +298,31 @@ return view.extend({
 		wireProto.addEventListener('change', sync);
 		sync();
 
+		/* SSID 扫描/手动切换（mode.js 同款）。注意：render 阶段节点尚未挂 DOM，
+		 * 必须持引用，不能 getElementById（游离节点查不到 → null 崩载入） */
+		const syncSsidMode = () => {
+			const scan = wispSsidMode.value == 'scan';
+			wispScanRow.style.display = scan ? '' : 'none';
+			wispManualRow.style.display = scan ? 'none' : '';
+		};
+		wispSsidMode.addEventListener('change', syncSsidMode);
+
+		/* STA 现状回显（mode.js/relay.js 同口径）：已配置 SSID 直显「当前配置」，
+		 * 不依赖扫描结果命中；密码回显；未配置则默认手动输入 */
+		if (staSsid) {
+			wispSsid.appendChild(E('option', { value: staSsid }, [staSsid + T('（当前配置）', ' (current)')]));
+			wispSsid.value = staSsid;
+			wispScanState.textContent = T('已配置上级网络，点「扫描」可更换', 'Upstream configured — scan to change');
+			if (staKey) wispKey.value = staKey;
+		} else {
+			wispSsidMode.value = 'manual';
+		}
+		syncSsidMode();
+
 		const applyBtn = E('button', { 'class': 'btn primary large', 'style': 'margin-top:14px' },
 			[T('保存并应用', 'Save and apply')]);
 		applyBtn.addEventListener('click', ui.createHandlerFn(this, 'apply'));
-		this._ctx = { connMode: connMode, wireProto: wireProto, wan: wan, wifi: wifi, wispSeen: wispSeen };
+		this._ctx = { connMode: connMode, wireProto: wireProto, wan: wan, wifi: wifi, wispSeen: wispSeen, staSsid: staSsid };
 
 		const root = E('div', { 'class': 'td-wizard' }, [
 			E('div', { 'class': 'td-head' }, [
@@ -415,10 +453,11 @@ return view.extend({
 	 * STA 段固定名 wwan 且改绑 ['wwan']；原有 AP 接口（default_radio0/1 等）完全不动 */
 	_applyRelay() {
 		const radio = document.getElementById('wz-wisp-radio').value;
-		const manual = document.getElementById('wz-wisp-ssid-manual').value;
+		const byMode = document.getElementById('wz-ssid-mode').value == 'manual';
+		const manual = document.getElementById('wz-wisp-ssid-manual').value.trim();
 		const dropdown = document.getElementById('wz-wisp-ssid').value;
-		/* 以当前下拉值为准（下拉没选才用手输兜底），避免读错 AP */
-		const ssid = dropdown || manual;
+		/* 按「SSID 方式」取值（mode.js 同款）：手动=手输行；扫描=下拉值 */
+		const ssid = byMode ? manual : dropdown;
 		const keyEl = document.getElementById('wz-wisp-key');
 		const key = keyEl.disabled ? '' : keyEl.value;   /* 开放网禁用时强制无密码 */
 
@@ -446,15 +485,17 @@ return view.extend({
 				td.toast(T('请选择或输入要中继的上级 Wi‑Fi', 'Please pick or enter an upstream SSID to relay'));
 				return;
 			}
-			/* 校验 2：下拉选中的 SSID 必须在本次扫描结果里（手输的不受限），防止读到别的 AP */
+			/* 校验 2：扫描模式下，非「当前配置」的选中值必须在本次扫描结果里（防读到别的 AP）；
+			 * 手动输入不受限（mode.js 同口径） */
 			const wispSeen = (this._ctx || {}).wispSeen || {};
-			if (!manual && dropdown && !(dropdown in wispSeen)) {
+			const initialSsid = (this._ctx || {}).staSsid || '';
+			if (!byMode && dropdown && dropdown != initialSsid && !(dropdown in wispSeen)) {
 				td.toast(T('上级 Wi‑Fi 不在扫描结果中，请手动输入或重新扫描',
 				           'The upstream Wi‑Fi is not in the scan results — enter it manually or scan again'));
 				return;
 			}
-			/* 选中开放网（扫描到的加密: 开放）：写 none、不写 key，旧密码不能污染开放网 */
-			const openAp = !manual && dropdown && wispSeen[dropdown] === true;
+			/* 选中开放网（仅扫描模式且扫到的加密: 开放）：写 none、不写 key，旧密码不能污染开放网 */
+			const openAp = !byMode && dropdown && wispSeen[dropdown] === true;
 			if (!openAp && key && key.length < 8) {
 				td.toast(T('Wi‑Fi 密码至少 8 位', 'The Wi‑Fi password needs at least 8 characters'));
 				return;

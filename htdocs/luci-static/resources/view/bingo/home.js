@@ -567,7 +567,7 @@ return view.extend({
 		const me = this.$('td-me-icon');
 		if (me && !!this.s.hasWifi != (me.dataset.wifi == '1')) {
 			me.dataset.wifi = this.s.hasWifi ? '1' : '0';
-			me.innerHTML = icon(this.s.hasWifi ? 'wifi' : 'router');
+			me.innerHTML = icon(this.s.hasWifi ? 'wifi-router' : 'router');
 		}
 	},
 
