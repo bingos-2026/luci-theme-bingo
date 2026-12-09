@@ -88,6 +88,7 @@ return view.extend({
 			el('wz-rl-ip', wwanSec.ipaddr); el('wz-rl-mask', wwanSec.netmask);
 			el('wz-rl-gw', wwanSec.gateway);
 			el('wz-rl-dns', Array.isArray(wwanSec.dns) ? wwanSec.dns[0] : (wwanSec.dns || ''));
+			el('wz-rl-dns2', Array.isArray(wwanSec.dns) ? (wwanSec.dns[1] || '') : '');
 		}
 
 		const fld = (id, label, value, type) =>
@@ -105,7 +106,8 @@ return view.extend({
 			fld('wz-st-ip', T('IP 地址', 'IPv4 address'), wan.ipaddr),
 			fld('wz-st-mask', T('子网掩码', 'Subnet mask'), wan.netmask || '255.255.255.0'),
 			fld('wz-st-gw', T('网关', 'Gateway'), wan.gateway),
-			fld('wz-st-dns', T('DNS 服务器', 'DNS server'), Array.isArray(wan.dns) ? wan.dns[0] : wan.dns)
+			fld('wz-st-dns', T('主 DNS 服务器', 'Primary DNS'), (Array.isArray(wan.dns) ? wan.dns[0] : wan.dns) || ''),
+			fld('wz-st-dns2', T('次 DNS 服务器', 'Secondary DNS'), Array.isArray(wan.dns) ? (wan.dns[1] || '') : '')
 		]);
 
 	/* ---- WISP 中继子区域：选上级 radio、扫描上级 SSID、填密码 ---- */
@@ -210,7 +212,8 @@ return view.extend({
 		fld('wz-rl-ip', T('IP 地址', 'IPv4 address'), ''),
 		fld('wz-rl-mask', T('子网掩码', 'Subnet mask'), '255.255.255.0'),
 		fld('wz-rl-gw', T('网关', 'Gateway'), ''),
-		fld('wz-rl-dns', T('主 DNS 服务器', 'Primary DNS'), '')
+		fld('wz-rl-dns', T('主 DNS 服务器', 'Primary DNS'), ''),
+		fld('wz-rl-dns2', T('次 DNS 服务器', 'Secondary DNS'), '')
 	]);
 	const syncRelayProto = () => { relayAddr.style.display = (relayProto.value == 'static') ? '' : 'none'; };
 	relayProto.addEventListener('change', syncRelayProto);
@@ -353,8 +356,11 @@ return view.extend({
 			const gw = document.getElementById('wz-st-gw').value;
 			if (!ip || !gw) { td.toast(T('请填写 IP 地址和网关', 'Please enter the IPv4 address and gateway')); return; }
 			wanSet.ipaddr = ip; wanSet.netmask = document.getElementById('wz-st-mask').value; wanSet.gateway = gw;
-			const dns = document.getElementById('wz-st-dns').value;
-			if (dns) wanSet.dns = dns;
+			/* 主/次 DNS（20261209 用户定稿）：写 list，与 mode.js 口径一致；两项皆空则不写 */
+			const dns1 = document.getElementById('wz-st-dns').value.trim();
+			const dns2 = document.getElementById('wz-st-dns2').value.trim();
+			const dnsList = [dns1, dns2].filter(v => v);
+			if (dnsList.length) wanSet.dns = dnsList;
 		}
 		if (proto != 'pppoe') { wanDel.push('username', 'password'); }
 		if (proto != 'static') { wanDel.push('ipaddr', 'netmask', 'gateway', 'dns'); }
@@ -468,8 +474,10 @@ return view.extend({
 				uci.set('network', 'wwan', 'netmask', document.getElementById('wz-rl-mask').value.trim() || '255.255.255.0');
 				const rgw = document.getElementById('wz-rl-gw').value.trim();
 				if (rgw) uci.set('network', 'wwan', 'gateway', rgw);
-				const rdns = document.getElementById('wz-rl-dns').value.trim();
-				if (rdns) uci.set('network', 'wwan', 'dns', rdns);
+				const rdns1 = document.getElementById('wz-rl-dns').value.trim();
+				const rdns2 = document.getElementById('wz-rl-dns2').value.trim();
+				const rdnsList = [rdns1, rdns2].filter(v => v);
+				if (rdnsList.length) uci.set('network', 'wwan', 'dns', rdnsList);
 			} else {
 				uci.set('network', 'wwan', 'proto', 'dhcp');
 				uci.unset('network', 'wwan', 'ipaddr');

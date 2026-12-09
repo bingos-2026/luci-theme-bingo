@@ -1,6 +1,6 @@
 #!/bin/sh
 # Remove Bingo and switch LuCI back to Bootstrap.
-#   wget -qO- https://raw.githubusercontent.com/bingos-2026/luci-theme-bingo/main/uninstall.sh | sh
+#   wget -qO- https://raw.githubusercontent.com/itsmaiGe/luci-theme-bingo/main/uninstall.sh | sh
 
 if command -v opkg >/dev/null 2>&1 && opkg status luci-theme-bingo | grep -q '^Status: .* installed'; then
 	opkg remove luci-theme-bingo

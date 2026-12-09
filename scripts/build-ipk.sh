@@ -26,12 +26,12 @@ cat > "$C/control" <<CTL
 Package: $NAME
 Version: $VER
 Depends: libc, luci-base
-Source: https://github.com/bingos-2026/luci-theme-bingo
+Source: https://github.com/itsmaiGe/luci-theme-bingo
 SourceName: $NAME
 License: Apache-2.0
 Section: luci
-URL: https://github.com/bingos-2026/luci-theme-bingo
-Maintainer: bingos-2026
+URL: https://github.com/itsmaiGe/luci-theme-bingo
+Maintainer: itsmaiGe
 Architecture: all
 Installed-Size: $((SIZE * 1024))
 Description: Bingo — an elegant, lightweight LuCI theme with five palettes,
