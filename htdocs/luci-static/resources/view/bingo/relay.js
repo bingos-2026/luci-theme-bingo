@@ -22,7 +22,29 @@ const callScan = rpc.declare({ object: 'iwinfo', method: 'scan', params: ['devic
 const callWlStatus = rpc.declare({ object: 'network.wireless', method: 'status', expect: { '': {} } });
 const callAssoc = rpc.declare({ object: 'iwinfo', method: 'assoclist', params: ['device'], expect: { results: [] } });
 
-const STA = 'mode_sta';
+/* STA 具名段按模式拆分（20261212 用户定案：两中继接口名分开）：
+ *  WDS 中继=wds_sta（桥入 lan），万能中继=wisp_sta（独占 wwan）。load/apply 按 mode 切换。 */
+let STA = 'wisp_sta';
+function pickSta(mode) { STA = (mode == 'relay') ? 'wds_sta' : 'wisp_sta'; }
+function activeSta() {  /* 探测现役 STA 段：两个新段谁启用用谁；旧 mode_sta 兼容回退 */
+	for (const n of ['wds_sta', 'wisp_sta', 'mode_sta']) {
+		const sec = uci.get('wireless', n);
+		if (sec && sec.disabled != '1') return n;
+	}
+	return (uci.get('wireless', 'wds_sta') ? 'wds_sta' : (uci.get('wireless', 'wisp_sta') ? 'wisp_sta' : 'mode_sta'));
+}
+function migrateSta() {  /* 旧 mode_sta 段迁移到按其 network 判定的新段名 */
+	const old = uci.get('wireless', 'mode_sta');
+	if (!old) return;
+	const nets = asList(old.network);
+	const dst = (nets.indexOf('lan') > -1) ? 'wds_sta' : 'wisp_sta';
+	if (!uci.get('wireless', dst)) {
+		uci.add('wireless', 'wifi-iface', dst);
+		for (const k of [ 'device', 'mode', 'network', 'ssid', 'encryption', 'key', 'disabled', 'wds' ])
+			if (old[k] != null && old[k] !== '') uci.set('wireless', dst, k, old[k]);
+	}
+	uci.remove('wireless', 'mode_sta');
+}
 /* 旧版中继遗留段（幂等清理） */
 const LEGACY = ['wifi_relay_sta', 'wifi_relay_ap', 'relay_wwan'];
 const LEGACY_FW = ['relaywwan', 'fwd_relaywwan'];
@@ -39,18 +61,20 @@ function radios() {
 return view.extend({
 	load() {
 		return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo', 'firewall']), null).then(() => {
-			const sta = uci.get('wireless', STA) || {};
-			const on = !!sta['.name'] && sta.disabled != '1';
+			migrateSta();
 			let mode = uci.get('bingo', 'mode', 'cur') || '';
+			const sta = uci.get('wireless', activeSta()) || {};
+			const on = !!sta['.name'] && sta.disabled != '1';
 			if (mode != 'relay' && mode != 'wisp') {
 				const nets = asList(sta.network);
 				if (nets.indexOf('wan') > -1)
 					mode = 'wisp';
 				else if (nets.indexOf('wwan') > -1)
 					mode = uci.get('network', 'relay_bridge') ? 'relay' : 'wisp';
-				else
-					mode = 'relay';
+			else
+				mode = 'relay';
 			}
+			pickSta(mode);
 			return {
 				on: on,
 				mode: (on ? mode : (uci.get('bingo', 'mode', 'cur') == 'wisp' ? 'wisp' : 'relay')),
@@ -475,10 +499,12 @@ return view.extend({
 				}
 				uci.set('dhcp', 'lan', 'ignore', '1');
 				uci.set('dhcp', 'lan', 'ra', 'disabled');
+				pickSta('relay');  /* 本分支写 wds_sta */
 				/* WDS 中继：启用域名劫持（bingos.setup→本机，DNS 拉回+dnsmasq 应答） */
 				dnsHijackSet(true);
 				modeMemo('relay');
 			} else {
+				pickSta('wisp');  /* 本分支写 wisp_sta */
 				/* 万能中继：STA 独占 wwan 接口（修复：旧实现与有线 wan 共用接口，
 				 * udhcpc 只跑在有线 netdev 上，纯无线场景拿不到地址）。网线插着时
 				 * wan 仍是备用上行（同 zone 双 DHCP，wwan metric=20 优先级靠后）。 */

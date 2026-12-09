@@ -69,9 +69,9 @@ return view.extend({
 		/* wz-i：向导页输入框/下拉框统一尺寸（宽高一致、左缘对齐，见 cascade.css） */
 		const connMode = E('select', { id: 'wz-proto', 'class': 'wz-i' }, [
 			E('option', { value: 'wire' }, [T('有线联网', 'Wired')]),
-			E('option', { value: 'relay' }, [T('万能中继', 'Universal Repeater')])
+			E('option', { value: 'wisp' }, [T('万能中继', 'Universal Repeater')])
 		]);
-		connMode.value = (oldProto == 'wisp') ? 'relay' : 'wire';
+		connMode.value = (oldProto == 'wisp') ? 'wisp' : 'wire';
 
 		/* 二级下拉（仅有线）：自动获取 / 宽带拨号 / 手动指定 */
 		const wireProto = E('select', { id: 'wz-wire-proto', 'class': 'wz-i' }, [
@@ -79,7 +79,16 @@ return view.extend({
 			E('option', { value: 'pppoe' }, [T('宽带拨号（PPPoE）', 'PPPoE dial-up')]),
 			E('option', { value: 'static' }, [T('手动指定（Static）', 'Manual (Static IP)')])
 		]);
-		wireProto.value = (oldProto == 'wisp') ? 'dhcp' : oldProto;
+		wireProto.value = (oldProto == 'wisp') ? 'r-dhcp' : oldProto;
+		/* 万能中继回显：wwan/lan proto=static → relayProto=static + 地址回填（r-dhcp/r-static 供 sync 显示用） */
+		const wwanSec = (uci.get('network', 'wwan') || {});
+		if (oldProto == 'wisp' && wwanSec.proto == 'static') {
+			relayProto.value = 'static'; syncRelayProto();
+			const el = (id, v) => { const n = document.getElementById(id); if (n && v) n.value = v; };
+			el('wz-rl-ip', wwanSec.ipaddr); el('wz-rl-mask', wwanSec.netmask);
+			el('wz-rl-gw', wwanSec.gateway);
+			el('wz-rl-dns', Array.isArray(wwanSec.dns) ? wwanSec.dns[0] : (wwanSec.dns || ''));
+		}
 
 		const fld = (id, label, value, type) =>
 			E('div', { 'class': 'wz-f' }, [
@@ -176,13 +185,40 @@ return view.extend({
 		const prev = wispSsid.value;
 		wispSsid.innerHTML = '';
 		wispSsid.appendChild(E('option', { value: '' }, [T('（扫描中…）', '(scanning…)')]));
-		return L.resolveDefault(callWispScan(radio), { results: [] }).then(res => {
+		return L.resolveDefault(callWispScan(radio), null).then(res => {
+			if (res == null) {
+				/* rpc 失败（ACL/超时/驱动忙）：不再静默吞掉，明确提示（20261212 用户报「点扫描没反应」） */
+				wispSsid.innerHTML = '';
+				wispSsid.appendChild(E('option', { value: '' }, [T('（扫描失败，请重试或换频段）', '(scan failed, retry or switch band)')]));
+				return;
+			}
 			const list = Array.isArray(res) ? res : (res && res.results) || [];
 			fillSsidOptions(list, radio, prev);
+		}).catch(() => {
+			wispSsid.innerHTML = '';
+			wispSsid.appendChild(E('option', { value: '' }, [T('（扫描失败，请重试或换频段）', '(scan failed, retry or switch band)')]));
 		});
 	};
 
+	/* 万能中继联网方式（20261212 用户定案：仅「自动获取/手动指定」两项）+ 手动地址组 */
+	const relayProto = E('select', { id: 'wz-rl-proto', 'class': 'wz-i' }, [
+		E('option', { value: 'dhcp' }, [T('自动获取（DHCP）', 'Automatic (DHCP)')]),
+		E('option', { value: 'static' }, [T('手动指定（Static）', 'Manual (Static IP)')])
+	]);
+	relayProto.value = 'dhcp';
+	const relayAddr = E('div', { 'class': 'wz-grp', id: 'wz-rl-addr' }, [
+		fld('wz-rl-ip', T('IP 地址', 'IPv4 address'), ''),
+		fld('wz-rl-mask', T('子网掩码', 'Subnet mask'), '255.255.255.0'),
+		fld('wz-rl-gw', T('网关', 'Gateway'), ''),
+		fld('wz-rl-dns', T('主 DNS 服务器', 'Primary DNS'), '')
+	]);
+	const syncRelayProto = () => { relayAddr.style.display = (relayProto.value == 'static') ? '' : 'none'; };
+	relayProto.addEventListener('change', syncRelayProto);
+	syncRelayProto();
+
 	const wisp = E('div', { 'class': 'wz-grp' }, [
+		E('div', { 'class': 'wz-f' }, [E('label', { 'for': 'wz-rl-proto' }, [T('联网方式', 'Connection method')]), relayProto]),
+		relayAddr,
 		E('div', { 'class': 'wz-f' }, [E('label', { 'for': 'wz-wisp-radio' }, [T('中继频段', 'Relay band')]), wispRadio]),
 		E('div', { 'class': 'wz-f' }, [
 			E('label', { 'for': 'wz-wisp-ssid' }, [T('上级 Wi‑Fi 名称', 'Upstream SSID')]),
@@ -223,8 +259,9 @@ return view.extend({
 
 		/* ---- 显示切换：一级选有线 → 二级联网方式 + 对应字段；选中继 → 中继配置 ---- */
 		const sync = () => {
-			const relay = connMode.value == 'relay';
-			const p = wireProto.value;
+			const relay = connMode.value != 'wire';   /* wisp=万能中继，走中继 UI */
+			let p = wireProto.value;
+			if (p[0] == 'r') p = p.slice(2);          /* r-dhcp/r-static → dhcp/static（中继侧口径） */
 			wireRow.style.display = relay ? 'none' : '';
 			pp.style.display = (!relay && p == 'pppoe') ? '' : 'none';
 			st.style.display = (!relay && p == 'static') ? '' : 'none';
@@ -260,6 +297,7 @@ return view.extend({
 
 	/* 8 秒后回报：wan 与 wwan 双状态（wire 模式下 wwan 不存在属正常） */
 	_report(box, mode) {
+			if (mode == 'relay') mode = 'wisp';  /* 兼容旧调用 */
 		return new Promise(res => setTimeout(res, 8000)).then(() =>
 			Promise.all([
 				L.resolveDefault(callWanStatus(), {}),
@@ -268,7 +306,7 @@ return view.extend({
 				const wanUp = s && (s.up || (s['ipv4-address'] || []).length);
 				const wwUp = r && (r.up || (r['ipv4-address'] || []).length);
 				let msg;
-				if (mode == 'relay') {
+				if (mode == 'wisp') {
 					msg = wwUp
 						? (wanUp ? T('中继已连通（有线 + 中继多WAN 同时在线）', 'Relay is up (wired + relay multi-WAN both online)')
 						         : T('中继已连通', 'Relay is up'))
@@ -288,11 +326,12 @@ return view.extend({
 		const ctx = this._ctx;
 
 		/* ---- 一级选中继：走中继专用链路（不动 wan 的 proto） ---- */
-		if (ctx.connMode.value == 'relay')
+		if (ctx.connMode.value != 'wire')
 			return this._applyRelay();
 
 		/* ---- 有线：按二级联网方式写 wan，同时关闭中继 ---- */
-		const proto = ctx.wireProto.value;
+		let proto = ctx.wireProto.value;
+		if (proto[0] == 'r') proto = proto.slice(2);   /* r-dhcp/r-static → dhcp/static（有线侧口径） */
 
 		const wanSet = {}, wanDel = [];
 		wanSet.proto = proto;
@@ -371,10 +410,24 @@ return view.extend({
 		const keyEl = document.getElementById('wz-wisp-key');
 		const key = keyEl.disabled ? '' : keyEl.value;   /* 开放网禁用时强制无密码 */
 
-		return uci.load(['network', 'wireless']).then(() => {
+		return uci.load(['network', 'wireless', 'bingo']).then(() => {
 			const ifaces = uci.sections('wireless', 'wifi-iface') || [];
-			/* 已有名为 wwan 的 STA 段就复用；否则新建固定名 wwan */
-			let sta = ifaces.find(s => s['.name'] == 'wwan') || null;
+			/* STA 具名段统一 wisp_sta（20261212 定案：万能中继=wisp_sta，与工作模式页同段互认）；
+			 * 旧 'wwan' 无线段为遗留，迁移后删除 */
+			let sta = ifaces.find(s => s['.name'] == 'wisp_sta')
+				|| ifaces.find(s => s['.name'] == 'wwan') || null;
+			/* legacy 'wwan' 无线段迁移为 wisp_sta（统一段名；20261212 定案） */
+			const legacy = ifaces.find(s => s['.name'] == 'wwan');
+			if (legacy && legacy != sta) {
+				if (!uci.get('wireless', 'wisp_sta')) uci.add('wireless', 'wifi-iface', 'wisp_sta');
+				for (const k of [ 'device', 'mode', 'network', 'ssid', 'encryption', 'key', 'disabled' ])
+					if (legacy[k] != null && legacy[k] !== '') uci.set('wireless', 'wisp_sta', k, legacy[k]);
+				uci.remove('wireless', 'wwan');
+				sta = uci.get('wireless', 'wisp_sta');
+			}
+			if (sta && sta['.name'] != 'wisp_sta') {
+				/* 极少见：复用段既不是 wisp_sta 也不是 wwan —— 原样使用（不破坏用户手配段） */
+			}
 
 			/* 校验 1：没有 SSID 且没有任何既有 STA 时无从连接 */
 			if (!ssid && !sta) {
@@ -399,13 +452,31 @@ return view.extend({
 			 * wan 不改 proto，仅补 metric '10' 保证路由优先级。 */
 			if (!uci.get('network', 'wwan'))
 				uci.add('network', 'interface', 'wwan');   /* uci.add 第三参即段名 */
-			uci.set('network', 'wwan', 'proto', 'dhcp');
+			/* 联网方式：自动获取=dhcp；手动指定=static（IP/掩码/网关/DNS）——20261212 定案 */
+			const rp = document.getElementById('wz-rl-proto');
+			if (rp && rp.value == 'static') {
+				const rip = document.getElementById('wz-rl-ip').value.trim();
+				if (!rip) { td.toast(T('手动指定时请填写 IP 地址', 'Enter the IPv4 address for manual mode')); return; }
+				uci.set('network', 'wwan', 'proto', 'static');
+				uci.set('network', 'wwan', 'ipaddr', rip);
+				uci.set('network', 'wwan', 'netmask', document.getElementById('wz-rl-mask').value.trim() || '255.255.255.0');
+				const rgw = document.getElementById('wz-rl-gw').value.trim();
+				if (rgw) uci.set('network', 'wwan', 'gateway', rgw);
+				const rdns = document.getElementById('wz-rl-dns').value.trim();
+				if (rdns) uci.set('network', 'wwan', 'dns', rdns);
+			} else {
+				uci.set('network', 'wwan', 'proto', 'dhcp');
+				uci.unset('network', 'wwan', 'ipaddr');
+				uci.unset('network', 'wwan', 'netmask');
+				uci.unset('network', 'wwan', 'gateway');
+				uci.unset('network', 'wwan', 'dns');
+			}
 			uci.set('network', 'wwan', 'metric', '20');
 			uci.set('network', 'wan', 'metric', '10');
 
-			/* 没有可复用的 STA 段就新建固定名 wwan */
+			/* 没有可复用的 STA 段就新建固定名 wisp_sta（20261212 定案） */
 			if (!sta) {
-				const sid = uci.add('wireless', 'wifi-iface', 'wwan');
+				const sid = uci.add('wireless', 'wifi-iface', 'wisp_sta');
 				sta = { '.name': sid };
 			}
 
@@ -447,7 +518,8 @@ return view.extend({
 				box.innerHTML = '<div class="alert-message info"><h4>' +
 					esc(T('已保存，正在应用…', 'Saved, applying…')) +
 					'</h4><p>' + esc(T('中继已生效，正在连接上级 Wi‑Fi。', 'Relay applied — connecting to the upstream Wi‑Fi.')) + '</p></div>';
-				return this._report(box, 'relay');
+				uci.set('bingo', 'mode', 'cur', 'wisp');  /* 向导=万能中继，写入模式记忆与工作模式页互认 */
+				return this._report(box, 'wisp');
 			}).catch(e => {
 				td.toast(T('应用失败：', 'Apply failed: ') + (e && e.message ? e.message : e));
 			});

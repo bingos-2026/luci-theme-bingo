@@ -68,7 +68,9 @@ return view.extend({
 				|| detectMode({ 'wan': uci.get('network', 'wan'), '@device[0]': uci.get('network', '@device[0]') }, null);
 			const lan = uci.get('network', 'lan') || {};
 			const wan = uci.get('network', 'wan') || {};
-			const sta = uci.get('wireless', 'mode_sta') || {};
+			/* STA 段按模式拆分（20261212 定案）：wds_sta=桥入 lan，wisp_sta=独占 wwan */
+			const staSec = (mode == 'relay') ? 'wds_sta' : 'wisp_sta';
+			const sta = uci.get('wireless', staSec) || uci.get('wireless', 'mode_sta') || {};
 			const curDns = Array.isArray(wan.dns) ? wan.dns : (wan.dns ? [ wan.dns ] : []);
 			return {
 				mode: mode,
@@ -156,9 +158,37 @@ return view.extend({
 			pp, st, dnsRow, dnsManual
 		]);
 
-		/* ---- AP 模式：LAN IP / 掩码 / 网关（DHCP 服务恒关，由上级分配） ---- */
+		/* ---- 中继/放大 STA 控件（r110 改造中误删，r112 恢复；id 前缀 md-*） ---- */
+		const band = E('select', { id: 'md-band', 'class': 'net-i' }, [
+			E('option', { value: 'radio0' }, [T('2.4G', '2.4 GHz')]),
+			E('option', { value: 'radio1' }, [T('5G', '5 GHz')])
+		]);
+		band.value = data.staBand;
+
+		const ssidMode = E('select', { id: 'md-ssid-mode', 'class': 'net-i' }, [
+			E('option', { value: 'scan' }, [T('扫描选择', 'Pick from scan')]),
+			E('option', { value: 'manual' }, [T('手动输入', 'Enter manually')])
+		]);
+		const ssidSel = E('select', { id: 'md-ssid', 'class': 'net-i' });
+		const ssidManual = E('input', { id: 'md-ssid-manual', 'class': 'net-i', type: 'text',
+			value: data.sta.ssid || '', placeholder: T('上级 Wi-Fi 名称（手动填写）', 'Upstream SSID (manual)') });
+		const pass = E('input', { id: 'md-pass', 'class': 'net-i', type: 'password', value: data.sta.key || '' });
+		td.pwdEye(pass);
+
+		const scanBtn = E('button', { 'class': 'btn', 'type': 'button' }, [T('重新扫描', 'Rescan')]);
+		const scanState = E('span', { 'class': 'md-hint', id: 'md-scan-state' });
+
+		/* ---- AP 模式：本机地址自动获取/手动指定（20261212 用户定案：AP 也支持 DHCP）----
+		 * 自动获取：lan 走 proto dhcp，地址由上级路由分配（DHCP 服务仍关，客户端由上级分配）；
+		 * 手动指定：lan 保持静态 IP/掩码/网关/DNS。 */
 		const lan = data.lan;
-		const apCfg = E('div', { 'class': 'md-cfg', 'id': 'md-cfg-ap' }, [
+		const apMode = E('select', { id: 'md-ap-mode', 'class': 'net-i' }, [
+			E('option', { value: 'auto' }, [T('自动获取（DHCP）', 'Automatic (DHCP)')]),
+			E('option', { value: 'static' }, [T('手动指定（Static）', 'Manual (Static IP)')])
+		]);
+		/* 回显：lan.proto==dhcp → auto；否则 static（默认 static，保持旧口径 192.168.1.1） */
+		apMode.value = (lan.proto == 'dhcp') ? 'auto' : 'static';
+		const apAddr = E('div', { 'class': 'net-grp', id: 'md-ap-addr' }, [
 			fld('md-ap-ip', T('本机 IP 地址', 'Device IPv4 address'), lan.ipaddr || '192.168.1.1'),
 			fld('md-ap-mask', T('子网掩码', 'Subnet mask'), lan.netmask || '255.255.255.0'),
 			fld('md-ap-gw', T('网关', 'Gateway'), lan.gateway),
@@ -167,48 +197,43 @@ return view.extend({
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-dns2' }, [T('次 DNS 服务器', 'Secondary DNS')]),
 				E('input', { id: 'md-ap-dns2', 'class': 'net-i', type: 'text', value: (Array.isArray(lan.dns) ? lan.dns[1] : ''), placeholder: T('如 114.114.114.114', 'e.g. 114.114.114.114') })])
 		]);
+		const syncApMode = () => { apAddr.style.display = (apMode.value == 'static') ? '' : 'none'; };
+		apMode.addEventListener('change', syncApMode);
+		syncApMode();
 
-		/* ---- 中继/放大共用：频段 + 扫描选 SSID + 密码 ---- */
-		const band = E('select', { id: 'md-band', 'class': 'net-i' }, [
-			E('option', { value: 'radio0' }, [T('2.4G', '2.4 GHz')]),
-			E('option', { value: 'radio1' }, [T('5G', '5 GHz')])
+		const apCfg = E('div', { 'class': 'md-cfg', 'id': 'md-cfg-ap' }, [
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-mode' }, [T('本机地址', 'Device address')]), apMode]),
+			apAddr
 		]);
-		band.value = data.staBand;
 
-		const ssidSel = E('select', { id: 'md-ssid', 'class': 'net-i' });
-		const ssidManual = E('input', { id: 'md-ssid-manual', 'class': 'net-i', type: 'text',
-			value: data.sta.ssid || '', placeholder: T('上级 Wi-Fi 名称（手动填写）', 'Upstream SSID (manual)') });
-		const ssidMode = E('select', { id: 'md-ssid-mode', 'class': 'net-i' }, [
-			E('option', { value: 'scan' }, [T('扫描选择', 'Pick from scan')]),
-			E('option', { value: 'manual' }, [T('手动输入', 'Enter manually')])
-		]);
-		const pass = E('input', { id: 'md-pass', 'class': 'net-i', type: 'password',
-			value: data.sta.key || '' });
-		td.pwdEye(pass);
-
-		const scanBtn = E('button', { 'class': 'btn', 'type': 'button' }, [T('重新扫描', 'Rescan')]);
-		const scanState = E('span', { 'class': 'md-hint', id: 'md-scan-state' });
-
-		/* 接口地址：自动获取（DHCP）/ 手动指定 —— 中继落在 LAN 接口，放大落在 WAN 接口 */
-		const ifMode = E('select', { id: 'md-if-mode', 'class': 'net-i' }, [
-			E('option', { value: 'auto' }, [T('自动获取（DHCP）', 'Automatic (DHCP)')]),
-			E('option', { value: 'static' }, [T('手动指定（Static）', 'Manual (Static IP)')])
-		]);
-		ifMode.value = 'auto';
-		const ifIp = E('input', { id: 'md-if-ip', 'class': 'net-i', type: 'text', placeholder: T('如 192.168.10.88', 'e.g. 192.168.10.88') });
-		const ifMask = E('input', { id: 'md-if-mask', 'class': 'net-i', type: 'text', value: '255.255.255.0' });
-		const ifGw = E('input', { id: 'md-if-gw', 'class': 'net-i', type: 'text', placeholder: T('如 192.168.10.1', 'e.g. 192.168.10.1') });
-		const ifDns1 = E('input', { id: 'md-if-dns1', 'class': 'net-i', type: 'text', placeholder: T('如 223.5.5.5', 'e.g. 223.5.5.5') });
-		const ifDns2 = E('input', { id: 'md-if-dns2', 'class': 'net-i', type: 'text', placeholder: T('如 114.114.114.114', 'e.g. 114.114.114.114') });
-		const ifFields = E('div', { 'class': 'net-grp', id: 'md-if-fields' }, [
-			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-if-ip' }, [T('IP 地址', 'IPv4 address')]), ifIp]),
-			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-if-mask' }, [T('子网掩码', 'Subnet mask')]), ifMask]),
-			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-if-gw' }, [T('网关', 'Gateway')]), ifGw]),
-			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-if-dns1' }, [T('主 DNS 服务器', 'Primary DNS')]), ifDns1]),
-			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-if-dns2' }, [T('次 DNS 服务器', 'Secondary DNS')]), ifDns2])
-		]);
-		const syncIfMode = () => { ifFields.style.display = (ifMode.value == 'static') ? '' : 'none'; };
-		ifMode.addEventListener('change', syncIfMode);
+		/* 接口地址：按模式拆成两组专属控件（20261212 用户定案：四种模式配置不要混淆）——
+		 *  WDS 中继=「桥接口地址」（本机 LAN 桥入上级）；
+		 *  万能中继=「WAN 口地址」（STA 独占 wwan 作 WAN 上联）。 */
+		const mkIf = (id, labelZh, labelEn) => {
+			const mode = E('select', { id: id + '-mode', 'class': 'net-i' }, [
+				E('option', { value: 'auto' }, [T('自动获取（DHCP）', 'Automatic (DHCP)')]),
+				E('option', { value: 'static' }, [T('手动指定（Static）', 'Manual (Static IP)')])
+			]);
+			mode.value = 'auto';
+			const ip = E('input', { id: id + '-ip', 'class': 'net-i', type: 'text', placeholder: T('如 192.168.10.88', 'e.g. 192.168.10.88') });
+			const mask = E('input', { id: id + '-mask', 'class': 'net-i', type: 'text', value: '255.255.255.0' });
+			const gw = E('input', { id: id + '-gw', 'class': 'net-i', type: 'text', placeholder: T('如 192.168.10.1', 'e.g. 192.168.10.1') });
+			const dns1 = E('input', { id: id + '-dns1', 'class': 'net-i', type: 'text', placeholder: T('如 223.5.5.5', 'e.g. 223.5.5.5') });
+			const dns2 = E('input', { id: id + '-dns2', 'class': 'net-i', type: 'text', placeholder: T('如 114.114.114.114', 'e.g. 114.114.114.114') });
+			const fields = E('div', { 'class': 'net-grp', id: id + '-fields' }, [
+				E('div', { 'class': 'net-f' }, [E('label', { 'for': id + '-ip' }, [T('IP 地址', 'IPv4 address')]), ip]),
+				E('div', { 'class': 'net-f' }, [E('label', { 'for': id + '-mask' }, [T('子网掩码', 'Subnet mask')]), mask]),
+				E('div', { 'class': 'net-f' }, [E('label', { 'for': id + '-gw' }, [T('网关', 'Gateway')]), gw]),
+				E('div', { 'class': 'net-f' }, [E('label', { 'for': id + '-dns1' }, [T('主 DNS 服务器', 'Primary DNS')]), dns1]),
+				E('div', { 'class': 'net-f' }, [E('label', { 'for': id + '-dns2' }, [T('次 DNS 服务器', 'Secondary DNS')]), dns2])
+			]);
+			const sync = () => { fields.style.display = (mode.value == 'static') ? '' : 'none'; };
+			mode.addEventListener('change', sync);
+			const row = E('div', { 'class': 'net-f' }, [E('label', { 'for': id + '-mode' }, [T(labelZh, labelEn)]), mode]);
+			return { mode, ip, mask, gw, dns1, dns2, fields, row, sync };
+		};
+		const relayIf = mkIf('md-relay', '桥接口地址（本机加入上级网络）', 'Bridge address (device joins upstream network)');
+		const wispIf  = mkIf('md-wisp',  'WAN 口地址（无线作为 WAN 上联）', 'WAN address (wireless link as WAN)');
 
 		/* 页面唯一注（一页一注）：全部参数说明合并，随工作模式切换内容 */
 		const pageNote = E('p', { 'class': 'md-note', id: 'md-page-note' });
@@ -246,33 +271,31 @@ return view.extend({
 			scanRow,
 			manualRow,
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-pass' }, [T('Wi-Fi 密码', 'Wi-Fi password')]), pass]),
-			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-if-mode' }, [T('接口地址', 'Interface address')]), ifMode]),
-			ifFields
 		];
-		const relayCfg = E('div', { 'class': 'md-cfg', 'id': 'md-cfg-relay' }, []);
-		const wispCfg = E('div', { 'class': 'md-cfg', 'id': 'md-cfg-wisp' }, []);
+		const relayCfg = E('div', { 'class': 'md-cfg', 'id': 'md-cfg-relay' }, [relayIf.row, relayIf.fields]);
+		const wispCfg = E('div', { 'class': 'md-cfg', 'id': 'md-cfg-wisp' }, [wispIf.row, wispIf.fields]);
 		const sharedNote = null; /* 已并入页面级 pageNote（一页一注），保留变量名避免残留引用 */
 		/* 按当前选中模式把控件挪进对应容器（节点复用，不重建）；
-		 * 接口地址字段按模式回填：中继=LAN 接口现状，放大=WAN 接口现状 */
-		const fillIf = (sec, proto) => {
+		 * 接口地址字段按模式回填：中继=LAN 接口现状，放大=WWAN/WAN 接口现状 */
+		const fillIf = (ctl, sec) => {
 			const s_dns = Array.isArray(sec.dns) ? sec.dns : (sec.dns ? [ sec.dns ] : []);
-			ifMode.value = 'auto';   /* 接口地址默认恒为自动获取，手动指定需用户自行选择 */
-			ifIp.value = sec.ipaddr || '';
-			ifMask.value = sec.netmask || '255.255.255.0';
-			ifGw.value = sec.gateway || '';
-			ifDns1.value = s_dns[0] || '';
-			ifDns2.value = s_dns[1] || '';
-			syncIfMode();
+			ctl.mode.value = 'auto';   /* 接口地址默认恒为自动获取，手动指定需用户自行选择 */
+			ctl.ip.value = sec.ipaddr || '';
+			ctl.mask.value = sec.netmask || '255.255.255.0';
+			ctl.gw.value = sec.gateway || '';
+			ctl.dns1.value = s_dns[0] || '';
+			ctl.dns2.value = s_dns[1] || '';
+			ctl.sync();
 		};
 		const moveShared = () => {
 			const dst = (self._curMode == 'wisp') ? wispCfg : relayCfg;
 			sharedBits.forEach(n => dst.appendChild(n));
 			if (self._curMode == 'wisp') {
 				wispNote();
-				fillIf(data.wan, data.wan.proto || 'dhcp');
+				fillIf(wispIf, data.wan);
 			} else {
 				relayNote();
-				fillIf(data.lan, data.lan.proto || 'static');
+				fillIf(relayIf, data.lan);
 			}
 		};
 
@@ -387,34 +410,46 @@ return view.extend({
 			dhcpSet.ra_slaac = '1';
 		};
 
-		/* STA 具名段写入；密码留空时：SSID 未变=保持现有 key，变了/新建=开放网 */
-		const sta = uci.get('wireless', 'mode_sta');
+		/* STA 具名段写入；密码留空时：SSID 未变=保持现有 key，变了/新建=开放网。
+		 * 段名按模式拆分（20261212 定案）：relay=wds_sta、wisp=wisp_sta；旧 mode_sta 迁移后弃用。 */
+		const curSta = (mode == 'relay') ? 'wds_sta' : 'wisp_sta';
+		/* 迁移旧 mode_sta：内容搬到目标段后删除，避免双 STA 并存 */
+		const oldSta = uci.get('wireless', 'mode_sta');
+		if (oldSta && !uci.get('wireless', curSta)) {
+			uci.add('wireless', 'wifi-iface', curSta);
+			for (const k of [ 'device', 'mode', 'network', 'ssid', 'encryption', 'key', 'disabled', 'wds' ])
+				if (oldSta[k] != null && oldSta[k] !== '') uci.set('wireless', curSta, k, oldSta[k]);
+		}
+		if (oldSta) uci.remove('wireless', 'mode_sta');
+		const sta = uci.get('wireless', curSta);
 		const staWrite = (network, on) => {
-			if (!sta) uci.add('wireless', 'wifi-iface', 'mode_sta');
-			uci.set('wireless', 'mode_sta', 'device', ctx.band.value);
-			uci.set('wireless', 'mode_sta', 'mode', 'sta');
-			uci.set('wireless', 'mode_sta', 'network', network);
-			uci.set('wireless', 'mode_sta', 'disabled', on ? '0' : '1');
+			if (!sta) uci.add('wireless', 'wifi-iface', curSta);
+			uci.set('wireless', curSta, 'device', ctx.band.value);
+			uci.set('wireless', curSta, 'mode', 'sta');
+			uci.set('wireless', curSta, 'network', network);
+			uci.set('wireless', curSta, 'disabled', on ? '0' : '1');
 			const manual = ctx.ssidMode.value == 'manual';
 			const ssidEl = document.getElementById(manual ? 'md-ssid-manual' : 'md-ssid');
 			const ssid = (ssidEl && ssidEl.value || '').trim();
 			if (!ssid) { td.toast(T('请选择或填写上级 Wi-Fi 名称', 'Pick or enter the upstream SSID')); return false; }
-			uci.set('wireless', 'mode_sta', 'ssid', ssid);
+			uci.set('wireless', curSta, 'ssid', ssid);
 			const key = ctx.pass.value;
 			if (key) {
-				uci.set('wireless', 'mode_sta', 'encryption', 'psk2');
-				uci.set('wireless', 'mode_sta', 'key', key);
+				uci.set('wireless', curSta, 'encryption', 'psk2');
+				uci.set('wireless', curSta, 'key', key);
 			} else if (ssid != ctx.initialSsid) {
 				/* 切了 SSID 又留空 = 上级是开放网：必须同时清加密与 key */
-				uci.set('wireless', 'mode_sta', 'encryption', 'none');
-				uci.unset('wireless', 'mode_sta', 'key');
+				uci.set('wireless', curSta, 'encryption', 'none');
+				uci.unset('wireless', curSta, 'key');
 			}
 			return true;
 		};
 		const staOff = () => {
-			if (uci.get('wireless', 'mode_sta')) {
-				uci.set('wireless', 'mode_sta', 'disabled', '1');
-				uci.unset('wireless', 'mode_sta', 'wds');   /* 真桥 WDS 标志回收 */
+			for (const n of [ 'wds_sta', 'wisp_sta', 'mode_sta' ]) {
+				if (uci.get('wireless', n)) {
+					uci.set('wireless', n, 'disabled', '1');
+					uci.unset('wireless', n, 'wds');   /* 真桥 WDS 标志回收 */
+				}
 			}
 		};
 		/* 独立 wwan/relay_bridge 辅助（与 relay.js 同口径，20261208 定稿） */
@@ -485,18 +520,24 @@ return view.extend({
 			for (const o of wDel) uci.unset('network', 'wan', o);
 		}
 		else if (mode == 'ap') {
-			const ip = document.getElementById('md-ap-ip').value.trim();
-			if (!ip) { td.toast(T('请填写本机 IP 地址', 'Please enter the device IP')); return; }
 			ports([ 'lan1', 'lan2', 'wan' ]);
 			wanOn('wan', false); wanOn('wan6', false);
-			lanSet.proto = 'static';
-			lanSet.ipaddr = ip;
-			lanSet.netmask = document.getElementById('md-ap-mask').value.trim() || '255.255.255.0';
-			const gw = document.getElementById('md-ap-gw').value.trim();
-			if (gw) lanSet.gateway = gw; else lanDel.push('gateway');
-			const a1 = document.getElementById('md-ap-dns1').value.trim();
-			const a2 = document.getElementById('md-ap-dns2').value.trim();
-			if (a1 || a2) lanSet.dns = [a1, a2].filter(v => v); else lanDel.push('dns');
+			if (document.getElementById('md-ap-mode').value == 'auto') {
+				/* 自动获取：lan 走 DHCP，地址由上级路由分配（清静态字段，切回时 router 分支会重写） */
+				lanSet.proto = 'dhcp';
+				lanDel.push('ipaddr', 'netmask', 'gateway', 'dns');
+			} else {
+				const ip = document.getElementById('md-ap-ip').value.trim();
+				if (!ip) { td.toast(T('请填写本机 IP 地址', 'Please enter the device IP')); return; }
+				lanSet.proto = 'static';
+				lanSet.ipaddr = ip;
+				lanSet.netmask = document.getElementById('md-ap-mask').value.trim() || '255.255.255.0';
+				const gw = document.getElementById('md-ap-gw').value.trim();
+				if (gw) lanSet.gateway = gw; else lanDel.push('gateway');
+				const a1 = document.getElementById('md-ap-dns1').value.trim();
+				const a2 = document.getElementById('md-ap-dns2').value.trim();
+				if (a1 || a2) lanSet.dns = [a1, a2].filter(v => v); else lanDel.push('dns');
+			}
 			/* AP 模式 DHCP 服务恒关，客户端地址由上级路由分配 */
 			dhcpSet.ignore = '1';
 			dhcpSet.ra = 'server'; dhcpSet.ra_slaac = '1';
@@ -507,22 +548,22 @@ return view.extend({
 			/* WDS 中继：WDS 四地址真桥（20261208 用户定案，与 relay.js 同口径）。
 			 * STA 带 wds=1 桥入 br-lan（上级 AP 需支持 WDS），lan 向上级取一个地址。 */
 			if (!staWrite('lan', true)) return;
-			uci.set('wireless', 'mode_sta', 'wds', '1');
+			uci.set('wireless', curSta, 'wds', '1');
 			dropRelayBridge();
 			dropAuxIfaces();
 			ports([ 'lan1', 'lan2' ]);
 			wanOn('wan', false); wanOn('wan6', false);
-			if (document.getElementById('md-if-mode').value == 'static') {
+			if (document.getElementById('md-relay-mode').value == 'static') {
 				/* 手动指定：桥接口（LAN）静态地址 */
-				const ip = document.getElementById('md-if-ip').value.trim();
+				const ip = document.getElementById('md-relay-ip').value.trim();
 				if (!ip) { td.toast(T('请填写桥接口 IP 地址', 'Please enter the bridge interface IP')); return; }
 				lanSet.proto = 'static';
 				lanSet.ipaddr = ip;
-				lanSet.netmask = document.getElementById('md-if-mask').value.trim() || '255.255.255.0';
-				const gw = document.getElementById('md-if-gw').value.trim();
+				lanSet.netmask = document.getElementById('md-relay-mask').value.trim() || '255.255.255.0';
+				const gw = document.getElementById('md-relay-gw').value.trim();
 				if (gw) lanSet.gateway = gw; else lanDel.push('gateway');
-				const r1 = document.getElementById('md-if-dns1').value.trim();
-				const r2 = document.getElementById('md-if-dns2').value.trim();
+				const r1 = document.getElementById('md-relay-dns1').value.trim();
+				const r2 = document.getElementById('md-relay-dns2').value.trim();
 				if (r1 || r2) lanSet.dns = [r1, r2].filter(v => v); else lanDel.push('dns');
 			} else {
 				/* 自动获取：LAN 改 DHCP（静态字段保留在 uci，切回路由/AP 即恢复） */
@@ -540,17 +581,17 @@ return view.extend({
 			ports([ 'lan1', 'lan2' ]);
 			/* 有线 WAN 保留兜底（wan metric 10 优先，wwan metric 20 随后） */
 			wanOn('wan', true); wanOn('wan6', true);
-			if (document.getElementById('md-if-mode').value == 'static') {
+			if (document.getElementById('md-wisp-mode').value == 'static') {
 				/* 手动指定：中继接口（wwan）静态地址 */
-				const ip = document.getElementById('md-if-ip').value.trim();
-				const gw = document.getElementById('md-if-gw').value.trim();
+				const ip = document.getElementById('md-wisp-ip').value.trim();
+				const gw = document.getElementById('md-wisp-gw').value.trim();
 				if (!ip || !gw) { td.toast(T('请填写 IP 地址和网关', 'Please enter the IPv4 address and gateway')); return; }
 				uci.set('network', 'wwan', 'proto', 'static');
 				uci.set('network', 'wwan', 'ipaddr', ip);
-				uci.set('network', 'wwan', 'netmask', document.getElementById('md-if-mask').value.trim() || '255.255.255.0');
+				uci.set('network', 'wwan', 'netmask', document.getElementById('md-wisp-mask').value.trim() || '255.255.255.0');
 				uci.set('network', 'wwan', 'gateway', gw);
-				const w1 = document.getElementById('md-if-dns1').value.trim();
-				const w2 = document.getElementById('md-if-dns2').value.trim();
+				const w1 = document.getElementById('md-wisp-dns1').value.trim();
+				const w2 = document.getElementById('md-wisp-dns2').value.trim();
 				if (w1 || w2) uci.set('network', 'wwan', 'dns', [w1, w2].filter(v => v));
 				else uci.unset('network', 'wwan', 'dns');
 			} else {
