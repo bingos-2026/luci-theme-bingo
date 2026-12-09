@@ -8,7 +8,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-theme-bingo
 PKG_VERSION:=1.0.21
-PKG_RELEASE:=115
+PKG_RELEASE:=118
 
 LUCI_TITLE:=Bingo — an elegant, lightweight LuCI theme
 LUCI_DESCRIPTION:=A calm, card based LuCI theme with five palettes, light/dark mode, \
@@ -33,14 +33,18 @@ endef
 define Package/luci-theme-bingo/postinst
 #!/bin/sh
 # ipk 装包会丢 root/ 下脚本的执行位：init.d 脚本不可执行则开机服务全不启动
-# （保活定时不会注册——出厂固件级故障）；libexec/lib/netifd/uci-defaults 同理。
-# glob 不匹配时 chmod 报错被 2>/dev/null 吞掉，不影响其余文件。
-chmod 755 \
-	"$${IPKG_INSTROOT:-}"/usr/libexec/bingo-*.sh \
-	"$${IPKG_INSTROOT:-}"/etc/init.d/bingo-* \
-	"$${IPKG_INSTROOT:-}"/lib/netifd/proto/openvpn.sh \
-	"$${IPKG_INSTROOT:-}"/lib/netifd/openvpn-up.sh \
-	"$${IPKG_INSTROOT:-}"/etc/uci-defaults/*bingo* 2>/dev/null
+# （保活定时不会注册——出厂固件级故障）；libexec/lib/netifd 同理。
+# 注意时序（20261209 归因）：本脚本由 default_postinst 在 uci-defaults
+# 执行并删除之后调用，/etc/uci-defaults/*bingo* 必然无匹配——glob 落空
+# 会让 chmod 退出码为 1（2>/dev/null 只藏报错不藏退出码）→ opkg 报
+# "postinst returned 1"。故此处不再 chmod uci-defaults（首次开机的执行位
+# 兜底由 99-bingo-exec-fix 在 uci-defaults 执行阶段负责），并显式 exit 0。
+[ -n "$${IPKG_INSTROOT}" ] || chmod 755 \
+	/usr/libexec/bingo-*.sh \
+	/etc/init.d/bingo-* \
+	/lib/netifd/proto/openvpn.sh \
+	/lib/netifd/openvpn-up.sh 2>/dev/null
+exit 0
 endef
 
 define Package/luci-theme-bingo/postrm
