@@ -418,7 +418,7 @@ return view.extend({
 	paintSys() {
 		const b = this.s.board || {}, rel = b.release || {};
 		this.set('td-sys-model', b.model || '—');
-		this.set('td-sys-theme', td.BUILD || '—');
+		this.set('td-sys-theme', td.THEME_VER || td.BUILD || '—');
 		this.set('td-sys-ver', rel.description || [ rel.distribution, rel.version ].filter(Boolean).join(' ') || '—');
 		this.paintTime();
 	},
