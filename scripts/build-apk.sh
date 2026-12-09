@@ -69,8 +69,8 @@ ${APK:-apk} mkpkg \
 	--info "arch:noarch" \
 	--info "license:Apache-2.0" \
 	--info "origin:$NAME" \
-	--info "url:https://github.com/itsmaiGe/luci-theme-bingo" \
-	--info "maintainer:itsmaiGe" \
+	--info "url:https://github.com/bingos-2026/luci-theme-bingo" \
+	--info "maintainer:bingos-2026" \
 	--info "depends:libc luci-base" \
 	--script "post-install:$S/post-install" \
 	--script "post-upgrade:$S/post-upgrade" \
