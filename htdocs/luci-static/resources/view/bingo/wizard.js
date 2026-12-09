@@ -216,6 +216,12 @@ return view.extend({
 	relayProto.addEventListener('change', syncRelayProto);
 	syncRelayProto();
 
+	/* 扫描按钮：显式 addEventListener（20261209 修复——E() 的 'click' 键会被静默丢弃，
+	   createHandlerFn 包装从未挂上，按钮点了无反应；写法对齐 relay.js/mode.js 定稿；
+	   必须先于 wisp 组装声明，const TDZ 否则整页 ReferenceError） */
+	const scanBtn = E('button', { 'class': 'btn', 'type': 'button' }, [T('扫描', 'Scan')]);
+	scanBtn.addEventListener('click', scanWisp);
+
 	const wisp = E('div', { 'class': 'wz-grp' }, [
 		E('div', { 'class': 'wz-f' }, [E('label', { 'for': 'wz-rl-proto' }, [T('联网方式', 'Connection method')]), relayProto]),
 		relayAddr,
@@ -223,7 +229,7 @@ return view.extend({
 		E('div', { 'class': 'wz-f' }, [
 			E('label', { 'for': 'wz-wisp-ssid' }, [T('上级 Wi‑Fi 名称', 'Upstream SSID')]),
 			wispSsid,
-			E('button', { 'class': 'btn', 'click': ui.createHandlerFn(scanWisp), 'type': 'button' }, [T('扫描', 'Scan')]),
+			scanBtn,
 			wispSsidManual
 		]),
 		E('div', { 'class': 'wz-f' }, [E('label', { 'for': 'wz-wisp-key' }, [T('Wi‑Fi 密码', 'Password')]), wispKey])
