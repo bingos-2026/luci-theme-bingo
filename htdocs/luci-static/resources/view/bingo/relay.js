@@ -38,7 +38,7 @@ function radios() {
 
 return view.extend({
 	load() {
-		return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo']), null).then(() => {
+		return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo', 'firewall']), null).then(() => {
 			const sta = uci.get('wireless', STA) || {};
 			const on = !!sta['.name'] && sta.disabled != '1';
 			let mode = uci.get('bingo', 'mode', 'cur') || '';
@@ -308,7 +308,7 @@ return view.extend({
 			/* wan zone 里可能残留 wwan 成员（浏览器端 uci 无 @zone[N] 语法，遍历具名段） */
 			uci.sections('firewall', 'zone').forEach(z => {
 				if (z.name != 'wan') return;
-				const nets = uci.get('firewall', z['.name'], 'network') || [];
+				const nets = asList(uci.get('firewall', z['.name'], 'network'));
 				if (nets.indexOf('wwan') > -1)
 					uci.set('firewall', z['.name'], 'network', nets.filter(n => n != 'wwan'));
 			});
@@ -320,7 +320,7 @@ return view.extend({
 			uci.set('network', 'wwan', 'metric', '20');
 			uci.sections('firewall', 'zone').forEach(z => {
 				if (z.name != 'wan') return;
-				const nets = uci.get('firewall', z['.name'], 'network') || [];
+				const nets = asList(uci.get('firewall', z['.name'], 'network'));
 				if (nets.indexOf('wwan') < 0) uci.set('firewall', z['.name'], 'network', nets.concat(['wwan']));
 			});
 		};

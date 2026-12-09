@@ -63,7 +63,7 @@ function detectMode(network, wireless) {
 
 return view.extend({
 	load() {
-		return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo']), null).then(() => {
+		return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo', 'firewall']), null).then(() => {
 			const mode = (uci.get('bingo', 'mode', 'cur') || '')
 				|| detectMode({ 'wan': uci.get('network', 'wan'), '@device[0]': uci.get('network', '@device[0]') }, null);
 			const lan = uci.get('network', 'lan') || {};
@@ -423,7 +423,7 @@ return view.extend({
 			if (uci.get('network', 'relay_bridge')) uci.remove('network', 'relay_bridge');
 			uci.sections('firewall', 'zone').forEach(z => {
 				if (z.name != 'wan') return;
-				const nets = uci.get('firewall', z['.name'], 'network') || [];
+				const nets = asList(uci.get('firewall', z['.name'], 'network'));
 				if (nets.indexOf('wwan') > -1)
 					uci.set('firewall', z['.name'], 'network', nets.filter(n => n != 'wwan'));
 			});
@@ -434,7 +434,7 @@ return view.extend({
 			uci.set('network', 'wwan', 'metric', '20');
 			uci.sections('firewall', 'zone').forEach(z => {
 				if (z.name != 'wan') return;
-				const nets = uci.get('firewall', z['.name'], 'network') || [];
+				const nets = asList(uci.get('firewall', z['.name'], 'network'));
 				if (nets.indexOf('wwan') < 0) uci.set('firewall', z['.name'], 'network', nets.concat(['wwan']));
 			});
 		};
@@ -573,7 +573,7 @@ return view.extend({
 
 		if (!ok) return;
 
-		return uci.load(['network', 'dhcp', 'wireless', 'bingo']).then(() => {
+		return uci.load(['network', 'dhcp', 'wireless', 'bingo', 'firewall']).then(() => {
 			for (const k in lanSet) uci.set('network', 'lan', k, lanSet[k]);
 			for (const o of lanDel) uci.unset('network', 'lan', o);
 			for (const k in dhcpSet) uci.set('dhcp', 'lan', k, dhcpSet[k]);
