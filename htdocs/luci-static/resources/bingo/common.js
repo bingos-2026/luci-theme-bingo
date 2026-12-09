@@ -12,12 +12,12 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261208cf';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261208cg';
 /* 主题打包版本（Bingo_V<yyyyMMddHHMM>）：bingo-pack.sh 打包时 sed 注入、打包后还原为 Bingo_V0 模板 */
 const BUILD = 'Bingo_V0';
 /* 主题版本号 Bingo-V<pkgver>-r<release>：随 PKG_RELEASE bump 同步改（luci.mk 空 Build/Compile
  * 会覆盖 Makefile 注入，故源文件直写，r100 用户定案 Bingo-V1.0.21-rXX 格式总览展示） */
-const THEME_VER = 'Bingo-V1.0.21-r103';
+const THEME_VER = 'Bingo-V1.0.21-r104';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -910,6 +910,9 @@ function ports(up) {
 		const ds = Object.values(devs || {});
 		/* DSA 架构下 CPU 上联口（如 eth0）是 conduit，不是面板网口，要排除（r102） */
 		const conduits = new Set(ds.filter(d => d.conduit).map(d => d.conduit));
+		/* wan 物理口兜底标注（r104）：上行探测没标到、又没入桥（master 空）时固定显示 WAN，
+		 * 否则它会掉进 LAN 编号循环显示成 LAN 3（20261209 用户报障：本机 LAN1/LAN2 + WAN） */
+		ds.forEach(d => { if (d.name == 'wan' && !line.has('wan') && !d.master) line.set('wan', 'WAN'); });
 		return ds.filter(d => /^(ethernet|dsa)$/.test(d.devtype) && !d.wireless
 			&& d.name.indexOf('.') < 0 && !/^(docker|veth|br-)/.test(d.name)
 			&& (d.devtype == 'dsa' || !conduits.has(d.name)))
