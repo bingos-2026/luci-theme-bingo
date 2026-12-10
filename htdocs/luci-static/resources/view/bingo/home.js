@@ -319,7 +319,7 @@ return view.extend({
 
 		if (act == 'relay') {
 			/* 中继活动（有线不通/无线优先形态）：信息区整组展示中继数据 */
-			this.set('td-proto', r.signal != null ? T(`无线中继 · 信号 ${r.signal}%`, `Wi‑Fi uplink · ${r.signal}% signal`) : T('无线中继', 'Wi‑Fi uplink'));
+			this.set('td-proto', r.signal != null ? T(`${r.wds ? 'WDS 中继' : '万能中继'} · 信号 ${r.signal}%`, `${r.wds ? 'WDS bridge' : 'Universal repeater'} · ${r.signal}% signal`) : T(r.wds ? 'WDS 中继' : '万能中继', r.wds ? 'WDS bridge' : 'Universal repeater'));
 			this.set('td-wanip', r.ip || '—');
 			this.set('td-ping', this.s.pingR || '—');
 			this.set('td-dns', r.dns || '—');
@@ -351,7 +351,7 @@ return view.extend({
 		if (this.s.mode == 'sta') {
 			this.set('td-up-title', short);
 			this.set('td-proto', r.up
-				? (r.signal != null ? T(`无线中继 · 信号 ${r.signal}%`, `Wi‑Fi uplink · ${r.signal}% signal`) : T('无线中继', 'Wi‑Fi uplink'))
+				? (r.signal != null ? T(`${r.wds ? 'WDS 中继' : '万能中继'} · 信号 ${r.signal}%`, `${r.wds ? 'WDS bridge' : 'Universal repeater'} · ${r.signal}% signal`) : T(r.wds ? 'WDS 中继' : '万能中继', r.wds ? 'WDS bridge' : 'Universal repeater'))
 				: T('未连接', 'Offline'));
 		}
 	},

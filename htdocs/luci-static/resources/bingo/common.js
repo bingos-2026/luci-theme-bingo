@@ -786,6 +786,7 @@ function uplinks() {
 		const wwIf = list.find(i => i.interface == 'wwan');
 		const wanIf = list.find(i => i.interface == 'wan');
 		const bridgedLan = !!(staSec && nets(staSec).indexOf('lan') > -1);
+		const wdsSta = !!(staSec && staSec.wds == '1');   /* WDS 真桥标记：万能中继（wisp）无 wds */
 		const bindWan = !!(staSec && nets(staSec).indexOf('wan') > -1);
 		const staIface = (() => {
 			if (!staSec) return null;
@@ -799,6 +800,7 @@ function uplinks() {
 		const firstDns = i => ((i && i['dns-server']) || [])[0] || null;
 		const relay = {
 			exists: !!(wwIf || staSec),
+			wds: wdsSta,   /* 总览区分 WDS 中继/万能中继（20261213 用户定案） */
 			/* 连接态：wwan 接口在线，或 STA 已关联（assoclist 非空，sigP 异步回填） */
 			up: !!(wwSt && (wwSt.up || (wwSt['ipv4-address'] || []).length)) || !!(wwIf && wwIf.up),
 			ssid: (staIface && staIface.iwinfo && staIface.iwinfo.ssid) || (staSec && staSec.ssid) || null,
