@@ -29,11 +29,12 @@ return view.extend({
 	},
 
 	parse: function(txt) {
-		var res = { enabled: '1', state: 'off', addrs: DEF_ADDR.slice() };
+		var res = { enabled: '1', state: 'off', led: 'blue', addrs: DEF_ADDR.slice() };
 		(txt || '').split('\n').forEach(function(line) {
 			var m;
 			if ((m = line.match(/^enabled=(\d+)$/))) res.enabled = m[1];
 			else if ((m = line.match(/^state=(\S+)$/))) res.state = m[1];
+			else if ((m = line.match(/^led=(\S+)$/))) res.led = m[1];
 			else if ((m = line.match(/^addr([123])=(\S+)$/))) res.addrs[+m[1] - 1] = m[2];
 		});
 		return res;
@@ -45,7 +46,7 @@ return view.extend({
 		root.appendChild(E('div', { 'class': 'td-head' }, [
 			E('div', {}, [
 				E('h1', { 'class': 'td-serif' }, [T('指示灯', 'LED')]),
-				E('p', { 'class': 'td-sub' }, [T('状态灯自动变色：蓝=网络正常，红=网络异常（检测地址均不通）', 'LED: blue = network OK, red = network FAIL (all probes unreachable)')])
+				E('p', { 'class': 'td-sub' }, [T('状态灯自动变色：绿=网络正常，红=网络异常（检测地址均不通；双色机型为蓝=正常）', 'LED: green = network OK, red = network FAIL (all probes unreachable; blue on two-color models)')])
 			])
 		]));
 
@@ -98,7 +99,7 @@ return view.extend({
 		function paintStatus() {
 			dot.className = 'led-dot' + (data.state == 'ok' ? ' led-ok' : data.state == 'fail' ? ' led-fail' : '');
 			txt.textContent = data.enabled != '1' ? T('已关闭：指示灯熄灭，网络检测停止', 'Off: LED dimmed, probing stopped')
-				: data.state == 'ok' ? T('网络正常（蓝灯）', 'Network OK (blue)')
+				: data.state == 'ok' ? (data.led == 'green' ? T('网络正常（绿灯）', 'Network OK (green)') : T('网络正常（蓝灯）', 'Network OK (blue)'))
 				: data.state == 'fail' ? T('网络异常（红灯）：检测地址均无法连通', 'Network FAIL (red): probes unreachable')
 				: T('检测中…', 'Probing…');
 		}
@@ -130,7 +131,7 @@ return view.extend({
 		poll.add(function() {
 			return readResult().then(function(txt) {
 				/* 只刷新检测状态，不覆盖用户未保存的开关选择与地址输入 */
-				data.state = self.parse(txt).state;
+				var p = self.parse(txt); data.state = p.state; data.led = p.led;
 				paintStatus();
 			});
 		}, 5);
