@@ -185,7 +185,7 @@ return view.extend({
 			T('WDS 中继-本机桥接入上级网络：本机与上级二层互通（WDS 四地址），本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。', 'WDS Bridge - bridges into the upstream network over WDS (4-address): local Wi-Fi names stay unchanged and the built-in DHCP server is off.'),
 			T('LAN 口与无线客户端同桥，电脑直接取上级网段地址。注意：上级 AP 需支持 WDS，不支持的上级会无法通信。', 'The LAN ports, wireless clients and the upstream link share one bridge - computers get upstream addresses directly. Note: the upstream AP must support WDS.'),
 			T('接口地址选「自动」= 本机向上级 DHCP 取管理地址；选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" to let the device take its management address from upstream DHCP, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.'),
-			T('浏览器输入 bingos.setup 即可打开本机管理页（路由/中继等所有状态下均可用）。', "While relaying, open this router's admin page via bingos.setup — no need to know the new address.")
+			T('中继（桥接）模式下 bingos.setup 域名不可用（桥上 DNS 无法重定向），请使用设备 IP（地址栏所示）访问管理页。', 'In bridged relay mode the bingos.setup domain is unavailable (bridged DNS cannot be redirected) - access the admin page via the device IP shown in the address bar.')
 		]);
 		const wispNote = () => noteFill([
 			T('万能中继-无线信号作为 WAN 上联走 NAT，路由 / DHCP / Wi-Fi 功能照常；WAN 口插线时作为备用上行。', 'Universal Repeater - the wireless link becomes the WAN uplink behind NAT; routing, DHCP and Wi-Fi keep working. A cable on the WAN port acts as a fallback uplink.'),

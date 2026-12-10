@@ -1,9 +1,0 @@
-# bingos.setup DNS hijack: bridged packets have iifname=physical port, so fw4
-# zone jump (iifname br-lan) never matches. This standalone chain redirects any
-# DNS (tcp/udp 53, IPv4+IPv6) to the local dnsmasq, which answers bingos.setup
-# from /tmp/bingo-relay-mgmt.hosts. Requires br_netfilter + per-bridge
-# nf_call_iptables/ip6tables=1 (set by hotplug 60-bingo-relay-mgmt).
-chain bingo_dns {
-	type nat hook prerouting priority dstnat + 10; policy accept;
-	meta l4proto { tcp, udp } th dport 53 counter redirect to :53 comment "!fw4: bingo_setup_hijack"
-}
