@@ -18,6 +18,8 @@ echo "$IP bingos.setup" > /tmp/bingo-relay-mgmt.hosts
 # 桥上 DNS 劫持前提：br_netfilter 先加载（否则 /proc/sys/net/bridge 不存在，bridged 包不进 fw4）
 modprobe br_netfilter 2>/dev/null
 [ -f /proc/sys/net/bridge/bridge-nf-call-iptables ] && echo 1 > /proc/sys/net/bridge/bridge-nf-call-iptables
+# v6 同样必须开（20261213 WDS 实报：ip6tables=0 时上级 RA 的 IPv6 DNS 泄漏 → NXDOMAIN）
+[ -f /proc/sys/net/bridge/bridge-nf-call-ip6tables ] && echo 1 > /proc/sys/net/bridge/bridge-nf-call-ip6tables
 
 # dnsmasq：补段 + addnhosts（幂等，list 语义）
 uci -q get dhcp.@dnsmasq[0] >/dev/null 2>&1 || uci -q add dhcp dnsmasq
