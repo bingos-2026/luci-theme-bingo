@@ -124,7 +124,8 @@ return view.extend({
 		const nMe = `<div class="td-node me"><div class="ic" id="td-me-icon">${icon(meWifi ? 'wifi-router' : 'router')}</div><b>${esc(board.hostname || 'OpenWrt')}</b><small id="td-router-role">${esc(mode == 'side' ? T('AP', 'Access Point') : T('这台路由器', 'This router'))}</small></div>`;
 		const nDev = `<div class="td-node"><div class="ic">${icon('devices')}</div><b id="td-ndev">—</b><small id="td-ndev-s">&nbsp;</small></div>`;
 		const lUp = link(' id="td-link-up"', 'td-lat'), lLan = link('', 'td-lan-t');
-		const topo = mode == 'side' ? nMe + lUp + nUp + lLan + nDev : nUp + lUp + nMe + lLan + nDev;
+		/* 拓扑统一：上游(主路由)最左 → 本机居中 → 下挂设备（20261213 用户定案：AP 模式不再本机在前） */
+		const topo = nUp + lUp + nMe + lLan + nDev;
 		/* A side router receives and resends the same packets on one LAN port, so "down/up" would just
 		 * be the same number twice: show one "forwarded" figure instead. */
 		const rate = (id, label, cls) => `<div class="td-rate${cls || ''}"><small><i></i>${esc(label)}</small><span class="td-big" id="td-${id}">0</span><span class="td-unit" id="td-${id}-u">Kbps</span></div>`;

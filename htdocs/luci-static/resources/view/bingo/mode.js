@@ -27,7 +27,7 @@ const MODES = [
 	{ id: 'router', icon: 'globe',  label: T('路由', 'Router'),
 	  desc: T('WAN 口接光猫/上级路由，本机 NAT 出网（默认）', 'Wired WAN uplink with NAT (default)') },
 	{ id: 'ap',     icon: 'devices', label: T('AP', 'Access Point'),
-	  desc: T('有线桥接入上级网络，WAN 口当 LAN 口用', 'Bridge into the upstream network, WAN port acts as LAN') },
+	  desc: T('有线桥接入上级网络，LAN/WAN 口均为局域网口，本机地址由上级分配或手动指定', 'Bridge into the upstream network; LAN/WAN ports all act as LAN; device address is assigned by the upstream router or set manually') },
 	{ id: 'relay',  icon: 'wifi',   label: T('WDS 中继', 'WDS Bridge'),
 	  desc: T('无线关联上级并 WDS 桥入 LAN（二层互通无 NAT，上级 AP 需支持 WDS），设备从上级取一个 IP', 'Wireless uplink WDS-bridged into LAN (L2, no NAT; upstream must support WDS); one IP from upstream') },
 	{ id: 'wisp',   icon: 'wand',   label: T('万能中继', 'Universal Repeater'),

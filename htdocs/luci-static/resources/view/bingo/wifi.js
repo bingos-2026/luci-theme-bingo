@@ -34,8 +34,8 @@ const BANDS = [
 	{
 		key: '5g', title: '5G', chans: ['auto', '36', '40', '44', '48', '52', '56', '60', '64', '149', '153', '157', '161', '165'], defChan: 'auto', defBw: 'HE80',
 		protos: [
-			{ v: 'HE',  label: '11ax',  bws: ['20', '40', '80'] },
-			{ v: 'VHT', label: '11ac',  bws: ['20', '40', '80'] },
+			{ v: 'HE',  label: '11ax',  bws: ['20', '40', '80', '160'] },
+			{ v: 'VHT', label: '11ac',  bws: ['20', '40', '80', '160'] },
 			{ v: 'HT',  label: '11n',   bws: ['20', '40'] },
 			{ v: 'NOHT', label: '11a',  bws: ['20'] }
 		], pw: { eco: 13, bal: 20, wall: 23 }
