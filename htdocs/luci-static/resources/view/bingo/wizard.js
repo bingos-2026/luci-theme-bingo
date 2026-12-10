@@ -476,6 +476,20 @@ return view.extend({
 
 		return uci.load(['network', 'wireless', 'bingo']).then(() => {
 			const ifaces = uci.sections('wireless', 'wifi-iface') || [];
+			/* 本机 AP 的 ssid/key 同步处理（20261213 修复：中继路径此前不处理 Wi-Fi 段，
+			 * 用户在向导里改本机 Wi‑Fi 会被静默丢弃；与有线路径同口径） */
+			for (const w of (this._ctx || {}).wifi || []) {
+				const ssidEl = document.getElementById('wz-ssid-' + w.radio);
+				const keyEl = document.getElementById('wz-key-' + w.radio);
+				if (!ssidEl || !keyEl) continue;
+				if (ssidEl.value) uci.set('wireless', w.ap['.name'], 'ssid', ssidEl.value);
+				if (keyEl.value) {
+					if (keyEl.value.length < 8) { td.toast(T('Wi‑Fi 密码至少 8 位', 'The Wi‑Fi password needs at least 8 characters')); return; }
+					uci.set('wireless', w.ap['.name'], 'key', keyEl.value);
+				}
+				uci.set('wireless', w.radio, 'disabled', '0');
+				uci.set('wireless', w.ap['.name'], 'disabled', '0');
+			}
 			/* STA 具名段统一 wisp_sta（20261212 定案：万能中继=wisp_sta，与工作模式页同段互认）；
 			 * 旧 'wwan' 无线段为遗留，迁移后删除 */
 			let sta = ifaces.find(s => s['.name'] == 'wisp_sta')
