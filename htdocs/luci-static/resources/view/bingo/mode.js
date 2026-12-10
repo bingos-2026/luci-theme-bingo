@@ -261,7 +261,7 @@ return view.extend({
 		const apNote = () => td.note(pageNote, [
 			T('AP 模式-切换时同时恢复：LAN 静态地址（沿用上次设置）。', 'AP mode - also restores on switch: the static LAN address (as previously set).'),
 			T('本机 DHCP 服务关闭，客户端地址由上级路由分配。', 'The built-in DHCP server is off; clients get addresses from the upstream router.'),
-			T('WAN 口独占，不再作为 LAN 网口。', 'The WAN port is dedicated and no longer acts as a LAN port.')
+			T('上级网线可接任一网口（含 WAN 口），所有网口均为局域网口。', 'The upstream cable can plug into any port (including WAN); all ports act as LAN ports.')
 		]);
 		const relayNote = () => td.note(pageNote, [
 			T('WDS 中继-本机桥接入上级网络：本机与上级二层互通（WDS 四地址，无 NAT），本机 Wi-Fi 名称不变，自身 DHCP 服务关闭。', 'WDS Bridge - bridges into the upstream network over WDS (4-address, no NAT): local Wi-Fi names stay unchanged and the built-in DHCP server is off.'),
