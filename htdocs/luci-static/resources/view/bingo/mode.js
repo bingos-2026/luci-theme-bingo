@@ -189,9 +189,15 @@ return view.extend({
 		/* 回显：lan.proto==dhcp → auto；否则 static（默认 static，保持旧口径 192.168.1.1） */
 		apMode.value = (lan.proto == 'dhcp') ? 'auto' : 'static';
 		const apAddr = E('div', { 'class': 'net-grp', id: 'md-ap-addr' }, [
-			fld('md-ap-ip', T('本机 IP 地址', 'Device IPv4 address'), lan.ipaddr || '192.168.1.1'),
-			fld('md-ap-mask', T('子网掩码', 'Subnet mask'), lan.netmask || '255.255.255.0'),
-			fld('md-ap-gw', T('网关', 'Gateway'), lan.gateway),
+			/* 切手动指定：输入框留空，占位提示词给推荐值（20261210 用户定稿：
+			 * 本机 IP 192.168.1.2 / 掩码 255.255.255.0 / 网关 192.168.1.1）；
+			 * 已有静态配置仍按值回显 */
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-ip' }, [T('本机 IP 地址', 'Device IPv4 address')]),
+				E('input', { id: 'md-ap-ip', 'class': 'net-i', type: 'text', value: lan.ipaddr || '', placeholder: T('如 192.168.1.2', 'e.g. 192.168.1.2') })]),
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-mask' }, [T('子网掩码', 'Subnet mask')]),
+				E('input', { id: 'md-ap-mask', 'class': 'net-i', type: 'text', value: lan.netmask || '', placeholder: '255.255.255.0' })]),
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-gw' }, [T('网关', 'Gateway')]),
+				E('input', { id: 'md-ap-gw', 'class': 'net-i', type: 'text', value: lan.gateway || '', placeholder: T('如 192.168.1.1', 'e.g. 192.168.1.1') })]),
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-dns1' }, [T('主 DNS 服务器', 'Primary DNS')]),
 				E('input', { id: 'md-ap-dns1', 'class': 'net-i', type: 'text', value: (Array.isArray(lan.dns) ? lan.dns[0] : (lan.dns || '')), placeholder: T('如 223.5.5.5', 'e.g. 223.5.5.5') })]),
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-dns2' }, [T('次 DNS 服务器', 'Secondary DNS')]),
