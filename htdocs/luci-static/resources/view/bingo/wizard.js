@@ -60,12 +60,15 @@ return view.extend({
 			/* STA 现状回显（与 mode.js/relay.js 同口径：wisp_sta，legacy wwan 兼容） */
 			const sta = (uci.sections('wireless', 'wifi-iface') || [])
 				.find(s => s['.name'] == 'wisp_sta') || (uci.sections('wireless', 'wifi-iface') || []).find(s => s['.name'] == 'wwan') || null;
-			return { wan: wan, wifi: wifi, staSsid: sta ? (sta.ssid || '') : '', staKey: sta ? (sta.key || '') : '' };
+			/* 中继在用判定（20261213 用户报障修复）：万能中继走独立 wwan 接口、wan.proto 始终
+			 * 是 dhcp，不能只看 wan.proto 推断上网方式；有启用的 wisp_sta/wwan STA 段即视为中继 */
+			const staOn = !!(sta && sta.mode == 'sta' && (sta.disabled == null || sta.disabled == '' || sta.disabled == '0'));
+			return { wan: wan, wifi: wifi, staSsid: sta ? (sta.ssid || '') : '', staKey: sta ? (sta.key || '') : '', staOn: staOn, staRadio: sta ? (sta.device || '') : '' };
 		});
 	},
 
 	render(data) {
-		const wan = data.wan, wifi = data.wifi, staSsid = data.staSsid || '', staKey = data.staKey || '';
+		const wan = data.wan, wifi = data.wifi, staSsid = data.staSsid || '', staKey = data.staKey || '', staRadio = data.staRadio || '';
 		const oldProto = wan.proto || 'dhcp';
 
 		/* ---- 外网设置：一级单选（有线 / 万能中继） ---- */
@@ -74,7 +77,8 @@ return view.extend({
 			E('option', { value: 'wire' }, [T('有线联网', 'Wired')]),
 			E('option', { value: 'wisp' }, [T('万能中继', 'Universal Repeater')])
 		]);
-		connMode.value = (oldProto == 'wisp') ? 'wisp' : 'wire';
+		/* 上网方式：中继 STA 在用 → 万能中继；否则按 wan.proto（20261213 用户报障修复） */
+		connMode.value = (data.staOn || oldProto == 'wisp') ? 'wisp' : 'wire';
 
 		/* 二级下拉（仅有线）：自动获取 / 宽带拨号 / 手动指定 */
 		const wireProto = E('select', { id: 'wz-wire-proto', 'class': 'wz-i' }, [
@@ -123,6 +127,8 @@ return view.extend({
 	const radios = uci.sections('wireless', 'wifi-device') || [];
 	const wispRadio = E('select', { id: 'wz-wisp-radio', 'class': 'wz-i' },
 		radios.map(r => E('option', { value: r['.name'] }, [bandLabel(r)])));
+	/* 频段预选当前 STA 的 radio（20261213 用户报障：中继在 5G，回进向导默认 2.4G 把频段改坏） */
+	const _staRadio = staSsid ? staRadio : '';
 
 	/* SSID 方式（与 mode.js/relay.js 同款实现，20261209 用户定稿三处统一）：
 	 * 扫描选择=下拉展示扫描结果；手动输入=独立手输行 */
@@ -300,6 +306,8 @@ return view.extend({
 
 		/* SSID 扫描/手动切换（mode.js 同款）。注意：render 阶段节点尚未挂 DOM，
 		 * 必须持引用，不能 getElementById（游离节点查不到 → null 崩载入） */
+		if (_staRadio && radios.some(r => r['.name'] == _staRadio)) wispRadio.value = _staRadio;
+
 		const syncSsidMode = () => {
 			const scan = wispSsidMode.value == 'scan';
 			wispScanRow.style.display = scan ? '' : 'none';
@@ -436,8 +444,13 @@ return view.extend({
 			});
 			if (uci.get('network', 'wwan'))
 				uci.remove('network', 'wwan');
+			/* 恢复有线：wan 配置从未被删，清停用标记即原样生效（20261213 用户定案，与 mode/relay 同口径） */
+			uci.unset('network', 'wan', 'auto');
+			uci.set('network', 'wan', 'disabled', '0');
 
 			return uci.save().then(() => uci.apply(120, false)).then(() => {
+				/* 刷新「未保存的配置」徽标：以服务端 uci.changes() 为准（与其他页面同口径，用户定案） */
+				try { td.refreshChangesIndicator(); window.setTimeout(() => td.refreshChangesIndicator(), 1500); } catch (e) {}
 				const box = document.getElementById('wz-result');
 				box.innerHTML = '<div class="alert-message info"><h4>' +
 					esc(T('已保存，正在应用…', 'Saved, applying…')) +
@@ -528,6 +541,9 @@ return view.extend({
 			}
 			uci.set('network', 'wwan', 'metric', '20');
 			uci.set('network', 'wan', 'metric', '10');
+			/* wan 配置整段保留（proto/ipaddr/网关等原样），只停用不删除（20261213 用户定案）。
+			 * 用 disabled='1' 与 mode.js/relay.js 同一选项口径，避免 auto/disabled 双轨打架 */
+			uci.set('network', 'wan', 'disabled', '1');
 
 			/* 没有可复用的 STA 段就新建固定名 wisp_sta（20261212 定案） */
 			if (!sta) {
@@ -569,6 +585,8 @@ return view.extend({
 			}
 
 			return uci.save().then(() => uci.apply(120, false)).then(() => {
+				/* 刷新「未保存的配置」徽标：以服务端 uci.changes() 为准（与其他页面同口径，用户定案） */
+				try { td.refreshChangesIndicator(); window.setTimeout(() => td.refreshChangesIndicator(), 1500); } catch (e) {}
 				const box = document.getElementById('wz-result');
 				box.innerHTML = '<div class="alert-message info"><h4>' +
 					esc(T('已保存，正在应用…', 'Saved, applying…')) +

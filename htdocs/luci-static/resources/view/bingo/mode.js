@@ -187,7 +187,8 @@ return view.extend({
 			E('option', { value: 'static' }, [T('手动指定（Static）', 'Manual (Static IP)')])
 		]);
 		/* 回显：lan.proto==dhcp → auto；否则 static（默认 static，保持旧口径 192.168.1.1） */
-		apMode.value = (lan.proto == 'dhcp') ? 'auto' : 'static';
+		/* 默认自动获取（20261213 用户定案）：AP 模式本机地址无条件默认 DHCP，手动指定由用户自行切换 */
+		apMode.value = 'auto';
 		const apAddr = E('div', { 'class': 'net-grp', id: 'md-ap-addr' }, [
 			/* 切手动指定：输入框留空，占位提示词给推荐值（20261210 用户定稿：
 			 * 本机 IP 192.168.1.2 / 掩码 255.255.255.0 / 网关 192.168.1.1）；
