@@ -1,10 +1,10 @@
 #!/bin/sh
 # Bingo — one line installer for OpenWrt
-#   wget -qO- https://raw.githubusercontent.com/bingos-2026/luci-theme-bingo/main/install.sh | sh
+#   wget -qO- https://raw.githubusercontent.com/itsmaiGe/luci-theme-bingo/main/install.sh | sh
 # Behind the GFW? put a GitHub proxy in front:
-#   wget -qO- https://<proxy>/https://raw.githubusercontent.com/bingos-2026/luci-theme-bingo/main/install.sh | PROXY=https://<proxy>/ sh
+#   wget -qO- https://<proxy>/https://raw.githubusercontent.com/itsmaiGe/luci-theme-bingo/main/install.sh | PROXY=https://<proxy>/ sh
 
-REPO=bingos-2026/luci-theme-bingo
+REPO=itsmaiGe/luci-theme-bingo
 BRANCH=${BRANCH:-main}
 P=${PROXY:-}
 RAW="${P}https://raw.githubusercontent.com/$REPO/$BRANCH"
