@@ -29,7 +29,7 @@ const MODES = [
 	{ id: 'ap',     icon: 'devices', label: T('AP', 'Access Point'),
 	  desc: T('有线桥接入上级网络，LAN/WAN 口均为局域网口', 'Bridge into the upstream network; LAN/WAN ports all act as LAN') },
 	{ id: 'relay',  icon: 'wifi',   label: T('WDS 中继', 'WDS Bridge'),
-	  desc: T('无线关联上级并 WDS 桥入 LAN（二层互通无 NAT，上级 AP 需支持 WDS），设备从上级取一个 IP', 'Wireless uplink WDS-bridged into LAN (L2, no NAT; upstream must support WDS); one IP from upstream') },
+	  desc: T('无线关联上级并 WDS 桥入 LAN（二层互通无 NAT，上级 AP 需支持 WDS）', 'Wireless uplink WDS-bridged into LAN (L2, no NAT; upstream must support WDS)') },
 	{ id: 'wisp',   icon: 'wand',   label: T('万能中继', 'Universal Repeater'),
 	  desc: T('无线当 WAN 走 NAT，路由功能照常（有线 WAN 保留兜底）', 'Wireless uplink as WAN with NAT; wired WAN kept as fallback') }
 ];
