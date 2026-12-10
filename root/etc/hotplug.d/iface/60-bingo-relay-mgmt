@@ -20,6 +20,10 @@ modprobe br_netfilter 2>/dev/null
 [ -f /proc/sys/net/bridge/bridge-nf-call-iptables ] && echo 1 > /proc/sys/net/bridge/bridge-nf-call-iptables
 # v6 同样必须开（20261213 WDS 实报：ip6tables=0 时上级 RA 的 IPv6 DNS 泄漏 → NXDOMAIN）
 [ -f /proc/sys/net/bridge/bridge-nf-call-ip6tables ] && echo 1 > /proc/sys/net/bridge/bridge-nf-call-ip6tables
+# 每桥开关才是真正的生效位：sysctl 全局值只对新建桥生效，WDS 已建桥必须直写（20261213 WDS 实测）
+for f in /sys/class/net/br-lan/bridge/nf_call_iptables /sys/class/net/br-lan/bridge/nf_call_ip6tables; do
+	[ -f "$f" ] && echo 1 > "$f"
+done
 
 # dnsmasq：补段 + addnhosts（幂等，list 语义）
 uci -q get dhcp.@dnsmasq[0] >/dev/null 2>&1 || uci -q add dhcp dnsmasq
