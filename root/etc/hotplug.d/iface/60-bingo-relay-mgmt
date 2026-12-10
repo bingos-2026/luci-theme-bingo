@@ -26,7 +26,20 @@ uci -q add_list dhcp.@dnsmasq[0].addnhosts='/tmp/bingo-relay-mgmt.hosts'
 uci -q delete dhcp.@dnsmasq[0].address 2>/dev/null   # 清理旧 # 方案残留
 uci -q commit dhcp
 
-# DNS 拉回目的地 = 本机桥地址
+# DNS 拉回目的地 = 本机桥地址（v4 + v6 双栈：上级 RA 下发的 IPv6 DNS 不劫持会 NXDOMAIN 漏答）
+IP6=$(ip -6 addr show br-lan scope global 2>/dev/null | awk '/inet6/{split($2,a,"/");print a[1];exit}')
+uci -q add firewall redirect >/dev/null 2>&1
+uci -q set firewall.bingo_relay_dns6=redirect
+uci -q set firewall.bingo_relay_dns6.name='bingo_relay_dns6'
+uci -q set firewall.bingo_relay_dns6.src='lan'
+uci -q set firewall.bingo_relay_dns6.proto='tcpudp'
+uci -q set firewall.bingo_relay_dns6.src_dport='53'
+uci -q set firewall.bingo_relay_dns6.dest_port='53'
+uci -q set firewall.bingo_relay_dns6.target='DNAT'
+uci -q set firewall.bingo_relay_dns6.family='inet6'
+[ -n "$IP6" ] && uci -q set firewall.bingo_relay_dns6.dest_ip="$IP6"
+uci -q commit firewall
+
 uci -q set firewall.bingo_relay_dns.dest_ip="$IP"
 uci -q commit firewall
 
