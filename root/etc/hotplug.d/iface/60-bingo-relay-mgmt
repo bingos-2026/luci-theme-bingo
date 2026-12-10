@@ -15,7 +15,8 @@ IP=$(ip -4 addr show br-lan 2>/dev/null | awk '/inet /{split($2,a,"/");print a[1
 [ -n "$IP" ] || exit 0
 echo "$IP bingos.setup" > /tmp/bingo-relay-mgmt.hosts
 
-# 桥上 DNS 劫持前提：bridged 包进入 iptables/nft
+# 桥上 DNS 劫持前提：br_netfilter 先加载（否则 /proc/sys/net/bridge 不存在，bridged 包不进 fw4）
+modprobe br_netfilter 2>/dev/null
 [ -f /proc/sys/net/bridge/bridge-nf-call-iptables ] && echo 1 > /proc/sys/net/bridge/bridge-nf-call-iptables
 
 # dnsmasq：补段 + addnhosts（幂等，list 语义）
