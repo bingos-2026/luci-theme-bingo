@@ -3,6 +3,7 @@
 'require ui';
 'require uci';
 'require rpc';
+'require fs';
 'require bingo.common as td';
 
 /* 网络模式页 —— 网络 → 模式（网络分组第一项）。
@@ -63,7 +64,16 @@ function detectMode(network, wireless) {
 
 return view.extend({
 	load() {
-		return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo', 'firewall']), null).then(() => {
+		/* 物理端口自适应（20261213 用户报障修复：lan3 被 ports([lan1,lan2]) 硬编码丢桥）——
+		 * 从 board.json 摸清本机实际端口集，apply 时过滤，WR3000K_V2(lan1-3+wan) 与
+		 * WR1811KJ(lan1-2+wan) 同代码兼容 */
+		return L.resolveDefault(fs.read('/etc/board.json'), null).then((txt) => {
+			try {
+				const bn = (JSON.parse(txt || '{}').network || {});
+				/* board.json 结构：network.lan.ports=[lan1..] 数组 + network.wan.ports=['wan'] */
+				this._physPorts = ((bn.lan || {}).ports || []).concat((bn.wan && bn.wan.ports) || ['wan']);  /* board.json 的 wan 段无 ports 字段，兜底 'wan' */
+			} catch (e) { this._physPorts = null; }
+			return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo', 'firewall']), null).then(() => {
 			const mode = (uci.get('bingo', 'mode', 'cur') || '')
 				|| detectMode({ 'wan': uci.get('network', 'wan'), '@device[0]': uci.get('network', '@device[0]') }, null);
 			const lan = uci.get('network', 'lan') || {};
@@ -79,6 +89,7 @@ return view.extend({
 				curDns: curDns,
 				staBand: (sta.device == 'radio0') ? 'radio0' : 'radio1'
 			};
+			});
 		});
 	},
 
@@ -404,7 +415,14 @@ return view.extend({
 		const lanSet = {}, lanDel = [];
 		const dhcpSet = {}, dhcpDel = [];
 		const wanOn = (name, on) => uci.set('network', name, 'disabled', on ? '0' : '1');
-		const ports = (list) => uci.set('network', '@device[0]', 'ports', list);
+		const ports = (list) => {
+				if (Array.isArray(this._physPorts) && this._physPorts.length)
+					list = list.filter(p => this._physPorts.indexOf(p) > -1);
+				uci.set('network', '@device[0]', 'ports', list);
+			};
+			/* 桥端口集动态构建（20261213 用户定案：所有模式 lan 全部进桥，AP 额外 wan 入桥） */
+			const lanN = (this._physPorts || ['lan1','lan2']).filter(p => /^lan\d+$/.test(p));
+
 
 		/* LAN 默认静态口径：relay 只改 proto，静态字段保留，切回来即恢复 */
 		const lanStatic = () => {
@@ -518,7 +536,7 @@ return view.extend({
 			} else {
 				wDel.push('dns', 'peerdns');
 			}
-			ports([ 'lan1', 'lan2' ]);
+			ports(lanN);
 			wanOn('wan', true); wanOn('wan6', true);
 			lanStatic();
 			dropAuxIfaces();
@@ -527,7 +545,7 @@ return view.extend({
 			for (const o of wDel) uci.unset('network', 'wan', o);
 		}
 		else if (mode == 'ap') {
-			ports([ 'lan1', 'lan2', 'wan' ]);
+			ports(lanN.concat('wan'));
 			wanOn('wan', false); wanOn('wan6', false);
 			if (document.getElementById('md-ap-mode').value == 'auto') {
 				/* 自动获取：lan 走 DHCP，地址由上级路由分配（清静态字段，切回时 router 分支会重写） */
@@ -558,7 +576,7 @@ return view.extend({
 			uci.set('wireless', curSta, 'wds', '1');
 			dropRelayBridge();
 			dropAuxIfaces();
-			ports([ 'lan1', 'lan2' ]);
+			ports(lanN);
 			wanOn('wan', false); wanOn('wan6', false);
 			if (document.getElementById('md-relay-mode').value == 'static') {
 				/* 手动指定：桥接口（LAN）静态地址 */
@@ -585,7 +603,7 @@ return view.extend({
 			if (!staWrite('wwan', true)) return;
 			ensureWwan();
 			dropRelayBridge();
-			ports([ 'lan1', 'lan2' ]);
+			ports(lanN);
 			/* 有线 WAN 保留兜底（wan metric 10 优先，wwan metric 20 随后） */
 			wanOn('wan', true); wanOn('wan6', true);
 			if (document.getElementById('md-wisp-mode').value == 'static') {

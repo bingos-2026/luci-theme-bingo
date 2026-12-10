@@ -3,6 +3,7 @@
 'require ui';
 'require uci';
 'require rpc';
+'require fs';
 'require bingo.common as td';
 
 /* 中继页 v2 —— Wi-Fi 组第二个子页（20261124 需求定稿）：
@@ -60,7 +61,14 @@ function radios() {
 
 return view.extend({
 	load() {
-		return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo', 'firewall']), null).then(() => {
+		/* 物理端口自适应（20261213 用户报障修复：lan3 被硬编码端口表丢桥，与 mode.js 同口径） */
+		return L.resolveDefault(fs.read('/etc/board.json'), null).then((txt) => {
+			try {
+				const bn = (JSON.parse(txt || '{}').network || {});
+				/* board.json 结构：network.lan.ports=[lan1..] 数组 + network.wan.ports=['wan'] */
+				this._physPorts = ((bn.lan || {}).ports || []).concat((bn.wan && bn.wan.ports) || ['wan']);  /* board.json 的 wan 段无 ports 字段，兜底 'wan' */
+			} catch (e) { this._physPorts = null; }
+			return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo', 'firewall']), null).then(() => {
 			migrateSta();
 			let mode = uci.get('bingo', 'mode', 'cur') || '';
 			const sta = uci.get('wireless', activeSta()) || {};
@@ -85,6 +93,7 @@ return view.extend({
 				lan: uci.get('network', 'lan') || {},
 				wan: uci.get('network', 'wan') || {}
 			};
+			});
 		});
 	},
 
@@ -438,7 +447,14 @@ return view.extend({
 				if (!uci.get('bingo', 'mode')) uci.add('bingo', 'net', 'mode');
 				uci.set('bingo', 'mode', 'cur', m);
 			};
-			const ports = (list) => uci.set('network', '@device[0]', 'ports', list);
+			const ports = (list) => {
+				if (Array.isArray(this._physPorts) && this._physPorts.length)
+					list = list.filter(p => this._physPorts.indexOf(p) > -1);
+				uci.set('network', '@device[0]', 'ports', list);
+			};
+			/* 桥端口集动态构建（20261213 用户定案：所有模式 lan 全部进桥，AP 额外 wan 入桥） */
+			const lanN = (this._physPorts || ['lan1','lan2']).filter(p => /^lan\d+$/.test(p));
+
 			/* LAN 静态口径：只改 proto 不删 ipaddr/netmask 字段（切回路由/AP 即恢复） */
 			const lanStatic = () => {
 				uci.set('network', 'lan', 'proto', 'static');
@@ -459,7 +475,7 @@ return view.extend({
 				uci.set('wireless', STA, 'disabled', '1');
 				uci.unset('wireless', STA, 'wds');   /* 真桥 WDS 标志回收 */
 			}
-			ports([ 'lan1', 'lan2' ]);
+			ports(lanN);
 			wanOn('wan', true); wanOn('wan6', true);
 			dropAuxIfaces();
 			lanStatic();
@@ -476,7 +492,7 @@ return view.extend({
 				uci.set('wireless', STA, 'wds', '1');
 				dropRelayBridge();
 				dropAuxIfaces();
-				ports([ 'lan1', 'lan2' ]);
+				ports(lanN);
 				wanOn('wan', false); wanOn('wan6', false);
 				if (document.getElementById('rl-if-mode').value == 'static') {
 					const f = ifStatic();
@@ -507,7 +523,7 @@ return view.extend({
 				ensureWwan();
 				dropRelayBridge();
 				staWrite('wwan');
-				ports([ 'lan1', 'lan2' ]);
+				ports(lanN);
 				wanOn('wan', true); wanOn('wan6', true);
 				if (document.getElementById('rl-if-mode').value == 'static') {
 					const f = ifStatic();

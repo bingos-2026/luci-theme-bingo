@@ -121,7 +121,7 @@ return view.extend({
 		const nUp = `<div class="td-node" id="td-up-node"><div class="ic" id="td-up-icon">${icon(UP[0])}</div><b id="td-up-title">${esc(UP[1])}</b><small id="td-proto">—</small></div>`;
 		/* 本机图标：设备含无线（有 radio）→ 无线路由器图标；纯有线 → 有线路由器图标（20261202） */
 		const meWifi = !!this.s.hasWifi;
-		const nMe = `<div class="td-node me"><div class="ic" id="td-me-icon">${icon(meWifi ? 'wifi-router' : 'router')}</div><b>${esc(board.hostname || 'OpenWrt')}</b><small id="td-router-role">${esc(mode == 'side' ? T('旁路由', 'Side router') : T('这台路由器', 'This router'))}</small></div>`;
+		const nMe = `<div class="td-node me"><div class="ic" id="td-me-icon">${icon(meWifi ? 'wifi-router' : 'router')}</div><b>${esc(board.hostname || 'OpenWrt')}</b><small id="td-router-role">${esc(mode == 'side' ? T('AP', 'Access Point') : T('这台路由器', 'This router'))}</small></div>`;
 		const nDev = `<div class="td-node"><div class="ic">${icon('devices')}</div><b id="td-ndev">—</b><small id="td-ndev-s">&nbsp;</small></div>`;
 		const lUp = link(' id="td-link-up"', 'td-lat'), lLan = link('', 'td-lan-t');
 		const topo = mode == 'side' ? nMe + lUp + nUp + lLan + nDev : nUp + lUp + nMe + lLan + nDev;
@@ -290,7 +290,7 @@ return view.extend({
 			this.put(this.$('td-up-icon'), icon('wifi-router'));
 			this.set('td-up-title', T('无线网络', 'Wireless network'));   /* refreshSta 随后补 SSID */
 		}
-		this.set('td-router-role', this.s.mode == 'side' ? T('旁路由', 'Side router') : dial ? T('本机拨号', 'PPPoE dial-up') : T('这台路由器', 'This router'));
+		this.set('td-router-role', this.s.mode == 'side' ? T('AP', 'Access Point') : dial ? T('本机拨号', 'PPPoE dial-up') : T('这台路由器', 'This router'));
 
 		const ok = !!(w && w.up) || !!r.up;
 		const chip = this.$('td-conn-chip');
