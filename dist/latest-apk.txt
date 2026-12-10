@@ -1,1 +1,1 @@
-luci-theme-bingo-1.0.21-r123.apk
+luci-theme-bingo-1.0.21-r125.apk
