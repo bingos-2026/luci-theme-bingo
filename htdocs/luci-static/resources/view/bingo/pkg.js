@@ -188,7 +188,7 @@ return view.extend({
 		]));
 
 		/* ---------- 卡片 3：可安装应用 ---------- */
-		const kwIn = E('input', { 'class': 'net-i', 'id': 'pkg-kw', 'type': 'text', 'placeholder': T('输入关键字，如 banip / samba4 / nextdns', 'Keyword, e.g. banip / samba4 / nextdns') });
+		const kwIn = E('input', { 'class': 'net-i', 'id': 'pkg-kw', 'type': 'text', 'placeholder': T('输入关键字，如 banip / samba4 / tailscale', 'Keyword, e.g. banip / samba4 / tailscale') });
 		const kwBtn = E('button', { 'class': 'btn' }, [T('搜索', 'Search')]);
 		const avTbl = E('table', { 'class': 'table', 'id': 'pkg-av-tbl' });
 		const avOut = E('div', { 'class': 'td-hint', 'style': 'white-space:pre-wrap' });
@@ -235,7 +235,7 @@ return view.extend({
 				}).filter(Boolean);
 				renderAvail(rows);
 				if (!rows.length)
-					avOut.textContent = T('没有匹配的 luci-app 软件包。若刚切换软件源，先「保存并应用」刷新列表。', 'No matching luci-app packages. If the source was just switched, run Save & apply first.');
+					avOut.textContent = T('没有匹配的软件包。若刚切换软件源，先「保存并应用」刷新列表。', 'No matching packages. If the source was just switched, run Save & apply first.');
 			});
 		};
 		kwBtn.addEventListener('click', doSearch);

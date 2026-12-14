@@ -4,8 +4,13 @@
 # 用法: bingo-pkg.sh feeds|setfeed|installed|search|install|remove|update [参数]
 
 FEEDS=/etc/opkg/distfeeds.conf
-TARGET_DIR=targets/ramips/mt7621/packages
-ARCH_DIR=packages/mipsel_24kc
+
+# 软件源的目标/架构目录按本机实际派生（os-release 的 DISTRIB_TARGET / DISTRIB_ARCH）。
+# 写死会在跨机型时把 distfeeds 指到错误架构（WR1811KJ=ramips/mt7621 + mipsel_24kc，
+# WR3000K_V2=mediatek/filogic + aarch64_cortex-a53）——切源后所有包架构不匹配、装不上。
+[ -f /etc/openwrt_release ] && . /etc/openwrt_release
+TARGET_DIR="targets/${DISTRIB_TARGET:-ramips/mt7621}/packages"
+ARCH_DIR="packages/${DISTRIB_ARCH:-mipsel_24kc}"
 
 # 生成一份 distfeeds：$1=基础地址（到 releases/<版本> 为止，不含尾斜杠）
 write_feeds() {
@@ -64,7 +69,22 @@ installed)
 search)
 	kw="$(printf '%s' "$2" | tr -cd 'A-Za-z0-9_-')"
 	[ -n "$kw" ] || { echo 'empty keyword'; exit 1; }
-	opkg list 2>/dev/null | grep -E "^luci-app-.*$kw" | head -80 || true
+	# 可搜索范围 = luci-app-* + 应用白名单（纯 CLI 应用，默认 tailscale）。
+	# 原先只匹配 luci-app-，这类应用在「可安装应用」里永远搜不到，只能上传 ipk 安装。
+	apps="tailscale $(uci -q get bingo.pkg.apps 2>/dev/null | tr ' ' '\n' | tr '\n' ' ')"
+	alts="$(printf '%s' "$apps" | tr ' ' '\n' | sed '/^$/d' | sort -u | tr '\n' ' ')"
+	# 关键词只在包名段（首个空格前）内匹配；不能用 grep 前缀正则拼接——
+	# `^(luci-app-|tailscale)[^ ]*tailscale` 在包名本身即关键词时永远匹配不上（前缀已消耗关键词）。
+	opkg list 2>/dev/null | awk -v kw="$kw" -v alts="$alts" '
+		{
+			name = $1
+			ok = (name ~ /^luci-app-/)
+			if (!ok) {
+				n = split(alts, a, " ")
+				for (i = 1; i <= n; i++) if (index(name, a[i]) == 1) { ok = 1; break }
+			}
+			if (ok && index(name, kw) > 0) print
+		}' | head -80 || true
 	;;
 install)
 	[ -n "$2" ] || exit 1
