@@ -580,7 +580,12 @@ return view.extend({
 		if (!svg) return;
 
 		const down = this.s.down, up = this.s.up;
-		const W = 600, H = 160, L = 46, R = 6, T_Pad = 10, B = 16;   // 留出刻度文字的边距（T_Pad=顶边距，勿用 T，避免遮蔽翻译函数）；绘图区加高让曲线占比更大
+		const W = 600, H = 160, R = 6, T_Pad = 10, B = 16;   // 留出刻度文字的边距（T_Pad=顶边距，勿用 T，避免遮蔽翻译函数）；绘图区加高让曲线占比更大
+		/* 左留白 L 按实际缩放反算（20261214 用户定案「边距与其他卡片一致」）：
+		 * 纵轴文字右锚在 L-4，最长标签约 5 字符 ≈ 30px CSS 宽，要让文字左缘贴住卡片内容区左缘（与其他卡片 22px 对齐），
+		 * 就取 L = 4 + 30/sx。SVG 用 preserveAspectRatio="none" 拉伸，窄卡片 sx 变小会把文字推出左缘被裁，故必须动态算。 */
+		const sxNow = (svg.clientWidth || svg.getBoundingClientRect().width || W) / W;
+		const L = Math.max(34, Math.ceil(4 + 30 / sxNow));
 		/* 纵轴上限：跟随当前速率 + 衰减平滑（20261201）——取最近 12 个采样（约 24 秒）峰值；
 		 * 并保留上一次上限每 tick ×0.9 缓降，突发流量过后纵轴平滑降档不跳变；
 		 * 步长细梯度 1/1.2/1.5/2/2.5/3/4/5/6/8/10，上限 = 步长 ×5（20261214 用户定案：6 等分刻度偏密，改 5 等分）。 */
