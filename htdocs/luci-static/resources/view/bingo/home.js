@@ -97,8 +97,10 @@ return view.extend({
 		this.s = {
 			inBytes: conf.rate_unit == 'byte',
 			down: new Array(N).fill(0), up: new Array(N).fill(0),
-			/* 每个采样点对应的真实时刻（Date.now()），横轴刻度用它显示 HH:MM:SS */
-			ts: new Array(N).fill(Date.now()),
+			/* 每个采样点对应的真实时刻（Date.now()），横轴刻度用它显示 HH:MM:SS。
+			 * 初始按 2 秒采样间隔（poll.add(tick, 2)）倒推铺满整窗：否则 150 个点共用同一个时刻，
+			 * 刚打开页面时横轴标签会全部显示成同一时间（20261214 用户报障）。 */
+			ts: Array.from({ length: N }, (_, i) => Date.now() - (N - 1 - i) * 2000),
 			last: null, lastDev: null, cpu: td.cpuStat(stat), cpuPct: null, wan: wan, relay: relay, wifi: wifi || { radios: {}, aps: [] }, info: info, board: board,
 			clients: [], ping: null, apps: apps, hasWifi: !!(wifi && Object.keys(wifi.radios).length), mode: mode, act: act
 		};
@@ -581,20 +583,20 @@ return view.extend({
 		const W = 600, H = 160, L = 46, R = 6, T_Pad = 10, B = 16;   // 留出刻度文字的边距（T_Pad=顶边距，勿用 T，避免遮蔽翻译函数）；绘图区加高让曲线占比更大
 		/* 纵轴上限：跟随当前速率 + 衰减平滑（20261201）——取最近 12 个采样（约 24 秒）峰值；
 		 * 并保留上一次上限每 tick ×0.9 缓降，突发流量过后纵轴平滑降档不跳变；
-		 * 步长细梯度 1/1.2/1.5/2/2.5/3/4/5/6/8/10，上限 = 步长 ×6。 */
+		 * 步长细梯度 1/1.2/1.5/2/2.5/3/4/5/6/8/10，上限 = 步长 ×5（20261214 用户定案：6 等分刻度偏密，改 5 等分）。 */
 		const all = down.concat(up);
 		const recent = all.slice(-12);
 		const rawMax = Math.max(1, ...recent) * 1.15;
 		/* 衰减平滑：上限只能瞬间升、缓慢降，避免突发后纵轴在 K 与 M 之间来回跳 */
 		this.s.ymax = Math.max(rawMax, (this.s.ymax || 0) * 0.9);
-		const unitMax = td.rate(this.s.ymax / 6, this.s.inBytes);
+		const unitMax = td.rate(this.s.ymax / 5, this.s.inBytes);
 		const pow = Math.pow(10, Math.max(0, String(Math.floor(+unitMax[0] || 1)).length - 1));
 		const lead = +unitMax[0] / pow;
 		const LAD = [ 1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10 ];
 		const step = (LAD.find(x => x >= lead) || 10) * pow * (unitMax[1] == 'bps' ? 1
 			: unitMax[1] == 'Kbps' || unitMax[1] == 'KB/s' ? 1e3
 			: unitMax[1] == 'Mbps' || unitMax[1] == 'MB/s' ? 1e6 : 1e9);
-		const max = step * 6;
+		const max = step * 5;
 		const X = i => L + i * (W - L - R) / (N - 1);
 		/* Y 值钳制在绘图区内：窗口里早于当前量程的旧突发贴顶显示，绝不越出上边界 */
 		const Y = v => H - B - (Math.min(Math.max(0, v), max) / max) * (H - T_Pad - B);
@@ -628,7 +630,7 @@ return view.extend({
 			}
 		};
 
-		/* 纵轴：6 等分共 7 条刻度线（0..max），数值带单位（0/976.56K/1.90M…，参考智能网关 20261201） */
+		/* 纵轴：5 等分共 6 条刻度线（0..max），数值带单位（0/976.56K/1.90M…，参考智能网关 20261201；20261214 用户定案 6 等分改 5 等分） */
 		const grid = g('td-chart-grid'), gy = g('td-chart-y');
 		/* 纵轴刻度紧凑格式：沿用 td.rate 自适应 bps/Kbps/Mbps，只留单位首字母后缀（23.84M / 500K / 950），
 		 * 数值最多两位小数并去掉多余的 0，避免小数位过长挤占绘图区。 */
@@ -641,31 +643,32 @@ return view.extend({
 		};
 		if (grid) grid.textContent = '';
 		const yItems = [];
-		for (let k = 0; k <= 6; k++) {
-			const y = Y(max * k / 6);
+		for (let k = 0; k <= 5; k++) {
+			const y = Y(max * k / 5);
 			if (grid && k > 0) {
 				const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
 				ln.setAttribute('x1', L); ln.setAttribute('x2', W - R);
 				ln.setAttribute('y1', y); ln.setAttribute('y2', y);
 				grid.appendChild(ln);
 			}
-			const [ nv, nu ] = td.rate(max * k / 6, this.s.inBytes);
+			const [ nv, nu ] = td.rate(max * k / 5, this.s.inBytes);
 			/* 全部刻度沿用紧凑后缀（23.84M / 500K / 0），单位在卡片图例处展示（20261207 用户定案：纵轴不再带完整单位） */
 			yItems.push([ L - 4, y + 3, yLabel(nv, nu) ]);
 		}
 		if (gy) setText(gy, yItems);
 
-		/* 横轴：5 分钟窗口按 1 分钟一格共 6 个刻度，标签 HH:MM（20261201） */
+		/* 横轴：5 分钟窗口共 6 个刻度，标签 HH:MM:SS（20261214 用户定案）。
+		 * 原格式只到分钟，采样 2 秒一点时相邻标签常落在同一分钟，出现重复时间（16:39 16:39 16:39…）。 */
 		const gx = g('td-chart-x');
-		const hm = t => {
-			const d = new Date(t);
-			return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+		const hms = t => {
+			const d = new Date(t), p = n => String(n).padStart(2, '0');
+			return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
 		};
 		if (gx) {
 			const items = [];
 			for (let k = 0; k <= 5; k++) {
 				const idx = Math.round(k * (N - 1) / 5);
-				items.push([ X(idx), H - 4, hm(this.s.ts[idx]), k == 0 ? 'start' : k == 5 ? 'end' : 'middle' ]);
+				items.push([ X(idx), H - 4, hms(this.s.ts[idx]), k == 0 ? 'start' : k == 5 ? 'end' : 'middle' ]);
 			}
 			setText(gx, items);
 		}

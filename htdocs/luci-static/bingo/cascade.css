@@ -826,7 +826,7 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-cls span i{width:8px;height:8px;border-radius:3px;background:var(--accent)}
 .td-cls b{font-weight:600;color:var(--ink-2)}
 /* the chart takes whatever height the card has, so a taller neighbour never leaves a gap above it */
-.td-chart{display:block;margin:0 -24px -24px;padding-top:16px;width:calc(100% + 48px);flex:1 0 176px}
+.td-chart{display:block;margin:0;padding-top:16px;width:100%;flex:1 0 176px}
 
 /* 图表刻度文字：与整体 UI 一致（正文字体族、10px、弱化色，横轴同字号稍淡） */
 /* 坐标轴文字与描述文字（.td-facts dt）同字体格式：sans 13px、ink-3（20261201） */

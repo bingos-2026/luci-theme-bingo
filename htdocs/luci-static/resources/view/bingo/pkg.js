@@ -119,7 +119,6 @@ return view.extend({
 
 		root.appendChild(E('div', { 'class': 'td-head' }, [
 			E('div', {}, [
-				E('p', { 'class': 'td-eyebrow' }, [T('应用', 'Apps')]),
 				E('h1', { 'class': 'td-serif' }, [T('应用', 'Apps')]),
 				E('p', { 'class': 'td-sub' }, [T('管理软件源与已安装的应用。新装应用的入口会出现在「应用」导航中。', 'Manage software sources and installed apps. Newly installed apps appear in the Apps navigation.')])
 			])
