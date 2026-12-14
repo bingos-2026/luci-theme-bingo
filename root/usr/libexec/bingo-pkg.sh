@@ -138,7 +138,20 @@ discard)
 	;;
 remove)
 	[ -n "$2" ] || exit 1
-	opkg remove "$2" 2>&1 | tail -30
+	pkg="$2"
+	# 先卸反向依赖：opkg 拒绝卸载「被别的包依赖」的包（如 luci-i18n-passwall-zh-cn 依赖
+	# luci-app-passwall，卸载直接报 print_dependents_warning）。从 opkg status 里反查
+	# Depends 含本包的已装包，先卸它们再卸目标，避免用户看到「卸载不了」。
+	rev=$(awk -v p="$pkg" '
+		/^Package: /{ name=$2 }
+		/^Depends: /{ d=$0; sub(/^Depends: */, "", d); n=split(d, a, ",");
+			for (i=1;i<=n;i++) { gsub(/^ +| +$/, "", a[i]); if (a[i]==p) { print name; break } } }
+	' /usr/lib/opkg/status 2>/dev/null | grep -vx "$pkg" | sort -u | tr '\n' ' ')
+	if [ -n "$rev" ]; then
+		echo "先卸载依赖它的应用：$rev"
+		opkg remove $rev 2>&1 | tail -20
+	fi
+	opkg remove "$pkg" 2>&1 | tail -30
 	;;
 update)
 	opkg update 2>&1 | tail -40
