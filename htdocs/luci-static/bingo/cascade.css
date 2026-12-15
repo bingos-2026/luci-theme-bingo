@@ -638,6 +638,8 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-sec:not(.td-open) .ifacebadge[data-ssid]::after{content:attr(data-ssid)}
 .td-sec-h{display:flex;align-items:center;gap:8px}
 .td-detail{margin-left:auto;display:inline-flex;align-items:center;gap:2px;height:28px;padding:0 4px 0 8px;border:0;border-radius:10px;background:none;color:var(--ink-3);font:500 12.5px/1 var(--sans);cursor:pointer;transition:background var(--fast) var(--ease),color var(--fast) var(--ease)}
+/* 状态页网络卡片容器：搬出 #view（插在 #view 前），自带底部间距替代原 section 的间距 */
+#td-status{margin:0 0 16px}
 /* 端口卡片：图标放大居中 + 口名/协商速度（分色）在下方，等宽均匀平铺 */
 .td-portstrip{display:grid;grid-template-columns:repeat(var(--td-n,4),1fr);gap:8px;margin:2px 0 12px}
 .td-porttile{min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;
