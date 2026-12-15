@@ -46,11 +46,11 @@ function asList(v) {
 }
 
 /* 按现状探测模式（bingo.mode.cur 缺省时兜底） */
-function detectMode(network, wireless) {
+function detectMode(network, stas) {
 	const ports = asList(network['@device[0]'] ? network['@device[0]'].ports : []);
 	const wan = network.wan || {};
-	const sta = (uci.sections('wireless', 'wifi-iface') || []).find(s =>
-		s.mode == 'sta' && s['.name'] != 'wwan' && s.disabled != '1');
+	/* STA 段由调用方从 ubus wireless status 提取（uci 缓存不可靠） */
+	const sta = (stas || []).find(s => s.mode == 'sta' && s['.name'] != 'wwan');
 	if (sta) {
 		const nets = asList(sta.network);
 		if (nets.indexOf('lan') > -1) return 'relay';
@@ -65,29 +65,58 @@ function detectMode(network, wireless) {
 return view.extend({
 	load() {
 		/* 物理端口自适应（20261213 用户报障修复：lan3 被 ports([lan1,lan2]) 硬编码丢桥）——
-		 * 从 board.json 摸清本机实际端口集，apply 时过滤，WR3000K_V2(lan1-3+wan) 与
-		 * WR1811KJ(lan1-2+wan) 同代码兼容 */
+		 * 从 board.json 摸清本机实际端口集，apply 时过滤（WR3000K_V2 lan1-3+wan 端口自适应）*/
 		return L.resolveDefault(fs.read('/etc/board.json'), null).then((txt) => {
 			try {
 				const bn = (JSON.parse(txt || '{}').network || {});
 				/* board.json 结构：network.lan.ports=[lan1..] 数组 + network.wan.ports=['wan'] */
 				this._physPorts = ((bn.lan || {}).ports || []).concat((bn.wan && bn.wan.ports) || ['wan']);  /* board.json 的 wan 段无 ports 字段，兜底 'wan' */
 			} catch (e) { this._physPorts = null; }
-			return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo', 'firewall']), null).then(() => {
+			/* STA/radio 探测改走 ubus（wifiInfo→network.wireless status）：LuCI uci.load 存在并发缓存竞态，
+			 * wireless 包会被标记为「已加载空态」导致 sections 读空（20261211 实锤 sta=[]）。
+			 * uci.load('wireless') 保留用于写路径（apply 时 uci.set 需要），读路径一律 ubus。 */
+			const wlSt = L.resolveDefault(td.wifiInfo(), null);
+			return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo', 'firewall']), null).then(() => wlSt).then(wifi => {
+			const radios = (wifi || {}).radios || {};
+			const stas = [];
+			Object.keys(radios).forEach(rn => {
+				((radios[rn] || {}).interfaces || []).forEach(i => {
+					const c = (i && i.config) || {};
+					/* 4 模式配置隔离（20261211 用户定案）：停用的段也要回显——切模式卡时展示各模式自己的已保存配置 */
+					if (c.mode == 'sta')
+						stas.push({ '.name': i.section, device: rn, mode: 'sta', network: Array.isArray(c.network) ? c.network : String(c.network || '').split(' '), ssid: c.ssid, key: c.key, wds: c.wds, disabled: c.disabled });
+				});
+			});
+			const br = { g2: null, g5: null };
+			Object.keys(radios).forEach(rn => {
+				const b = ((radios[rn] || {}).config || {}).band;
+				if (b == '2g' && !br.g2) br.g2 = rn;
+				if (b == '5g' && !br.g5) br.g5 = rn;
+			});
+			this._br = br;   /* render/apply 共用（uci 缓存不可靠，频段映射以本次 ubus 结果为准） */
 			const mode = (uci.get('bingo', 'mode', 'cur') || '')
-				|| detectMode({ 'wan': uci.get('network', 'wan'), '@device[0]': uci.get('network', '@device[0]') }, null);
+				|| detectMode({ 'wan': uci.get('network', 'wan'), '@device[0]': uci.get('network', '@device[0]') }, stas);
 			const lan = uci.get('network', 'lan') || {};
 			const wan = uci.get('network', 'wan') || {};
 			/* STA 段按模式拆分（20261212 定案）：wds_sta=桥入 lan，wisp_sta=独占 wwan */
 			const staSec = (mode == 'relay') ? 'wds_sta' : 'wisp_sta';
 			const sta = uci.get('wireless', staSec) || uci.get('wireless', 'mode_sta') || {};
+			/* 4 模式配置隔离（20261211 用户定案）：各模式 STA 配置独立回显，切卡联动 */
+			const segCfg = (name) => {
+				const ub = (stas || []).find(s => s['.name'] == name) || {};
+				const u = uci.get('wireless', name) || {};
+				return { exists: !!u['.name'], enabled: !!u['.name'] && u.disabled != '1',
+					ssid: u.ssid || ub.ssid || '', key: u.key || '',
+					band: ((u.device || ub.device) == this._br.g2) ? 'g2' : (((u.device || ub.device) == this._br.g5) ? 'g5' : (this._br.g2 ? 'g2' : 'g5')) };
+			};
 			const curDns = Array.isArray(wan.dns) ? wan.dns : (wan.dns ? [ wan.dns ] : []);
 			return {
 				mode: mode,
 				lan: lan, wan: wan, sta: sta,
+				wds: segCfg('wds_sta'), wisp: segCfg('wisp_sta'),
 				dhcpIgnore: uci.get('dhcp', 'lan', 'ignore') == '1',
 				curDns: curDns,
-				staBand: (sta.device == 'radio0') ? 'radio0' : 'radio1'
+				staBand: (() => { const br = this._br || { g2: null, g5: null }; return (sta.device == br.g2) ? 'g2' : (sta.device == br.g5 ? 'g5' : (br.g2 ? 'g2' : 'g5')); })()
 			};
 			});
 		});
@@ -170,9 +199,10 @@ return view.extend({
 		]);
 
 		/* ---- 中继/放大 STA 控件（r110 改造中误删，r112 恢复；id 前缀 md-*） ---- */
+		const br = this._br || { g2: null, g5: null };
 		const band = E('select', { id: 'md-band', 'class': 'net-i' }, [
-			E('option', { value: 'radio0' }, [T('2.4G', '2.4 GHz')]),
-			E('option', { value: 'radio1' }, [T('5G', '5 GHz')])
+			E('option', { value: 'g2' }, [T('2.4G 频段', '2.4 GHz')]),
+			E('option', { value: 'g5' }, [T('5G 频段', '5 GHz')])
 		]);
 		band.value = data.staBand;
 
@@ -331,7 +361,7 @@ return view.extend({
 		/* 扫描填充下拉 */
 		const fillScan = (keepSsid) => {
 			scanState.textContent = T('扫描中…', 'Scanning…');
-			L.resolveDefault(callScan(band.value), {}).then(res => {
+			L.resolveDefault(callScan((this._br || { g2: 'radio0', g5: 'radio1' })[band.value] || band.value), {}).then(res => {
 				const list = (res && res.results) || [];
 				ssidSel.innerHTML = '';
 				for (const r of list) {
@@ -367,23 +397,35 @@ return view.extend({
 			if (id == self._curMode) return;
 			self._curMode = id;
 			paint();
+			/* 4 模式配置隔离（20261211 用户定案）：切卡回显该模式自己的已保存配置，
+			 * 点「保存并应用」才落盘——切卡本身不写任何 uci */
+			if (id == 'relay' || id == 'wisp') self.fillStaForm(id == 'relay' ? data.wds : data.wisp);
 			/* 进入中继/放大：不预扫描（用户定案 20261208），点「重新扫描」按钮才扫描 */
 		};
 
-
-		/* 首次进入：把当前模式的 STA 现状回显（与 relay.js 同口径：已配置 SSID 直显
-		 * 「当前配置」，不依赖扫描结果命中；重新扫描/换频段仍可更换） */
-		if (cur == 'relay' || cur == 'wisp') {
-			if (data.sta.ssid) {
+		/* 按 segCfg 回显 STA 表单（band/SSID/密码）；无配置则清空待填 */
+		this.fillStaForm = (seg) => {
+			if (!seg) return;
+			if (seg.band) band.value = seg.band;
+			if (seg.ssid) {
+				ssidMode.value = 'scan';
 				ssidSel.innerHTML = '';
-				ssidSel.appendChild(E('option', { value: data.sta.ssid },
-					[ data.sta.ssid + T('（当前配置）', ' (current)') ]));
-				ssidSel.value = data.sta.ssid;
-				scanState.textContent = T('已配置上级网络，点「重新扫描」可更换', 'Upstream configured — rescan to change');
+				ssidSel.appendChild(E('option', { value: seg.ssid },
+					[ seg.ssid + T('（该模式已保存配置）', ' (saved for this mode)') ]));
+				ssidSel.value = seg.ssid;
+				scanState.textContent = T('已保存上级网络，点「重新扫描」可更换', 'Saved — rescan to change');
 			} else {
 				ssidMode.value = 'manual';
-				ssidSel.appendChild(E('option', { value: '' }, [T('请扫描后选择', 'Scan and pick')]));
+				const m = document.getElementById('md-ssid-manual');
+				if (m) m.value = '';
 			}
+			pass.value = seg.key || '';
+		};
+
+
+		/* 首次进入：按当前模式回显该模式的已保存配置（4 模式隔离，与切卡联动同源） */
+		if (cur == 'relay' || cur == 'wisp') {
+			self.fillStaForm(cur == 'relay' ? data.wds : data.wisp);
 		}
 		syncSsidMode();
 
@@ -449,7 +491,7 @@ return view.extend({
 		const sta = uci.get('wireless', curSta);
 		const staWrite = (network, on) => {
 			if (!sta) uci.add('wireless', 'wifi-iface', curSta);
-			uci.set('wireless', curSta, 'device', ctx.band.value);
+			uci.set('wireless', curSta, 'device', (this._br || { g2: 'radio0', g5: 'radio1' })[ctx.band.value] || ctx.band.value);
 			uci.set('wireless', curSta, 'mode', 'sta');
 			uci.set('wireless', curSta, 'network', network);
 			uci.set('wireless', curSta, 'disabled', on ? '0' : '1');
@@ -477,10 +519,12 @@ return view.extend({
 				}
 			}
 		};
-		/* 独立 wwan/relay_bridge 辅助（与 relay.js 同口径，20261208 定稿） */
+		/* 独立 wwan/relay_bridge 辅助（与 relay.js 同口径，20261208 定稿）
+		 * 20261212 用户定案：辅助接口段配置保留只停用（disabled=1），不删除——
+		 * 切回中继时 proto/ipaddr/网关/DNS 原样恢复（20261211 用户重申"之前的配置也需要保存，只是不应用"） */
 		const dropAuxIfaces = () => {
-			if (uci.get('network', 'wwan')) uci.remove('network', 'wwan');
-			if (uci.get('network', 'relay_bridge')) uci.remove('network', 'relay_bridge');
+			if (uci.get('network', 'wwan')) uci.set('network', 'wwan', 'disabled', '1');
+			if (uci.get('network', 'relay_bridge')) uci.set('network', 'relay_bridge', 'disabled', '1');
 			uci.sections('firewall', 'zone').forEach(z => {
 				if (z.name != 'wan') return;
 				const nets = asList(uci.get('firewall', z['.name'], 'network'));

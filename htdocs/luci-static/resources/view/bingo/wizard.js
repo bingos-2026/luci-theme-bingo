@@ -121,7 +121,7 @@ return view.extend({
 	/* 频段标签：必须明确 2.4G / 5G。band 属性优先，缺省时用 .name 里的数字猜 */
 	const bandLabel = r => {
 		const b = r.band || (String(r['.name']).indexOf('0') > -1 ? '2g' : '5g');
-		return (b == '2g') ? '2.4 GHz' : '5 GHz';
+		return td.bandFull(b == '2g' ? '2g' : '5g');
 	};
 	/* 频段下拉：列出全部 wifi-device，用户明确选中继哪个频段的 radio */
 	const radios = uci.sections('wireless', 'wifi-device') || [];
@@ -273,7 +273,7 @@ return view.extend({
 
 		/* ---- Wi-Fi 快速设置 ---- */
 		const wifiRows = wifi.map(w => {
-			const band = (w.band == '2g') ? '2.4 GHz' : '5 GHz';
+			const band = td.bandFull(w.band == '2g' ? '2g' : '5g');
 			/* 两频段默认开启，不再提供开关；ssid/key 直接用唯一 id 取值 */
 			return E('div', { 'class': 'wz-wifi', 'data-radio': w.radio }, [
 				E('b', {}, [band]),
@@ -436,14 +436,14 @@ return view.extend({
 			for (const sid in wifiSet)
 				for (const k in wifiSet[sid]) uci.set('wireless', sid, k, wifiSet[sid][k]);
 
-			/* 有线模式：关闭中继——删除 wireless 里名为 wwan 的 STA 段
-			 *（含其它绑 wwan 网络的 STA 段，避免残留半连接）+ network 的 wwan 接口段 */
+			/* 有线模式：停用中继——STA 段与 wwan 接口段保留只停用（disabled=1，20261211 用户定案：
+			 * 之前的配置也需要保存只是不应用），不删除段本身 */
 			(uci.sections('wireless', 'wifi-iface') || []).forEach(s => {
 				if (s['.name'] == 'wwan' || (s.mode == 'sta' && netsOf(s).indexOf('wwan') > -1))
-					uci.remove('wireless', s['.name']);
+					uci.set('wireless', s['.name'], 'disabled', '1');
 			});
 			if (uci.get('network', 'wwan'))
-				uci.remove('network', 'wwan');
+				uci.set('network', 'wwan', 'disabled', '1');
 			/* 恢复有线：wan 配置从未被删，清停用标记即原样生效（20261213 用户定案，与 mode/relay 同口径） */
 			uci.unset('network', 'wan', 'auto');
 			uci.set('network', 'wan', 'disabled', '0');
@@ -558,6 +558,10 @@ return view.extend({
 			/* wan 配置整段保留（proto/ipaddr/网关等原样），只停用不删除（20261213 用户定案）。
 			 * 用 disabled='1' 与 mode.js/relay.js 同一选项口径，避免 auto/disabled 双轨打架 */
 			uci.set('network', 'wan', 'disabled', '1');
+			/* 模式记忆：必须落在 uci.save() 之前（写在 apply 之后只改浏览器缓存不落盘，
+			 * 20261211 实锤：向导建万能中继后工作模式页仍显示「路由 当前」） */
+			if (!uci.get('bingo', 'mode')) uci.add('bingo', 'net', 'mode');
+			uci.set('bingo', 'mode', 'cur', 'wisp');  /* 向导=万能中继，与工作模式页互认 */
 
 			/* 没有可复用的 STA 段就新建固定名 wisp_sta（20261212 定案） */
 			if (!sta) {
@@ -605,7 +609,6 @@ return view.extend({
 				box.innerHTML = '<div class="alert-message info"><h4>' +
 					esc(T('已保存，正在应用…', 'Saved, applying…')) +
 					'</h4><p>' + esc(T('中继已生效，正在连接上级 Wi‑Fi。', 'Relay applied — connecting to the upstream Wi‑Fi.')) + '</p></div>';
-				uci.set('bingo', 'mode', 'cur', 'wisp');  /* 向导=万能中继，写入模式记忆与工作模式页互认 */
 				return this._report(box, 'wisp');
 			}).catch(e => {
 				td.toast(T('应用失败：', 'Apply failed: ') + (e && e.message ? e.message : e));

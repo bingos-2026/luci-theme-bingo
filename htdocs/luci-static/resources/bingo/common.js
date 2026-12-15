@@ -12,12 +12,12 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261215dn';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261220ui';
 /* 主题打包版本（Bingo_V<yyyyMMddHHMM>）：bingo-pack.sh 打包时 sed 注入、打包后还原为 Bingo_V0 模板 */
 const BUILD = 'Bingo_V0';
 /* 主题版本号 Bingo-V<pkgver>-r<release>：随 PKG_RELEASE bump 同步改（luci.mk 空 Build/Compile
  * 会覆盖 Makefile 注入，故源文件直写，r100 用户定案 Bingo-V1.0.21-rXX 格式总览展示） */
-const THEME_VER = 'Bingo-V1.0.21-r133';
+const THEME_VER = 'Bingo-V1.0.21-r138';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -115,7 +115,7 @@ const GROUPS = [
 	  prefix: [ 'admin/network' ] },
 	{ id: 'wifi', icon: 'wifi', label: 'Wi‑Fi', pages: [ 'admin/bingo/wifi', 'admin/bingo/relay', 'admin/bingo/iot', 'admin/bingo/guest', 'admin/bingo/parent' ],
 	  more: [ 'admin/bingo/acl', 'admin/bingo/spectrum' ] },
-	{ id: 'advanced', icon: 'sliders', label: T('高级', 'Advanced'), pages: [ 'admin/bingo/advpf', 'admin/bingo/advdmz', 'admin/bingo/advupnp', 'admin/bingo/advddns', 'admin/bingo/advqos', 'admin/bingo/accel' ] },
+	{ id: 'advanced', icon: 'sliders', label: T('高级', 'Advanced'), pages: [ 'admin/bingo/advpf', 'admin/bingo/advdmz', 'admin/bingo/advupnp', 'admin/bingo/advddns', 'admin/bingo/advqos', 'admin/bingo/accel', 'admin/system/leds' ] },
 	{ id: 'security', icon: 'shield', label: T('安全', 'Security'),
 	  pages: [ 'admin/bingo/secmgmt', 'admin/bingo/nattype', 'admin/bingo/secdns', 'admin/bingo/secipmac', 'admin/bingo/securl', 'admin/bingo/secfw' ] },
 	{ id: 'apps', icon: 'grid', label: T('应用', 'Apps'), mob: false,
@@ -126,7 +126,7 @@ const GROUPS = [
 	/* more 中已隐藏：admin/system/mounts（挂载点，普通用户用不到） */
 	/* more 收敛 ≤6（20261130）：status/dashboard 与 dashboard 重复、processes 低频，移出显式清单（prefix 兜底仍在） */
 	  more: [ 'admin/bingo/logs', 'admin/dashboard', 'admin/status/realtime/load', 'admin/status/realtime/connections', 'admin/status/realtime/bandwidth', 'admin/status/realtime/wireless',
-	          'admin/system/leds', 'admin/system/crontab', 'admin/system/startup' ],
+	          'admin/system/crontab', 'admin/system/startup' ],
 	  prefix: [ 'admin/system', 'admin/status' ], own: true }
 ];
 
@@ -150,7 +150,9 @@ const HIDDEN = { 'admin/network/network': 1, 'admin/network/dhcp': 1, 'admin/net
 	/* 原生重启页被系统组重启子页（admin/bingo/reboot，含定时重启）替代 */
 	'admin/system/reboot': 1, 'admin/system/appearance': 1, 'admin/system/flash': 1,
 	'admin/status/logs': 1, 'admin/status/syslog': 1, 'admin/status/dmesg': 1,
-	'admin/status/iptables': 1 };
+	'admin/status/iptables': 1, 'admin/status/nftables': 1,
+	/* 原生防火墙状态页（nftables/iptables 双版本）已由安全组防火墙页覆盖，导航隐藏（20261214） */
+};
 
 function own(node) {
 	const a = (node && node.action) || {}, path = a.path || '';
@@ -558,7 +560,15 @@ function quality(dbm) {
 }
 
 function bandName(b) {
-	return ({ '2g': '2.4 GHz', '5g': '5 GHz', '6g': '6 GHz', '60g': '60 GHz' })[b] || b || 'Wi‑Fi';
+	return ({ '2g': '2.4G', '5g': '5G', '6g': '6G', '60g': '60G' })[b] || b || 'Wi‑Fi';
+}
+
+/* 独立出现的频段名（卡片标题、下拉选项、页签）：带上「频段」，
+ * 免得家里长辈把 Wi-Fi 的 5G 当成手机 5G 问「这路由器能连 5G 网吗」。
+ * 已经有 Wi-Fi / 无线前缀的位置用 bandName，不重复。 */
+function bandFull(b) {
+	return ({ '2g': T('2.4G 频段', '2.4 GHz'), '5g': T('5G 频段', '5 GHz'),
+		'6g': T('6G 频段', '6 GHz'), '60g': T('60G 频段', '60 GHz') })[b] || bandName(b);
 }
 
 function kind(name) {
@@ -643,6 +653,8 @@ function wifiInfo() {
 			(r.interfaces || []).forEach(i => {
 				if ((i.config || {}).mode == 'ap' && i.ifname)
 					aps.push({ radio: rname, band: (r.config || {}).band, ifname: i.ifname, ssid: (i.iwinfo || {}).ssid || (i.config || {}).ssid,
+					           /* 首页 Wi-Fi 卡要展示名称与密码：key/encryption 取自 uci（network.wireless status 已带 config） */
+					           key: (i.config || {}).key || '', encryption: (i.config || {}).encryption || '',
 					           network: (i.config || {}).network || [], up: !!r.up && !(i.config || {}).disabled });
 			});
 		});
@@ -760,6 +772,17 @@ function defaultRoute(text) {
  * 返回 { wan:{...原有 wan() 字段...}, relay:{ exists, up, ssid, signal, ip, proto } }。
  * 所有 ubus/文件读取都 L.resolveDefault 兜底，任何一个查询失败都不会卡住页面渲染。
  * wan() 保留为本函数的兼容封装（只取 wan 部分），旧调用点不用改。 */
+/* 双栈频段→wifi-device 段名映射（mac80211 radio0/radio1 与 mtwifi MT7981_1_1/MT7981_1_2 通用）。
+ * 以 wifi-device 的 band 字段为准（两栈都带 band='2g'/'5g'）。要求调用方已 uci.load('wireless')。 */
+function bandRadios() {
+	const out = { g2: null, g5: null };
+	uci.sections('wireless', 'wifi-device').forEach(r => {
+		if (r.band == '2g' && !out.g2) out.g2 = r['.name'];
+		if (r.band == '5g' && !out.g5) out.g5 = r['.name'];
+	});
+	return out;
+}
+
 function uplinks() {
 	/* WISP/中继判定：查 wireless 配置里的 STA 段（比 ubus status 的接口对象结构更稳定） */
 	const wlP = L.resolveDefault(uci.load('wireless'), null);
@@ -780,8 +803,17 @@ function uplinks() {
 		const nets = s => Array.isArray(s.network) ? s.network : String(s.network || '').split(' ');
 
 		/* ---- 中继（STA）侧：network 可为 wwan（经典中继）/ wan（旧热点放大）/ lan（万能中继桥接）----
-		 * 三种形态都没有独立 wwan 接口时，连接态与信号以 iwinfo assoclist 为准，地址/网关/DNS 取宿主接口。 */
-		const stas = (uci.sections('wireless', 'wifi-iface') || []).filter(s => s.mode == 'sta' && s.disabled != '1');
+		 * 三种形态都没有独立 wwan 接口时，连接态与信号以 iwinfo assoclist 为准，地址/网关/DNS 取宿主接口。
+		 * STA 段改从 wlSt（ubus wireless status）取：uplinks 与页面 load 并发 uci.load 时缓存互相替换（LuCI uci.load 竞态），
+		 * uci.sections 会读到空（20261211 上级 SSID 显示占位报障根因）。 */
+		const stas = [];
+		Object.keys(wlSt || {}).forEach(rn => {
+			(wlSt[rn] && wlSt[rn].interfaces || []).forEach(i => {
+				const c = (i && i.config) || {};
+				if (c.mode == 'sta' && !c.disabled)
+					stas.push({ '.name': i.section, device: rn, mode: 'sta', network: Array.isArray(c.network) ? c.network : nets(c.network), ssid: c.ssid, key: c.key, wds: c.wds, disabled: c.disabled });
+			});
+		});
 		const staSec = stas.find(s => nets(s).some(n => n == 'wwan' || n == 'wan' || n == 'lan')) || null;
 		const wwIf = list.find(i => i.interface == 'wwan');
 		const wanIf = list.find(i => i.interface == 'wan');
@@ -864,7 +896,9 @@ function uplinks() {
 				};
 			}
 
-			return { wan: w, relay: relay };
+			/* 主用上行标记：内核默认路由落在 relay.device（如 WISP 的 apcli0）时中继为主用，
+			 * 否则维持有线优先（20261211 用户报障：wan 口插线时总览误显有线，实际走 2G 万能中继） */
+			return { wan: w, relay: relay, active: (def && relay.up && relay.device && def.dev == relay.device) ? 'relay' : 'wan' };
 		};
 
 		/* 信号/连接态：STA 接口的关联列表（iwinfo assoclist）。桥接 lan / 绑 wan 的 STA 没有独立
@@ -999,8 +1033,8 @@ return baseclass.extend({
 	loadMenu: loadMenu, flatten: flatten, realNode: realNode, menuHas: menuHas, software: software, grouped: grouped, appIcon: appIcon, service: service,
 	loadSettings: loadSettings, saveSettings: saveSettings, applyLook: applyLook, toast: toast, motion: motion, leave: leave, press: press,
 	mt: mt,
-	rate: rate, bytes: bytes, duration: duration, signal: signal, quality: quality, bandName: bandName, connName: connName,
-	readFile: readFile, temperature: temperature, wifiInfo: wifiInfo, clients: clients, uplinks: uplinks, wan: wan, ports: ports, dnsName: dnsName, netdev: netdev, cpuStat: cpuStat,
+	rate: rate, bytes: bytes, duration: duration, signal: signal, quality: quality, bandName: bandName, bandFull: bandFull, connName: connName,
+	readFile: readFile, temperature: temperature, wifiInfo: wifiInfo, clients: clients, uplinks: uplinks, wan: wan, ports: ports, dnsName: dnsName, netdev: netdev, cpuStat: cpuStat, bandRadios: bandRadios,
 	board: () => L.resolveDefault(callBoard(), {}),
 	sysinfo: () => L.resolveDefault(callInfo(), {}),
 	services: () => L.resolveDefault(callServices(), {}), mounts: () => L.resolveDefault(callMounts(), []),

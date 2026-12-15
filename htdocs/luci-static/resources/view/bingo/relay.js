@@ -68,8 +68,18 @@ return view.extend({
 				/* board.json 结构：network.lan.ports=[lan1..] 数组 + network.wan.ports=['wan'] */
 				this._physPorts = ((bn.lan || {}).ports || []).concat((bn.wan && bn.wan.ports) || ['wan']);  /* board.json 的 wan 段无 ports 字段，兜底 'wan' */
 			} catch (e) { this._physPorts = null; }
-			return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo', 'firewall']), null).then(() => {
+			return L.resolveDefault((function(){ try { uci.unload('wireless'); } catch (e) {} return uci.load(['network', 'wireless', 'dhcp', 'bingo', 'firewall']); })(), null).then(() => {
 			migrateSta();
+			/* 频段映射走 ubus（uci 缓存竞态不可靠，与 mode.js M8 同口径） */
+			return L.resolveDefault(td.wifiInfo(), null).then(wifi => {
+			const radiosW = (wifi || {}).radios || {};
+			const br = { g2: null, g5: null };
+			Object.keys(radiosW).forEach(rn => {
+				const b = ((radiosW[rn] || {}).config || {}).band;
+				if (b == '2g' && !br.g2) br.g2 = rn;
+				if (b == '5g' && !br.g5) br.g5 = rn;
+			});
+			this._br = br;
 			let mode = uci.get('bingo', 'mode', 'cur') || '';
 			const sta = uci.get('wireless', activeSta()) || {};
 			const on = !!sta['.name'] && sta.disabled != '1';
@@ -79,20 +89,31 @@ return view.extend({
 					mode = 'wisp';
 				else if (nets.indexOf('wwan') > -1)
 					mode = uci.get('network', 'relay_bridge') ? 'relay' : 'wisp';
-			else
-				mode = 'relay';
+				else
+					mode = 'relay';
 			}
 			pickSta(mode);
+			/* WDS/万能中继两套配置独立回显（20261211 用户定案：配置文件不能混用）——
+			 * 每套各自的 ssid/key/加密/频段，切模式卡时表单按选中模式回显对应段的配置 */
+			const segCfg = (name) => {
+				const s = uci.get('wireless', name) || {};
+				return { exists: !!s['.name'], enabled: !!s['.name'] && s.disabled != '1',
+					ssid: s.ssid || '', key: s.key || '', enc: s.encryption || '',
+					band: (s.device == br.g2) ? 'g2' : (s.device == br.g5 ? 'g5' : (br.g2 ? 'g2' : 'g5')) };
+			};
 			return {
 				on: on,
 				mode: (on ? mode : (uci.get('bingo', 'mode', 'cur') == 'wisp' ? 'wisp' : 'relay')),
-				band: (sta.device == 'radio0') ? 'radio0' : 'radio1',
+				band: (sta.device == br.g2) ? 'g2' : (sta.device == br.g5 ? 'g5' : (br.g2 ? 'g2' : 'g5')),
+				wds: segCfg('wds_sta'),
+				wisp: segCfg('wisp_sta'),
 				staSsid: sta.ssid || '',
 				staEnc: (sta.encryption && sta.encryption != 'none') ? true : false,
 				staKey: sta.key || '',
 				lan: uci.get('network', 'lan') || {},
 				wan: uci.get('network', 'wan') || {}
 			};
+			});
 			});
 		});
 	},
@@ -121,9 +142,10 @@ return view.extend({
 		]);
 		md.value = data.mode;
 
+		const br = this._br || { g2: null, g5: null };
 		const band = E('select', { id: 'rl-band', 'class': 'net-i' }, [
-			E('option', { value: 'radio0' }, [T('2.4G', '2.4 GHz')]),
-			E('option', { value: 'radio1' }, [T('5G', '5 GHz')])
+			E('option', { value: 'g2' }, [T('2.4G 频段', '2.4 GHz')]),
+			E('option', { value: 'g5' }, [T('5G 频段', '5 GHz')])
 		]);
 		band.value = data.band;
 
@@ -191,17 +213,31 @@ return view.extend({
 			T('万能中继-无线信号作为 WAN 上联走 NAT，路由 / DHCP / Wi-Fi 功能照常；WAN 口插线时作为备用上行。', 'Universal Repeater - the wireless link becomes the WAN uplink behind NAT; routing, DHCP and Wi-Fi keep working. A cable on the WAN port acts as a fallback uplink.'),
 			T('接口地址默认由上级自动分配，选「手动」需填写上级网段的 IP 地址、网关与主 DNS。', 'Pick "Automatic" for an upstream address, or "Manual" to enter the upstream subnet IP, gateway and primary DNS.')
 		]);
+		/* 切模式卡联动：表单按选中模式回显对应配置段的 SSID/密码/频段/加密（两套配置独立，20261211 用户定案） */
+		const applySegForm = () => {
+			const seg = (md.value == 'relay') ? data.wds : data.wisp;
+			if (!seg) return;
+			if (seg.band) band.value = seg.band;
+			if (ssidMode.value == 'manual') {
+				const m = document.getElementById('rl-ssid-manual');
+				if (m) m.value = seg.ssid;
+			}
+			if (seg.enc && seg.enc != 'none') { pass.value = seg.key || ''; }
+			else { pass.value = ''; pass.disabled = true; }
+		};
 		const syncMode = () => {
 			(md.value == 'wisp') ? wispNote() : relayNote();
 			fillIf();
+			applySegForm();
 		};
 		md.addEventListener('change', syncMode);
+		applySegForm();   /* 初次渲染按当前模式回显对应段 */
 
 		/* ---- SSID 扫描（空下拉自动扫；带空值占位，避免隐式替用户选网） ---- */
 		const initialSsid = data.staSsid;
 		const fillScan = (keepSsid) => {
 			scanState.textContent = T('扫描中…', 'Scanning…');
-			L.resolveDefault(callScan(band.value), {}).then(res => {
+			L.resolveDefault(callScan((this._br || { g2: 'radio0', g5: 'radio1' })[band.value] || band.value), {}).then(res => {
 				const list = ((res && res.results) || []).slice()
 					/* 按信号强度降序：强的上级网络排前面，肉眼可先挑信号好的 */
 					.sort((a, b) => (b.signal != null ? b.signal : -999) - (a.signal != null ? a.signal : -999));
@@ -336,7 +372,8 @@ return view.extend({
 		};
 		/* 独立 wwan/relay_bridge 段的幂等清理（wisp/relay 各自使用，关闭时一并回收） */
 		const dropAuxIfaces = () => {
-			if (uci.get('network', 'wwan')) uci.remove('network', 'wwan');
+			/* 辅助接口段保留只停用（disabled=1），切回时原样恢复——20261211 用户定案 */
+			if (uci.get('network', 'wwan')) uci.set('network', 'wwan', 'disabled', '1');
 			if (uci.get('network', 'relay_bridge')) uci.remove('network', 'relay_bridge');
 			/* wan zone 里可能残留 wwan 成员（浏览器端 uci 无 @zone[N] 语法，遍历具名段） */
 			uci.sections('firewall', 'zone').forEach(z => {
@@ -415,14 +452,15 @@ return view.extend({
 			if (!ssid) { td.toast(T('请扫描选择或手动填写上级 Wi-Fi 名称', 'Pick or enter the upstream SSID')); return; }
 		}
 
-		return L.resolveDefault(uci.load(['network', 'wireless', 'dhcp', 'bingo', 'firewall']), null).then(() => {
-			const rd = radios();
-			if (!rd['2g'] || !rd['5g']) { td.toast(T('无线频段缺失，无法配置中继')); return; }
+		return L.resolveDefault((function(){ try { uci.unload('wireless'); } catch (e) {} return uci.load(['network', 'wireless', 'dhcp', 'bingo', 'firewall']); })(), null).then(() => {
+			/* radio 存在性用 load 时 ubus 提取的 _br（uci 缓存竞态下 radios() 会读空误判，20261211 M9 回归根因） */
+			const rd = this._br;
+			if (!rd || !rd.g2 || !rd.g5) { td.toast(T('无线频段缺失，无法配置中继')); return; }
 
 			/* STA 具名段（与 mode.js 共用 mode_sta） */
 			const staWrite = (network) => {
 				if (!uci.get('wireless', STA)) uci.add('wireless', 'wifi-iface', STA);
-				uci.set('wireless', STA, 'device', ctx.band.value);
+				uci.set('wireless', STA, 'device', (this._br || { g2: 'radio0', g5: 'radio1' })[ctx.band.value] || ctx.band.value);
 				uci.set('wireless', STA, 'mode', 'sta');
 				uci.set('wireless', STA, 'network', network);
 				uci.set('wireless', STA, 'disabled', '0');
@@ -470,11 +508,13 @@ return view.extend({
 			hijackLegacyClean();
 			/* 劫持目的地记忆已废弃（IP DNAT→域名），不再读取既有规则值 */
 			if (!on) {
-				/* 关闭：STA 停用 + 还原路由态 */
-				if (uci.get('wireless', STA)) {
-				uci.set('wireless', STA, 'disabled', '1');
-				uci.unset('wireless', STA, 'wds');   /* 真桥 WDS 标志回收 */
-			}
+				/* 关闭：两套 STA 段都停用（配置保留不删除，20261211 用户定案） */
+				for (const n of ['wds_sta', 'wisp_sta', 'mode_sta']) {
+					if (uci.get('wireless', n)) {
+					uci.set('wireless', n, 'disabled', '1');
+					uci.unset('wireless', n, 'wds');   /* 真桥 WDS 标志回收 */
+				}
+				}
 			ports(lanN);
 			wanOn('wan', true); wanOn('wan6', true);
 			dropAuxIfaces();
@@ -512,11 +552,17 @@ return view.extend({
 				uci.set('dhcp', 'lan', 'ignore', '1');
 				uci.set('dhcp', 'lan', 'ra', 'disabled');
 				pickSta('relay');  /* 本分支写 wds_sta */
+				/* 停用对方段（万能中继 wisp_sta）——两套配置独立保存，互不覆盖，只停用不删除 */
+				if (uci.get('wireless', 'wisp_sta')) uci.set('wireless', 'wisp_sta', 'disabled', '1');
+				if (uci.get('wireless', 'mode_sta')) uci.set('wireless', 'mode_sta', 'disabled', '1');
 				/* WDS 中继：启用域名劫持（bingos.setup→本机，DNS 拉回+dnsmasq 应答） */
 				dnsHijackSet(true);
 				modeMemo('relay');
 			} else {
 				pickSta('wisp');  /* 本分支写 wisp_sta */
+				/* 停用对方段（WDS 中继 wds_sta）——两套配置独立保存，互不覆盖，只停用不删除 */
+				if (uci.get('wireless', 'wds_sta')) uci.set('wireless', 'wds_sta', 'disabled', '1');
+				if (uci.get('wireless', 'mode_sta')) uci.set('wireless', 'mode_sta', 'disabled', '1');
 				/* 万能中继：STA 独占 wwan 接口（修复：旧实现与有线 wan 共用接口，
 				 * udhcpc 只跑在有线 netdev 上，纯无线场景拿不到地址）。网线插着时
 				 * wan 仍是备用上行（同 zone 双 DHCP，wwan metric=20 优先级靠后）。 */

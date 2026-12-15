@@ -1,5 +1,5 @@
 #!/bin/sh
-# 指示灯网络检测（WR1811KJ 双色状态灯 blue:status / red:status）
+# 指示灯网络检测（WR3000K_V2 三色状态灯 green:status / blue:status / red:status，双色机兼容）
 # 规则：检测地址（默认 3 个国内公共地址）全部 ping 不通 → 红灯；任一恢复 → 蓝灯；开关关闭 → 熄灭
 # 数据面：后台 loop 持续检测互联网，结果写入 /tmp/bingo-led.result（key=value 行），页面直接 fs.read 读取。
 STATE=/tmp/bingo-led.state
@@ -50,7 +50,7 @@ set_led() { # ok|fail|off
 			off)  echo 0 > "$GREEN"; echo 0 > "$RED"; echo 0 > "$BLUE" ;;
 		esac
 	else
-		# 双色机（WR1811KJ）：蓝=通网，红=不通
+		# 双色机：蓝=通网，红=不通
 		case "$1" in
 			ok)   echo 0 > "$RED"; echo 1 > "$BLUE" ;;
 			fail) echo 1 > "$RED"; echo 0 > "$BLUE" ;;

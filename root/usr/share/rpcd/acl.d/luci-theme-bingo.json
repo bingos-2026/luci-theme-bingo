@@ -34,7 +34,8 @@
         ],
         "luci": [
           "getMountPoints",
-          "getTimezones"
+          "getTimezones",
+          "getBuiltinEthernetPorts"
         ],
         "uci": [
           "get"

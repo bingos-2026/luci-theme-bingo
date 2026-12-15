@@ -260,8 +260,8 @@ return view.extend({
 	render(data) {
 		this._ctx = { radio: 'radio0', body: null };
 		const bandSel = E('select', { id: 'spec-band', 'class': 'net-i' }, [
-			E('option', { value: 'radio0' }, ['2.4G']),
-			E('option', { value: 'radio1' }, ['5G'])
+			E('option', { value: 'radio0' }, [T('2.4G 频段', '2.4 GHz')]),
+			E('option', { value: 'radio1' }, [T('5G 频段', '5 GHz')])
 		]);
 		const tabs = E('div', { 'class': 'net-f' }, [
 			E('label', {}, [T('频段', 'Band')]),

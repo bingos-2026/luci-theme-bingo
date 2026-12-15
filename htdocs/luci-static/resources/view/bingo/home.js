@@ -80,6 +80,8 @@ return view.extend({
 	/* 活动上行选择：有线优先（有线口有物理链路且在线），有线不通才用中继；单一上行视图 */
 	activeUp(up) {
 		const w = up && up.wan, r = (up && up.relay) || {};
+		/* 实际默认路由优先：中继为主用时即便 wan 口有线也显示无线拓扑（兜底链路不再抢主卡） */
+		if (up && up.active == 'relay' && r.up) return 'relay';
 		if (w && w.up && w.wired) return 'wan';
 		if (r.up) return 'relay';
 		return null;
@@ -175,7 +177,7 @@ return view.extend({
 		/* Cards below the top row, in reading order. Each goes into whichever column is shorter so far
 		 * (rough heights), so the two columns stay balanced whatever is hidden or missing. */
 		/* 卡片进入较矮的一列（粗略估高），两列保持均衡；具体等高由 CSS 的 flex 拉伸兜底 */
-		const H = { ports: 6, wifi: 4, apps: 3, dev: 2, rate: 4, actions: 3 }, cols = [ [], [] ], h = [ 0, 0 ];
+		const H = { ports: 6, wifi: 6, apps: 3, dev: 2, rate: 4, actions: 3 }, cols = [ [], [] ], h = [ 0, 0 ];
 		for (const [ k, html ] of [
 			[ 'ports', card('ports', 'k-ports', `
 					<div class="td-card-h"><h3>${esc(T('网口', 'Ports'))}</h3><span class="td-muted" id="td-ports-n"></span></div>
@@ -184,7 +186,7 @@ return view.extend({
 					<div class="td-card-h"><h3>${esc(T('在线设备', 'Online devices'))}</h3><a href="${L.url('admin/clients')}">${esc(T('全部', 'All'))}${icon('chev')}</a></div>
 					<div id="td-devs"><div class="td-empty-row">${esc(T('正在读取…', 'Loading…'))}</div></div>`) ],
 			[ 'wifi', this.s.hasWifi ? card('wifi', 'k-wifi', `
-					<div class="td-card-h"><h3>Wi‑Fi</h3><a href="${L.url('admin/network/wireless')}">${esc(T('设置', 'Settings'))}${icon('chev')}</a></div>
+					<div class="td-card-h"><h3>${esc(T('Wi‑Fi 密码', 'Wi-Fi password'))}</h3><a href="${L.url('admin/bingo/wifi')}#wifi-setting">${esc(T('设置', 'Settings'))}${icon('chev')}</a></div>
 					<div id="td-wifi"></div>`) : '' ],
 			[ 'apps', apps.length ? card('apps', 'k-apps', `
 					<div class="td-card-h"><h3>${esc(T('应用', 'Apps'))}</h3><a href="${L.url('admin/apps')}">${esc(T('全部', 'All'))}${icon('chev')}</a></div>
@@ -231,6 +233,7 @@ return view.extend({
 		this.paintSys();
 		this.refreshSta();
 		this.paintWifi(this.s.wifi);
+		this.bindWifi();
 		this.refreshPorts();
 		this.ticks = 0;
 		this.sample(dev, info);
@@ -368,34 +371,87 @@ return view.extend({
 		this.s.wifi = wifi;
 		if (!box) return;
 
-		const radios = wifi.radios || {}, aps = wifi.aps || [];
+		const aps = wifi.aps || [];
 		const devs = k => k + ' ' + T('台', k == 1 ? 'client' : 'clients');
 		const guest = aps.find(a => (a.network || []).some(x => /guest/i.test(x)));
-		/* A band with another name shows it on its tile. */
-		const tile = (label, value, sub, off) => `<div${off ? ' class="off"' : ''}><dt>${esc(label)}</dt><dd>${esc(value)}</dd>${sub ? `<dd>${esc(sub)}</dd>` : ''}</div>`;
-		/* labelHtml 版：SSID 部分加粗（20261201），调用方自行 esc */
-		const tileHtml = (labelHtml, value, sub, off) => `<div${off ? ' class="off"' : ''}><dt>${labelHtml}</dt><dd>${esc(value)}</dd>${sub ? `<dd>${esc(sub)}</dd>` : ''}</div>`;
+		const shown = this.s.pwShown || (this.s.pwShown = {});
 
-		/* 频段行逐行取各自 radio 上主 AP 的 SSID（radio0→2.4G 行、radio1→5G 行，按频段匹配不串行）；
-		 * 卡片头部汇总显示总连接台数，而不是某一个 SSID。 */
-		const tiles = Object.keys(radios).sort((a, b) => String((radios[a].config || {}).band).localeCompare(String((radios[b].config || {}).band))).map(r => {
-			const c = radios[r].config || {}, iw = (radios[r].iwinfo || {});
-			const on = radios[r].up && !c.disabled;
-			const width = String(c.htmode || '').replace(/^[A-Z]+/, '');
-			const mine = aps.filter(a => a.radio == r && a != guest);
-			/* 本频段自己的 SSID：优先取该 radio 下第一个在线 AP 的 ssid，离线时取配置里的第一个 */
-			const own = (mine.find(a => a.up) || mine[0] || {}).ssid || '';
-			const label = td.bandName(c.band) + (own ? ' · <b class="td-kv-ssid">' + esc(own) + '</b>' : '');
-			return tileHtml(label,
-				on ? devs(mine.reduce((a, ap) => a + ap.stations.length, 0)) : T('已关闭', 'Off'),
-				on ? `${T('信道', 'Ch')} ${iw.channel || c.channel || 'auto'}${width ? ` · ${width} MHz` : ''}` : '', !on);
+		/* 访客网络：默认展示的那一份——独立密码、与家里设备隔离，主操作是分享 */
+		let guestHtml = '';
+		if (guest) {
+			const gk = guest.key || '', gid = guest.ifname || 'guest';
+			const gpw = !guest.up
+				? `<dd class="td-wifimeta">${esc(T('未开启，开启后朋友上网也进不了你家网络', 'Off. Turn it on so guests can get online without your home network'))}</dd>`
+				: (!gk
+					? `<dd class="td-wifipw"><span class="k">${esc(T('密码', 'Password'))}</span><span class="v">${esc(T('无密码（开放网络）', 'Open network'))}</span></dd>`
+					: `<dd class="td-wifipw"><span class="k">${esc(T('密码', 'Password'))}</span>`
+						+ `<span class="v${shown[gid] ? ' on' : ''}">${shown[gid] ? esc(gk) : '••••••••••'}</span>`
+						+ `<button class="td-icon-btn" type="button" data-act="eye" data-k="${esc(gid)}" aria-pressed="${shown[gid] ? 'true' : 'false'}" aria-label="${esc((shown[gid] ? T('隐藏', 'Hide') : T('显示', 'Show')) + ' ' + T('访客网络密码', 'guest password'))}">${icon(shown[gid] ? 'eye' : 'eye-off')}</button>`
+						+ `<button class="td-icon-btn" type="button" data-act="copy" data-k="${esc(gid)}" aria-label="${esc(T('复制访客网络密码', 'Copy guest password'))}">${icon('doc')}</button>`
+						+ `</dd>`);
+			guestHtml = `<dl class="td-kv td-wifilist"><div class="td-wifiband td-wifiguest${guest.up ? '' : ' off'}">`
+				+ `<dt><span class="td-chip">${esc(T('访客', 'Guest'))}</span><b class="td-kv-ssid">${esc(guest.ssid || '')}</b>`
+				+ `<a class="td-icon-btn" href="${L.url('admin/bingo/guest')}" aria-label="${esc(T('分享访客网络', 'Share guest network'))}">${icon('grid')}</a></dt>`
+				+ gpw
+				+ `<dd class="td-wifimeta">${esc(guest.up ? devs(guest.stations.length) + ' · ' + T('与家里网络隔离，看不到你家电脑和 NAS', 'Isolated from your home network') : '')}</dd></div></dl>`;
+		}
+
+		/* 卡片只放访客那一份（20261214 用户定案：主人网络收进「设置」页，不在首页暴露）。
+		 * 真机实测：出厂不创建 wifi_guest2g/5g，所以「没有访客」是常态——
+		 * 必须给可操作的空态，绝不能回落去显示主人频段密码。 */
+		if (!guestHtml) {
+			guestHtml = `<div class="td-wifiempty">`
+				+ `<p>${esc(T('访客网络还没开启', 'Guest network is off'))}</p>`
+				+ `<p class="s">${esc(T('开了以后，朋友能上网，但看不到你家电脑和 NAS。', 'Turn it on so guests get online without seeing your devices.'))}</p>`
+				+ `<a class="btn primary" href="${L.url('admin/bingo/guest')}">${esc(T('开启访客网络', 'Turn on guest Wi-Fi'))}</a>`
+				+ `</div>`;
+		}
+		this.put(box, guestHtml);
+	},
+
+	/* ---------- Wi-Fi 卡交互：显示/隐藏密码、复制（事件委托，卡片重绘后仍有效） ---------- */
+
+	copyText(text) {
+		if (!text) return Promise.resolve(false);
+		/* 管理页多为 http://192.168.x.x：非安全上下文下 navigator.clipboard 不存在，回退 execCommand */
+		if (navigator.clipboard && window.isSecureContext)
+			return navigator.clipboard.writeText(text).then(() => true, () => this.copyFallback(text));
+		return Promise.resolve(this.copyFallback(text));
+	},
+
+	copyFallback(text) {
+		const ta = document.createElement('textarea');
+		ta.value = text;
+		ta.setAttribute('readonly', '');
+		ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+		document.body.appendChild(ta);
+		ta.select();
+		let ok = false;
+		try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+		ta.remove();
+		return ok;
+	},
+
+	bindWifi() {
+		const box = this.$('td-wifi');
+		if (!box || box._bound) return;
+		box._bound = true;
+		box.addEventListener('click', ev => {
+			const btn = ev.target.closest('[data-act]');
+			if (!btn) return;
+			const k = btn.dataset.k;
+			const ap = ((this.s.wifi || {}).aps || []).find(a => (a.ifname || a.radio) == k) || {};
+			if (btn.dataset.act == 'eye') {
+				this.s.pwShown = this.s.pwShown || {};
+				this.s.pwShown[k] = !this.s.pwShown[k];
+				this.paintWifi(this.s.wifi);
+			}
+			else if (btn.dataset.act == 'copy') {
+				this.copyText(ap.key || '').then(ok => {
+					td.toast(ok ? T('密码已复制', 'Password copied') : T('复制失败，请长按密码手动选择', 'Copy failed, select the text manually'));
+				});
+			}
 		});
-
-		if (guest)
-			tiles.push(tile(T('访客网络', 'Guest network'), guest.up ? devs(guest.stations.length) : T('未开启', 'Off'), guest.ssid, !guest.up));
-
-		/* Wi‑Fi 卡：头部不再显示「N 台设备已连接」汇总，连接台数只在各频段行内显示 */
-		this.put(box, (tiles.length ? `<dl class="td-kv">${tiles.join('')}</dl>` : ''));
 	},
 
 	/* ---------- ports and storage: ports, apps and the gateway ping every 30 s; storage comes with the system info we already poll ---------- */

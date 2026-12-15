@@ -8,9 +8,9 @@
 {%
 	const zh = !!match(dispatcher.lang ?? '', /^zh/);
 	const T = (z, e) => zh ? z : e;
-	const sprite = `${media}/icons.svg?v=20261215dn`;
+	const sprite = `${media}/icons.svg?v=20261220ui`;
 	/* 与 header.ut 的 ver 同步 bump（资源缓存版本） */
-	const ver = '20261215dn';
+	const ver = '20261220ui';
 	const user = duser ?? 'root';
 	const custom = fuser && fuser != user;
 	const board = ubus.call('system', 'board') ?? {};
@@ -36,13 +36,15 @@
 
 		<label class="td-field">
 			<svg class="i" aria-hidden="true"><use href="{{ sprite }}#lock"></use></svg>
-			<input name="luci_password" id="luci_password" type="password" autocomplete="current-password" placeholder="{{ T('管理密码', 'Password') }}" autofocus>
-			<button class="eye" type="button" id="td-eye" title="{{ T('显示密码', 'Show password') }}"><svg class="i" aria-hidden="true"><use href="{{ sprite }}#eye"></use></svg></button>
+			<input name="luci_password" id="luci_password" type="password" autocomplete="current-password"
+				aria-label="{{ T('管理密码', 'Password') }}"
+				placeholder="{{ T('管理密码', 'Password') }}" autofocus>
+			<button class="eye" type="button" id="td-eye"
+				data-show="{{ T('显示密码', 'Show password') }}" data-hide="{{ T('隐藏密码', 'Hide password') }}"
+				aria-label="{{ T('显示密码', 'Show password') }}" aria-pressed="false" title="{{ T('显示密码', 'Show password') }}"><svg class="i" aria-hidden="true"><use href="{{ sprite }}#eye-off"></use></svg></button>
 		</label>
 
-		<button class="btn primary" type="submit" id="td-go">{{ T('进入', 'Sign in') }} <svg class="i" aria-hidden="true"><use href="{{ sprite }}#arrow"></use></svg></button>
-
-		<p class="td-luser" id="td-luser"{% if (custom): %} hidden{% endif %}>{{ T('将以', 'Signing in as') }} <b>{{ entityencode(user) }}</b> {{ T('身份登录', '') }} · <button type="button" id="td-switch">{{ T('换个用户', 'Other user') }}</button></p>
+		<button class="btn primary" type="submit" id="td-go">{{ T('进入管理后台', 'Sign in') }} <svg class="i" aria-hidden="true"><use href="{{ sprite }}#arrow"></use></svg></button>
 	</form>
 
 	<div class="td-lfoot">{{ T('BingOS・让 OpenWrt 更易用!', 'BingOS・OpenWrt Made Simple!') }}</div>
@@ -60,16 +62,13 @@
 			/* 明文可见=睁眼(#eye)；密码隐藏=闭眼(#eye-off) */
 			var use = eye.querySelector('use');
 			if (use) use.setAttribute('href', use.getAttribute('href').replace(/#eye(-off)?$/, pw.type == 'text' ? '#eye' : '#eye-off'));
-			eye.title = pw.type == 'text' ? '隐藏密码' : '显示密码';
+			var shown = pw.type == 'text';
+			var label = shown ? (eye.dataset.hide || '隐藏密码') : (eye.dataset.show || '显示密码');
+			eye.title = label;
+			/* aria：读屏器要能念出「显示/隐藏密码」当前状态 */
+			eye.setAttribute('aria-label', label);
+			eye.setAttribute('aria-pressed', String(shown));
 			pw.focus();
-		});
-
-		document.getElementById('td-switch').addEventListener('click', function() {
-			document.getElementById('td-ufield').hidden = false;
-			document.getElementById('td-luser').hidden = true;
-			var u = document.getElementById('luci_username');
-			u.value = '';
-			u.focus();
 		});
 
 		form.addEventListener('submit', function() {

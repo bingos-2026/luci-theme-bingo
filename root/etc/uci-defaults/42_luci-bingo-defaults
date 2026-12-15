@@ -20,9 +20,15 @@ for s in $(uci show wireless | sed -n "s/^wireless\.\([^.=]*\)=wifi-iface$/\1/p"
 	uci set wireless.$s.key='9876543210'
 	uci set wireless.$s.mode='ap'
 done
-# radio 强制启用
+# radio 强制启用 + 默认穿墙功率（mtwifi 栈 txpower=百分比，100=满功率，
+# Web「穿墙」档即 100；mac80211 树分支才用 dBm 档 23）
 for r in $(uci show wireless | sed -n "s/^wireless\.\([^.=]*\)=wifi-device$/\1/p"); do
 	uci -q set wireless.$r.disabled='0'
+	uci -q set wireless.$r.txpower='100'
 done
-uci commit wireless
+# 默认硬件转发（HWNAT，对应快速转发页默认项）
+uci -q set firewall.@defaults[0].flow_offloading='1'
+uci -q set firewall.@defaults[0].flow_offloading_hw='1'
+uci -q commit firewall
+uci -q commit wireless
 exit 0

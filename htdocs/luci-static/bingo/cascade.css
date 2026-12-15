@@ -15,11 +15,13 @@
   --chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23958F83' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
   --r-lg:20px;--r-md:14px;--r-sm:10px;
   --ok:#5F8A55;--ok-soft:#E1EAD8;--warn:#B98330;--warn-soft:#F4E7CF;--bad:#C0533E;--bad-soft:#F6DDD5;
+  /* 语义色的文字版：图形用 --ok/--warn/--bad，正文用 -text（保证 ≥4.5:1，20261214 UI 审计） */
+  --ok-text:#2E6B33;--warn-text:#8A5A0F;--bad-text:#A8321F;
   --shadow:0 1px 1px rgba(20,20,20,.03),0 10px 30px -18px rgba(20,20,20,.18);
   --shadow-pop:0 24px 60px -20px rgba(20,20,20,.35),0 2px 6px rgba(20,20,20,.06);
   color-scheme:light;
 }
-[data-theme=dark]{--ok:#93AE82;--ok-soft:#2B3427;--warn:#D6A55A;--warn-soft:#3A3122;--bad:#E3826E;--bad-soft:#3E2621;--shadow:0 1px 1px rgba(0,0,0,.2),0 10px 30px -18px rgba(0,0,0,.6);--shadow-pop:0 24px 60px -20px rgba(0,0,0,.8);color-scheme:dark}
+[data-theme=dark]{--ok:#93AE82;--ok-soft:#2B3427;--warn:#D6A55A;--warn-soft:#3A3122;--bad:#E3826E;--bad-soft:#3E2621;--ok-text:#A9C79A;--warn-text:#E7C083;--bad-text:#F19B89;--shadow:0 1px 1px rgba(0,0,0,.2),0 10px 30px -18px rgba(0,0,0,.6);--shadow-pop:0 24px 60px -20px rgba(0,0,0,.8);color-scheme:dark}
 
 /* 1 陶土 clay */
 :root,[data-palette=clay]{--canvas:#F3F1EA;--surface:#FBFAF6;--surface-2:#EFECE3;--hover:#E9E5DA;--line:#E2DDD1;--line-soft:#ECE8DE;--ink:#1F1E1B;--ink-2:#5B5850;--ink-3:#726D64;--accent:#D97757;--accent-2:#B74C29;--on-accent:#fff;--accent-soft:#F6E2D7;--tint:rgba(217,119,87,.10);--second:#8094A8}
@@ -217,7 +219,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.primary:hover,.btn.important:hover,.cbi-button-apply:hover,.cbi-button-action.important:hover,.cbi-button-positive.important:hover,.cbi-section-actions .cbi-button-edit:hover{background:color-mix(in srgb,var(--accent-2) 86%,var(--ink));border-color:transparent}
 .cbi-button-positive,.cbi-button-save,.cbi-button-add,.cbi-button-fieldadd,.btn.success{color:var(--accent-2);border-color:color-mix(in srgb,var(--accent) 40%,var(--line));background:var(--surface)}
 .cbi-button-positive:hover,.cbi-button-save:hover,.cbi-button-add:hover,.cbi-button-fieldadd:hover{background:var(--tint);border-color:var(--accent)}
-.cbi-button-negative,.cbi-button-remove,.cbi-button-reset,.cbi-section-remove .cbi-button,.btn.danger,.btn.error{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 30%,var(--line));background:var(--surface)}
+.cbi-button-negative,.cbi-button-remove,.cbi-button-reset,.cbi-section-remove .cbi-button,.btn.danger,.btn.error{color:var(--bad-text);border-color:color-mix(in srgb,var(--bad) 30%,var(--line));background:var(--surface)}
 .cbi-button-negative:hover,.cbi-button-remove:hover,.cbi-button-reset:hover,.cbi-section-remove .cbi-button:hover,.btn.danger:hover{background:var(--bad-soft);border-color:var(--bad)}
 .cbi-button-negative.important,.btn.danger.important{background:var(--bad);border-color:var(--bad);color:#fff}
 .cbi-button-up,.cbi-button-down{min-width:36px;padding:0 8px}
@@ -251,7 +253,7 @@ select[multiple]{height:auto;background-image:none;padding-right:12px}
 select option{background:var(--surface);color:var(--ink)}
 .cbi-select{position:relative;padding:0}
 .cbi-select select,.cbi-select select:focus{border:0;box-shadow:none;width:100%;height:100%;background-color:transparent}
-input.cbi-input-invalid,textarea.cbi-input-invalid,select.cbi-input-invalid,.cbi-dropdown.cbi-input-invalid,.cbi-select.cbi-input-invalid{border-color:var(--bad)!important;color:var(--bad)}
+input.cbi-input-invalid,textarea.cbi-input-invalid,select.cbi-input-invalid,.cbi-dropdown.cbi-input-invalid,.cbi-select.cbi-input-invalid{border-color:var(--bad)!important;color:var(--bad-text)}
 input.cbi-input-invalid:focus{box-shadow:0 0 0 4px color-mix(in srgb,var(--bad) 15%,transparent)!important}
 input.cbi-input-password{width:calc(280px - 46px)}
 .control-group>input+.cbi-button,.cbi-input-password+.cbi-button{min-width:38px;padding:0 8px}
@@ -276,7 +278,7 @@ input[type=checkbox].cbi-input-invalid,input[type=radio].cbi-input-invalid{borde
 .cbi-section .cbi-section,.cbi-value .cbi-section,.cbi-value .cbi-tblsection,.cbi-section .cbi-tblsection,.modal .cbi-section,.modal .cbi-tblsection,.cbi-section-node .cbi-section{background:none;border:0;border-radius:0;box-shadow:none;padding:0;margin:0 0 8px}
 .cbi-section-node{min-width:0}
 .cbi-section-node+.cbi-section-node{margin-top:12px}
-.cbi-section-error{border:1px solid var(--bad);background:var(--bad-soft);border-radius:var(--r-sm);padding:8px 16px;margin-bottom:16px;color:var(--bad)}
+.cbi-section-error{border:1px solid var(--bad);background:var(--bad-soft);border-radius:var(--r-sm);padding:8px 16px;margin-bottom:16px;color:var(--bad-text)}
 .cbi-section-error ul{margin:0 0 0 16px}
 .cbi-value{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 24px;padding:16px 0;border-top:1px solid var(--line-soft);min-width:0}
 .cbi-section-node>.cbi-value:first-child,.cbi-section-node>[data-tab]>.cbi-value:first-child,.cbi-section-node>.cbi-tabcontainer>.cbi-value:first-child,.cbi-value.hidden+.cbi-value{border-top:0}
@@ -488,7 +490,7 @@ table table td,.cbi-value-field table td{border:0}
 .cbi-dynlist{display:inline-flex;flex-direction:column;gap:4px;min-width:220px;width:280px;max-width:100%;height:auto;min-height:38px;line-height:1.5}
 .cbi-dynlist>.item{position:relative;display:flex;align-items:center;min-height:38px;padding:8px 40px 8px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);word-break:break-all;cursor:move;user-select:text;font-size:14px}
 .cbi-dynlist>.item::after{content:"×";position:absolute;top:0;right:0;bottom:0;width:34px;display:grid;place-items:center;color:var(--ink-3);font-size:16px;cursor:pointer;border-left:1px solid var(--line-soft);pointer-events:auto}
-.cbi-dynlist>.item:hover::after{color:var(--bad)}
+.cbi-dynlist>.item:hover::after{color:var(--bad-text)}
 .cbi-dynlist>.item.dragging{opacity:.5}
 .cbi-dynlist>.item>span{pointer-events:none}
 .cbi-dynlist>.add-item{display:flex;gap:4px}
@@ -559,9 +561,9 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .alert-message.error,.alert-message.danger{background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
 .label{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:10px;font-size:12px;font-weight:500;background:var(--surface-2);color:var(--ink-2);white-space:nowrap;margin:2px 0 2px 4px;vertical-align:middle;text-transform:none;text-decoration:none!important}
 .label.important,.label.notice{background:var(--accent-soft);color:var(--accent-2)}
-.label.warning{background:var(--warn-soft);color:var(--warn)}
-.label.success{background:var(--ok-soft);color:var(--ok)}
-.label.error,.label.danger{background:var(--bad-soft);color:var(--bad)}
+.label.warning{background:var(--warn-soft);color:var(--warn-text)}
+.label.success{background:var(--ok-soft);color:var(--ok-text)}
+.label.error,.label.danger{background:var(--bad-soft);color:var(--bad-text)}
 .cbi-tooltip-container{cursor:help}
 .cbi-tooltip{position:absolute;z-index:1000;left:-10000px;padding:8px 12px;border-radius:10px;background:var(--ink);color:var(--canvas);font-size:13px;line-height:1.5;white-space:pre;box-shadow:var(--shadow-pop);opacity:0;transition:opacity var(--fast) var(--ease);max-width:min(420px,90vw)}
 .cbi-tooltip-container:hover .cbi-tooltip:not(:empty){left:auto;opacity:1}
@@ -636,6 +638,50 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-sec:not(.td-open) .ifacebadge[data-ssid]::after{content:attr(data-ssid)}
 .td-sec-h{display:flex;align-items:center;gap:8px}
 .td-detail{margin-left:auto;display:inline-flex;align-items:center;gap:2px;height:28px;padding:0 4px 0 8px;border:0;border-radius:10px;background:none;color:var(--ink-3);font:500 12.5px/1 var(--sans);cursor:pointer;transition:background var(--fast) var(--ease),color var(--fast) var(--ease)}
+/* 端口卡片：图标放大居中 + 口名/协商速度（分色）在下方，等宽均匀平铺 */
+.td-portstrip{display:grid;grid-template-columns:repeat(var(--td-n,4),1fr);gap:8px;margin:2px 0 12px}
+.td-porttile{min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;
+  padding:16px 8px 13px;background:var(--canvas);border:1px solid var(--line-soft);border-radius:12px;
+  font-size:var(--fs-sm);color:var(--ink);cursor:pointer;
+  transition:border-color var(--fast) var(--ease)}
+.td-porttile:hover{border-color:var(--accent)}
+.td-porttile img{width:40px;height:40px;display:block}
+.td-porttile .td-portname{font-size:var(--fs-md);font-weight:600;color:var(--ink);line-height:1.2}
+.td-porttile .td-portspeed{font-size:var(--fs-xs);font-weight:600;line-height:1.25;text-align:center}
+.td-porttile .td-portspeed:empty{display:none}
+.td-porttile .td-speed-hi{color:var(--ok-text)}
+.td-porttile .td-speed-mid{color:var(--warn-text)}
+.td-porttile .td-speed-lo{color:var(--bad-text)}
+.td-porttile.off .td-portname{color:var(--ink-3)}
+.td-porttile.off img{opacity:.45}
+/* 网络卡片：端口卡片平铺 + 下方「互联网 / 局域网」字段列表（独立卡片块，未连接侧灰化；grid 列数与端口条一致，精确对齐） */
+.td-net-fields{margin:2px 0 0;display:grid;grid-template-columns:repeat(var(--td-n,4),1fr);gap:8px}
+.td-net-grp{min-width:0;background:var(--canvas);border:1px solid var(--line-soft);border-radius:12px;padding:12px 14px}
+.td-net-grp.off{opacity:.55;background:var(--surface-2)}
+.td-net-h{margin:0 0 8px;font:600 var(--fs-sm)/1.3 var(--sans);color:var(--ink);text-align:center}
+.td-net-f{display:grid;grid-template-columns:minmax(96px,auto) 1fr;gap:2px 12px;padding:3px 0;font-size:var(--fs-sm)}
+.td-net-f dt{color:var(--ink-3)}
+.td-net-f dd{margin:0;color:var(--ink);text-align:left;overflow-wrap:anywhere}
+.td-net-foot{margin:14px 0 0;font-size:var(--fs-xs);color:var(--ink-3)}
+@media (max-width:760px){
+  .td-portstrip{grid-template-columns:1fr 1fr}
+  .td-net-fields{grid-template-columns:1fr}
+  .td-net-grp{grid-column:1 / -1 !important}
+}
+@media (max-width:420px){
+  .td-net-f{grid-template-columns:110px 1fr}
+}
+/* 无线接口用途小字：12px、次级墨色，跟在 SSID 下面，不抢正文 */
+.td-iface-use{display:block;margin-top:4px;font-size:var(--fs-xs);color:var(--ink-3)}
+/* 温度 ≥75℃ 时值本身变色（双重编码，不只靠颜色） */
+.td-hot{color:var(--warn-text);font-weight:600}
+/* ---- 状态页 A 层收敛（20261214 真机实测：375 高 2840px、13px×98 处、详情按钮 53×28、DSL 空块） ---- */
+/* 1) 没有内容的区块不显示：无 DSL 硬件的机型会留一个只有标题的空块 */
+#view .cbi-section:has(> div:empty):not(:has(> div:not(:empty))):not(:has(table,ul,dl,button)){display:none}
+/* 2) 「详情」按钮在触屏上补到 44px（视觉高度不变，靠负边距吸收） */
+@media (pointer:coarse){.td-detail{min-height:44px;margin-top:-8px;margin-bottom:-8px;padding:0 10px}}
+/* 注：原计划的「正文 13→14px」撤销——实测键值已经是 14px，13px 是「协议/地址」这类
+ * 行内标签（strong），属有意的小号辅助，不再上调。 */
 .td-detail:hover{background:var(--surface-2);color:var(--ink)}
 .td-detail .i{width:14px;height:14px;transform:rotate(90deg);transition:transform var(--base) var(--ease)}
 .td-detail[aria-expanded=true] .i{transform:rotate(-90deg)}
@@ -767,11 +813,11 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-card-h a:hover{color:var(--accent)!important}
 .td-card-h a svg{width:14px;height:14px}
 .td-card-h .td-muted{font-size:13px}
-.td-chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:10px;font-size:12px;font-weight:500;background:var(--ok-soft);color:var(--ok);white-space:nowrap}
+.td-chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:10px;font-size:12px;font-weight:500;background:var(--ok-soft);color:var(--ok-text);white-space:nowrap}
 .td-chip.mute{background:var(--surface-2);color:var(--ink-3)}
 .td-chip.acc{background:var(--accent-soft);color:var(--accent-2)}
-.td-chip.warn{background:var(--warn-soft);color:var(--warn)}
-.td-chip.bad{background:var(--bad-soft);color:var(--bad)}
+.td-chip.warn{background:var(--warn-soft);color:var(--warn-text)}
+.td-chip.bad{background:var(--bad-soft);color:var(--bad-text)}
 .td-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
 .td-dot.live{animation:td-pulse 2.4s infinite}
 @keyframes td-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 45%,transparent)}70%,100%{box-shadow:0 0 0 7px transparent}}
@@ -787,7 +833,7 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-node{flex:0 0 auto;width:clamp(64px,22cqi,120px);display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
 .td-node .ic{--s:clamp(54px,15cqi,72px);width:var(--s);height:var(--s);border-radius:30%;display:grid;place-items:center;background:var(--surface-2);color:var(--ink-2)}
 .td-node.me .ic{background:var(--accent);color:var(--on-accent);box-shadow:0 10px 24px -12px var(--accent)}
-.td-node.bad .ic{background:var(--bad-soft);color:var(--bad)}
+.td-node.bad .ic{background:var(--bad-soft);color:var(--bad-text)}
 .td-node .ic svg{width:30px;height:30px}
 .td-node b{font-weight:500;margin-top:12px;font-size:15px;max-width:100%;overflow-wrap:anywhere}
 .td-node small{color:var(--ink-3);font-size:14px;max-width:100%;overflow-wrap:anywhere}
@@ -807,10 +853,10 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-facts .td-upgrp{grid-column:1/-1;display:flex;align-items:center;gap:4px;margin-top:4px}
 .td-facts .td-upgrp dt{font-size:12px;font-weight:600;color:var(--ink-2)}
 .td-facts .td-upgrp .td-dot{color:var(--ink-3)}
-.td-facts .td-upgrp .td-dot.live{color:var(--ok)}
+.td-facts .td-upgrp .td-dot.live{color:var(--ok-text)}
 .td-lines{display:grid;gap:4px;margin-top:16px}.td-lines:empty{display:none}
 .td-lines p{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--ink-3);min-width:0}
-.td-lines .td-dot{color:var(--ok)}.td-lines b{font-weight:500;color:var(--ink-2)}
+.td-lines .td-dot{color:var(--ok-text)}.td-lines b{font-weight:500;color:var(--ink-2)}
 .td-lines span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* rate */
@@ -885,7 +931,7 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-seg button:focus-visible{outline:0;box-shadow:0 0 0 4px var(--tint);color:var(--ink)}
 .td-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:0 0 16px}
 .td-kv>div{background:var(--canvas);border-radius:12px;padding:8px 12px;min-width:0}
-.td-kv dt{font-size:12px;color:var(--ink-3)}
+.td-kv dt{font-size:13px;color:var(--ink-3)}
 /* WiFi 卡频段行 SSID 用主题色（20261207 r79；r84 改 .td-kv-ssid——原 .td-ssid 撞登录页 34px 大字规则） */
 .td-kv .td-kv-ssid{color:var(--accent);font-weight:700}
 .td-kv dd{margin:2px 0 0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -893,6 +939,49 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-kv dd+dd{font-size:12px;color:var(--ink-3);margin-top:1px}
 .td-kv .off dd{color:var(--ink-3)}
 .td-card>.td-kv:last-child,#td-wifi>.td-kv,#td-ports{margin-bottom:0}
+/* 深链落点：从首页「设置 ›」跳到 Wi-Fi 页，目标卡片短暂描边 1.8s，告诉用户"就是这里" */
+.td-anchor{box-shadow:0 0 0 2px var(--accent),var(--shadow);transition:box-shadow var(--base) var(--ease)}
+
+/* ---- Wi-Fi 卡（首页）：每频段一块 —— 名称 + 密码（默认掩码）+ 台数/信道 ----
+ * 组件一律复用主题既有原子：标签用 .td-chip、图标按钮用 .td-icon-btn、瓦片沿用 .td-kv>div 间距 */
+.td-wifilist{grid-template-columns:1fr;gap:8px}
+.td-wifiband.off{opacity:.62}
+.td-wifiband dt{display:flex;align-items:center;gap:8px;min-width:0}
+/* 频段标签等宽，2.4 GHz / 5 GHz 的 SSID 起点对齐（只约束频段 chip，访客 chip 保持自然宽度） */
+.td-wifiband dt .td-chip.acc{min-width:64px;justify-content:center;flex:none}
+.td-wifiband dt .td-kv-ssid{font-size:14px;font-weight:600;color:var(--ink);min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-wifipw{display:flex;align-items:center;gap:0;margin-top:4px!important;font-size:13px!important;
+  white-space:nowrap;overflow:visible!important;text-overflow:clip!important;min-height:38px}
+.td-wifipw .k{color:var(--ink-3);font-size:12px;flex:none;margin-right:6px}
+.td-wifipw .v{font-family:var(--mono);letter-spacing:.08em;color:var(--ink-2);min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-wifipw .v.on{letter-spacing:0;color:var(--ink);overflow-wrap:anywhere;white-space:normal}
+.td-wifipw .td-icon-btn:first-of-type{margin-left:auto}
+/* 访客网络未开启时的空态：一句结论 + 一句后果 + 一个动作，不回落去显示主人密码 */
+.td-wifiempty{padding:4px 0 2px}
+.td-wifiempty p{margin:0 0 4px;font-size:13px;color:var(--ink-2)}
+.td-wifiempty p.s{color:var(--ink-3);margin-bottom:14px}
+.td-wifiempty .btn{display:inline-flex}
+/* 访客块：与频段块同底，靠绿色 chip 与说明区分（不再叠第二层底色） */
+.td-wifiguest dt .td-icon-btn{margin-left:auto;text-decoration:none}
+/* 触摸设备把主题 36×38 的图标按钮放大到 44（全局生效，不只这张卡） */
+@media (pointer:coarse){
+  .td-icon-btn{width:44px;height:44px}
+  /* 主操作按钮在触屏上补到 44px（密集表格里的文字按钮不动，避免撑高行） */
+  .btn.primary,.btn.important{min-height:44px}
+}
+/* 窄屏拓扑：主机名/角色文字被挤成三行（真机 375 实测 68px 节点 → "WR3000/K-V2-/8917"）。
+ * 节点放宽 + 主机名最多两行 + 中文按词不拆，避免一个字单独掉行。 */
+@media (max-width:420px){
+  .td-card.k-conn .td-topo{gap:4px}
+  .td-node{width:clamp(78px,27cqi,120px)}
+  .td-node b{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    overflow:hidden;overflow-wrap:anywhere}
+  .td-node small{font-size:12px;word-break:keep-all;overflow-wrap:normal;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .td-link{min-width:12px}
+}
 /* 端口状态卡：网口插口式瓦片——LED 点 + 口名 + 速率；未接口变暗（20261207 用户定稿美观优化） */
 .td-ports{display:flex;flex-wrap:wrap;gap:8px;margin:0}
 .td-port{flex:1 1 104px;min-width:104px;display:flex;align-items:center;gap:8px;background:var(--canvas);border:1px solid var(--line-soft);border-radius:10px;padding:8px 10px}
@@ -927,7 +1016,7 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-disk-sep{display:flex;align-items:center;gap:8px;margin:20px 0 16px;color:var(--ink-3);font-size:13px}
 .td-disk-sep::before,.td-disk-sep::after{content:'';flex:1;height:1px;background:var(--line-soft)}
 .td-tag{display:inline-flex;align-items:center;gap:4px;padding:4px 12px;border-radius:10px;border:1px solid var(--line);font-size:13px;color:var(--ink-2)}
-.td-tag svg{width:14px;height:14px;color:var(--ok)}
+.td-tag svg{width:14px;height:14px;color:var(--ok-text)}
 .td-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @container (min-width:620px){.td-acts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @container (max-width:300px){.td-acts{grid-template-columns:1fr}}
@@ -1002,8 +1091,10 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 .td-lbox .td-sub{margin:0 0 36px}
 .td-field{display:flex;align-items:center;gap:8px;width:100%;height:50px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);box-shadow:inset 0 1px 2px rgba(27,28,40,.05);transition:border-color var(--fast) var(--ease),box-shadow var(--fast) var(--ease),background var(--fast) var(--ease);margin-bottom:8px;color:var(--ink-3);text-align:left;cursor:text}
 .td-field:focus-within{border-color:var(--accent);background:var(--surface);box-shadow:inset 0 1px 2px rgba(27,28,40,.05),0 0 0 4px var(--tint)}
-.td-field input{flex:1;border:0!important;background:none!important;box-shadow:none!important;outline:0;height:100%!important;padding:0!important;font-size:15px;min-width:0;width:auto;color:var(--ink)}
-.td-field .eye{background:none;border:0;color:var(--ink-3);cursor:pointer;display:grid;place-items:center;padding:4px;border-radius:8px}
+.td-field input{flex:1;border:0!important;background:none!important;box-shadow:none!important;outline:0;height:100%!important;padding:0!important;font-size:16px;min-width:0;width:auto;color:var(--ink)}
+/* 眼睛按钮：视觉 18px 图标 + 44×44 触控区（负边距吸收多余空间，不撑高输入框） */
+.td-field .eye{background:none;border:0;color:var(--ink-3);cursor:pointer;display:grid;place-items:center;
+  width:44px;height:44px;padding:0;margin:-4px -10px -4px 0;border-radius:10px;flex:none}
 /* 全局密码框眼睛：input 连同眼睛包进相对定位容器，眼睛位于输入框内部右端 */
 .td-eye-wrap{position:relative;display:inline-flex;align-items:center;flex:0 0 auto}
 button.td-eye-auto{background:none;border:0;color:var(--ink-3);cursor:pointer;display:grid;place-items:center;padding:4px;width:26px;height:26px;border-radius:8px;transition:color var(--fast) var(--ease)}
@@ -1013,11 +1104,15 @@ button.td-eye-auto svg{width:18px;height:18px;display:block}
 .td-lbox .btn{width:100%;height:50px;border-radius:14px;margin-top:4px;font-size:15px;background:var(--accent);border-color:var(--accent);transition:filter var(--fast) var(--ease),box-shadow var(--fast) var(--ease)}
 .td-lbox .btn:hover{filter:brightness(1.06)}
 .td-lbox .btn:active{transform:translateY(0)}
-.td-lerr{margin:0 0 12px;padding:8px 16px;border-radius:12px;background:var(--bad-soft);color:var(--bad);font-size:13px;text-align:left;animation:td-shake var(--slow) var(--ease)}
+.td-lerr{margin:0 0 12px;padding:8px 16px;border-radius:12px;background:var(--bad-soft);color:var(--bad-text);font-size:13px;text-align:left;animation:td-shake var(--slow) var(--ease)}
 @keyframes td-shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
 .td-luser{font-size:13px;color:var(--ink-3);margin-top:16px}
-.td-luser button{background:none;border:0;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit}
-.td-lfoot{position:absolute;bottom:28px;left:0;right:0;text-align:center;color:var(--ink-2);font-size:13px;z-index:1;padding:0 16px}
+/* 「换个用户」：44px 触控高度，内联负边距抵消行高，视觉仍是一行小字 */
+.td-luser button{background:none;border:0;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px;
+  cursor:pointer;font:inherit;display:inline-flex;align-items:center;min-height:44px;padding:0 8px;
+  margin:-12px -8px;border-radius:8px}
+.td-luser button:hover{color:var(--ink)}
+.td-lfoot{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:var(--ink-2);font-size:13px;z-index:1;padding:0 16px}
 
 /* ============================== Bingo wizard ============================== */
 .td-wizard{max-width:1440px}

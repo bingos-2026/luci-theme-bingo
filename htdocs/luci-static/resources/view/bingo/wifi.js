@@ -22,9 +22,15 @@
 const T = td.T, esc = td.esc;
 const callWlStatus = rpc.declare({ object: 'network.wireless', method: 'status', expect: { '': {} } });
 
+/* 功率档位双栈（20261212）：mac80211 栈 txpower 是 dBm（0-30）；
+ * mtwifi 闭源栈 /sbin/mtwifi_cfg 把 txpower 当最大值百分比（<100 →
+ * PERCENTAGEenable=1, TxPower=值），100 = 满功率。按 radio type 选表。 */
+const PW_MAC80211 = { eco: 13, bal: 20, wall: 23 };
+const PW_MTWIFI = { eco: 40, bal: 70, wall: 100 };
+
 const BANDS = [
 	{
-		key: '2g', title: '2.4G', chans: ['auto', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13'], defChan: 'auto', defBw: 'HE40',
+		key: '2g', title: T('2.4G 频段', '2.4 GHz'), chans: ['auto', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13'], defChan: 'auto', defBw: 'HE40',
 		protos: [
 			{ v: 'HE',  label: '11ax', bws: ['20', '40'] },
 			{ v: 'HT',  label: '11n',  bws: ['20', '40'] },
@@ -32,7 +38,7 @@ const BANDS = [
 		], pw: { eco: 13, bal: 20, wall: 23 }
 	},
 	{
-		key: '5g', title: '5G', chans: ['auto', '36', '40', '44', '48', '52', '56', '60', '64', '149', '153', '157', '161', '165'], defChan: 'auto', defBw: 'HE80',
+		key: '5g', title: T('5G 频段', '5 GHz'), chans: ['auto', '36', '40', '44', '48', '52', '56', '60', '64', '149', '153', '157', '161', '165'], defChan: 'auto', defBw: 'HE80',
 		protos: [
 			{ v: 'HE',  label: '11ax',  bws: ['20', '40', '80', '160'] },
 			{ v: 'VHT', label: '11ac',  bws: ['20', '40', '80', '160'] },
@@ -139,6 +145,8 @@ return view.extend({
 			const sid5 = bands.find(x => x.b.key == '5g');
 			const r0 = uci.sections('wireless', 'wifi-device')[0];
 			return {
+				/* mtwifi 闭源栈：txpower 按百分比档位（PW_MTWIFI），见文件头注释 */
+				mt: uci.sections('wireless', 'wifi-device').some(r => r.type == 'mtwifi'),
 				bands: bands,
 				country: (r0 && r0.country) || 'CN',
 				/* 物联网兼容模式开着时，2.4G 协议/带宽由物联网页接管 */
@@ -187,10 +195,11 @@ return view.extend({
 				bwS.value = (pb.bws.indexOf(prev) >= 0) ? prev : pb.bws[pb.bws.length - 1];
 			});
 			const chanS = mkSel(b.chans.map(c => ({ v: c, label: c == 'auto' ? T('自动', 'Auto') : T('信道 ' + c, 'Channel ' + c) })), d.chan);
+			const pwTab = data.mt ? PW_MTWIFI : PW_MAC80211;
 			const pwS = mkSel([
 				{ v: '', label: T('均衡（默认）', 'Balanced (default)') },
-				{ v: String(b.pw.eco), label: T('节能', 'Eco') },
-				{ v: String(b.pw.wall), label: T('穿墙', 'Wall-piercing') }
+				{ v: String(pwTab.eco), label: T('节能', 'Eco') },
+				{ v: String(pwTab.wall), label: T('穿墙', 'Wall-piercing') }
 			], d.pw);
 
 			/* 高级配置：双栏结构（col 可在 2.4G 卡与 5G 卡之间搬运）。
@@ -227,7 +236,8 @@ return view.extend({
 			const ttl = E('h2', {}, [b.title]);
 			const head = E('div', { 'class': 'net-f wifi-state' }, [E('label', {}, [T('状态', 'State')]), onSw.btn]);
 
-			const card = E('section', { 'class': 'td-card td-sect wifi-band', 'data-band': b.key }, [
+			/* id 供首页「设置 ›」深链定位（#td-band-2g / #td-band-5g） */
+			const card = E('section', { 'class': 'td-card td-sect wifi-band', 'data-band': b.key, 'id': 'td-band-' + b.key }, [
 				E('div', { 'class': 'td-head' }, [ttl]),
 				head,
 				basic,
@@ -283,7 +293,7 @@ return view.extend({
 				c2.colT.style.display = on ? '' : 'none';
 				c5.colT.style.display = on ? '' : 'none';
 				c5.card.style.display = on ? 'none' : '';
-				c2.ttl.textContent = on ? '2.4G/5G' : c2.b.title;
+				c2.ttl.textContent = on ? T('2.4G/5G 频段', '2.4/5 GHz') : c2.b.title;
 			}
 		};
 		mergeSw.btn.addEventListener('click', syncMerge);
@@ -304,6 +314,9 @@ return view.extend({
 		const applyBtn = E('button', { 'class': 'btn primary large', 'style': 'margin-top:14px' }, [T('保存并应用', 'Save and apply')]);
 		applyBtn.addEventListener('click', ui.createHandlerFn(this, 'apply'));
 
+		/* 首页「设置 ›」带 #wifi-setting / #td-band-2g 进来：等节点进 DOM 后滚到对应区块并高亮 1.6s */
+		requestAnimationFrame(() => this.scrollToHash());
+
 		return E('div', { 'class': 'td-wifi' }, [
 			E('div', { 'class': 'td-head' }, [
 				E('h1', {}, [T('Wi-Fi', 'Wi-Fi')]),
@@ -314,6 +327,20 @@ return view.extend({
 			applyBtn,
 			E('div', { id: 'wifi-result' })
 		]);
+	},
+
+	/* 深链定位：外部（首页「设置 ›」）带 hash 进入时，滚到目标卡片并短暂高亮 */
+	scrollToHash() {
+		const id = (location.hash || '').replace(/^#/, '');
+		if (!id) return;
+		const el = document.getElementById(id);
+		if (!el) return;
+		/* 目标若是频段容器，落到容器里的第一张频段卡上，避免只停在容器顶部空白 */
+		const target = el.querySelector('.wifi-band') || el;
+		const top = target.getBoundingClientRect().top + window.scrollY - 72;   /* 72：让开主题固定头部 */
+		window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+		target.classList.add('td-anchor');
+		setTimeout(() => target.classList.remove('td-anchor'), 1800);
 	},
 
 	apply() {
@@ -346,6 +373,17 @@ return view.extend({
 		};
 
 		return uci.load('wireless').then(() => {
+			/* M13：带宽-信道组合校验（20261212）——5G 160MHz 仅 36/44/52/60 主信道
+			 * 合法（36-64 块）；149 系选 160 驱动会静默降 HE80（V20261211 实测），
+			 * 这里 apply 前显式拦截，避免「选了 160 实跑 80」的无感知降级。 */
+			for (const x of bands) {
+				if (x.b.key != '5g' || x.bwS.value != '160') continue;
+				if (x.chanS.value == 'auto') continue;
+				if (!['36', '44', '52', '60'].includes(x.chanS.value)) {
+					td.toast(T('160MHz 仅支持信道 36/44/52/60，请调整带宽或信道', '160MHz supports channels 36/44/52/60 only; adjust bandwidth or channel'));
+					return;
+				}
+			}
 			/* 全局：国家码写两 radio */
 			for (const r of uci.sections('wireless', 'wifi-device'))
 				uci.set('wireless', r['.name'], 'country', ctx.ccS.value);
