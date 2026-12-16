@@ -2,12 +2,23 @@
 'require view';
 'require poll';
 'require rpc';
+'require fs';
 'require bingo.common as td';
 
 /* 有线接口：WAN 与各 LAN 口的连接状态、协商速率与流量统计。
  * 从状态页「网络」区块迁移而来（状态页已整体移除网络区块），默认全部展开不收起。 */
 
 const T = td.T, esc = td.esc;
+
+/* /tmp/bingo-port-link 状态文件解析：port=epoch 行 → {port: link-up 秒}（后台守护 bingo-port-link 轮询 carrier 维护） */
+const parseLink = txt => {
+	const m = {};
+	String(txt || '').split('\n').forEach(line => {
+		const kv = line.split('=');
+		if (kv.length == 2 && kv[0] && /^\d+$/.test(kv[1].trim())) m[kv[0]] = +kv[1].trim();
+	});
+	return m;
+};
 
 const callIf = rpc.declare({ object: 'network.interface', method: 'dump', expect: { '': {} } });
 const callBuiltin = rpc.declare({ object: 'luci', method: 'getBuiltinEthernetPorts', expect: { '': {} } });
@@ -73,8 +84,10 @@ return view.extend({
 		return Promise.all([
 			L.resolveDefault(callIf(), {}),
 			L.resolveDefault(callBuiltin(), {}),
-			L.resolveDefault(callDevStatus('br-lan'), {})
-		]).then(([r, b, brlan]) => {
+			L.resolveDefault(callDevStatus('br-lan'), {}),
+			L.resolveDefault(fs.read('/tmp/bingo-port-link'), '')
+		]).then(([r, b, brlan, linkTxt]) => {
+			const linkMap = parseLink(linkTxt);
 			const ifs = (r.interface || []).map(i => {
 				const v4 = i['ipv4-address'] || [];
 				const a = v4[0] || {};
@@ -95,8 +108,9 @@ return view.extend({
 				name: p.name, role: p.role, title: portTitle(p.name),
 				carrier: !!s.carrier, speed: s.speed || '',
 				rx: (s.statistics || {}).rx_bytes, tx: (s.statistics || {}).tx_bytes,
-				rxp: (s.statistics || {}).rx_packets, txp: (s.statistics || {}).tx_packets
-			})))).then(ports => ({ ifs: ifs, ports: ports, brlan: brlan }));
+				rxp: (s.statistics || {}).rx_packets, txp: (s.statistics || {}).tx_packets,
+				linkUp: linkMap[p.name] || 0
+			})))).then(ports => ({ ifs: ifs, ports: ports, brlan: brlan, linkMap: linkMap }));
 		});
 	},
 
@@ -121,6 +135,7 @@ return view.extend({
 
 	/* 结构键：端口名 + 接口名；变了才重建，否则只 patch */
 	apply(data) {
+		this._linkMap = (data && data.linkMap) || {};
 		const key = [...(data.ports || []).map(p => p.name), ...(data.ifs || []).map(i => i.interface)].sort().join('|');
 		if (key !== this._key) {
 			this.build(data);
@@ -161,9 +176,14 @@ return view.extend({
 			const dns2 = (opts && opts.dns2) || (i && i.dns && i.dns[1]) || '';
 			const conn = (opts && opts.conn) || (i ? (CONN[i.proto] || i.proto) : '');
 			const dash = (opts && opts.unplugged) ? T('--', '--') : '';
+			/* 连接时长：WAN 用接口 uptime；LAN 口用物理 link 时长（每口独立统计） */
+			const linkUp = (p && p.linkUp) || 0;
+			const upVal = (/^wan/i.test(pre))
+				? (i && i.uptime != null ? fmtUptime(i.uptime) : '')
+				: (linkUp ? fmtUptime(Math.floor(Date.now() / 1000) - linkUp) : (i && i.uptime != null ? fmtUptime(i.uptime) : ''));
 			return [
 				field(T('连接类型', 'Connection type'), conn),
-				field(T('连接时长', 'Uptime'), (opts && opts.unplugged) ? dash : (i && i.uptime != null ? fmtUptime(i.uptime) : '')),
+				field(T('连接时长', 'Uptime'), (opts && opts.unplugged) ? dash : upVal, pre + '-up'),
 				field(T('IP地址', 'IP address'), i && i.addr ? i.addr : ''),
 				field(T('子网掩码', 'Subnet mask'), i ? mask2dot(i.mask) : ''),
 				field(T('网关', 'Gateway'), gw),
@@ -293,6 +313,9 @@ return view.extend({
 				setStat(k + '-txp', carrier && st.tx_packets != null ? `${fmtPkts(st.tx_packets)} ${T('包', 'pkts')}` : dash);
 				setStat(k + '-rx', carrier && st.rx_bytes != null ? fmtBytes(st.rx_bytes) : dash);
 				setStat(k + '-tx', carrier && st.tx_bytes != null ? fmtBytes(st.tx_bytes) : dash);
+				/* LAN 口连接时长实时增长（WAN 口沿用接口 uptime，随 10s 全量刷新更新） */
+				const lu = (this._linkMap || {})[k];
+				if (lu && !/^wan/i.test(k)) setStat(k + '-up', fmtUptime(Math.floor(Date.now() / 1000) - lu));
 			});
 		});
 	},

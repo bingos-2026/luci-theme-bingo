@@ -1,0 +1,4 @@
+#!/bin/sh
+# 每物理端口连接时长监控：开机自启守护（轮询 carrier 记录每口 link-up 时间戳）
+[ -f /etc/init.d/bingo-port-link ] && /etc/init.d/bingo-port-link enable
+exit 0

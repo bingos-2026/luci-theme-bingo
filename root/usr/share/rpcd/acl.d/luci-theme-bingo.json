@@ -150,6 +150,9 @@
         ],
         "/tmp/bingo-led.result": [
           "read"
+        ],
+        "/tmp/bingo-port-link": [
+          "read"
         ]
       },
       "uci": [

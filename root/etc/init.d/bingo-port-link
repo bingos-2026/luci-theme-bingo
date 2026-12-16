@@ -1,0 +1,20 @@
+#!/bin/sh /etc/rc.common
+# 每物理端口连接时长监控守护：开机自启，轮询 carrier 记录每口 link-up 时间戳
+START=19
+
+PIDFILE=/var/run/bingo-port-link.pid
+
+start() {
+	chmod 755 /usr/libexec/bingo-port-link.sh 2>/dev/null
+	start-stop-daemon -S -b -m -p "$PIDFILE" -x /usr/libexec/bingo-port-link.sh -- loop
+}
+
+stop() {
+	start-stop-daemon -K -p "$PIDFILE" 2>/dev/null
+	rm -f "$PIDFILE"
+}
+
+restart() {
+	stop
+	start
+}
