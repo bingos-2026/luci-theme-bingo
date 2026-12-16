@@ -19,6 +19,19 @@
       }
     }
   },
+  "admin/bingo/wired": {
+    "title": "有线接口",
+    "order": 1,
+    "action": {
+      "type": "view",
+      "path": "bingo/wired"
+    },
+    "depends": {
+      "acl": [
+        "luci-theme-bingo"
+      ]
+    }
+  },
   "admin/bingo/dhcplist": {
     "title": "DHCP列表",
     "order": 2,
@@ -50,6 +63,18 @@
     "action": {
       "type": "view",
       "path": "bingo/devices"
+    },
+    "depends": {
+      "acl": [
+        "luci-theme-bingo"
+      ]
+    }
+  },
+  "admin/bingo/connections": {
+    "title": "活动连接",
+    "action": {
+      "type": "view",
+      "path": "bingo/connections"
     },
     "depends": {
       "acl": [
