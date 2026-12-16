@@ -12,12 +12,12 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261224ui';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261225ui';
 /* 主题打包版本（Bingo_V<yyyyMMddHHMM>）：bingo-pack.sh 打包时 sed 注入、打包后还原为 Bingo_V0 模板 */
 const BUILD = 'Bingo_V0';
 /* 主题版本号 Bingo-V<pkgver>-r<release>：随 PKG_RELEASE bump 同步改（luci.mk 空 Build/Compile
  * 会覆盖 Makefile 注入，故源文件直写，r100 用户定案 Bingo-V1.0.21-rXX 格式总览展示） */
-const THEME_VER = 'Bingo-V1.0.21-r142';
+const THEME_VER = 'Bingo-V1.0.21-r143';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -73,6 +73,7 @@ const PALETTES = [
 const MENUTITLES = {
 	'系统状态':      [ '系统状态', 'System status' ],
 	'有线接口':      [ '有线接口', 'Wired Interfaces' ],
+	'无线接口':      [ '无线接口', 'Wireless Interfaces' ],
 	'DHCP列表':     [ 'DHCP列表', 'DHCP Leases' ],
 	'在线用户':     [ '在线用户', 'Online Devices' ],
 	'无线用户':     [ '无线用户', 'Wireless Clients' ],
@@ -110,7 +111,7 @@ const GROUPS = [
 	{ id: 'home', icon: 'home', label: T('总览', 'Overview'), pages: [ 'admin/home' ] },
 	{ id: 'wizard', icon: 'wand', label: T('向导', 'Wizard'), pages: [ 'admin/bingo/wizard' ] },
 	{ id: 'devices', icon: 'devices', label: T('设备', 'Devices'),
-	  pages: [ 'admin/bingo/wired', 'admin/bingo/dhcplist', 'admin/bingo/online', 'admin/bingo/wclients', 'admin/bingo/connections', 'admin/bingo/staticip', 'admin/bingo/arptable', 'admin/bingo/blacklist' ] },
+	  pages: [ 'admin/bingo/wired', 'admin/bingo/wireless', 'admin/bingo/dhcplist', 'admin/bingo/online', 'admin/bingo/wclients', 'admin/bingo/connections', 'admin/bingo/staticip', 'admin/bingo/arptable', 'admin/bingo/blacklist' ] },
 	{ id: 'network', icon: 'globe', label: T('网络', 'Network'),
 	  pages: [ 'admin/bingo/mode', 'admin/bingo/internet', 'admin/bingo/lan', 'admin/bingo/ipv6', 'admin/bingo/iptv', 'admin/bingo/vpn' ],
 	  more: [ 'admin/network/switch', 'admin/bingo/route', 'admin/network/dns', 'admin/bingo/diagnostics' ],

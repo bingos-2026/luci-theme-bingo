@@ -164,12 +164,6 @@ function scan(view) {
 		for (let n = walker.nextNode(); n; n = walker.nextNode()) n.data = human(n.data);
 	}
 
-	/* mtwifi 的 radio 段名（MT7981_1_1 / MT7981_1_2）对用户没有意义，按末位映射成频段 */
-	view.querySelectorAll('.ifacebox-head > strong').forEach(el => {
-		const m = /^MT\d+_\d+_(\d)$/.exec(el.textContent.trim());
-		if (m) el.textContent = BAND[[ , '2g', '5g', '6g' ][+m[1]] || '2g'];
-	});
-
 	/* 区块标题与查找工具（网络卡片 / DHCP 租约 / 无线用途共用） */
 	const titleOf = s => ((s.querySelector('h3,h2,legend') || {}).textContent || '').trim();
 	const hasTitle = (s, list) => list.some(t => titleOf(s).startsWith(t));
@@ -182,56 +176,8 @@ function scan(view) {
 	/* 独立「端口状态」区块已并入「有线接口」页（端口图标条 + 详情行 + hover 统计），原区块删除 */
 	secs().filter(s => /端口状态|Port status/i.test(titleOf(s))).forEach(s => s.remove());
 
-	/* ---- 每个无线接口用小字标注用途：家庭用户看的是「这条 Wi-Fi 干什么用的」 ---- */
-	{
-		const wifiSec = secs().find(s => hasTitle(s, [ ...words([ 'Wireless' ]) ]));
-		if (wifiSec) {
-			/* 优先按 uci 里的段名认（用户改了 SSID 也能认对），读不到就按命名兜底 */
-			const guest = new Set(), iot = new Set();
-			try {
-				[ 'wifi_guest2g', 'wifi_guest5g' ].forEach(k => { const v = uci.get('wireless', k, 'ssid'); if (v) guest.add(v); });
-				[ 'wifi_iot', 'wifi_iot2g' ].forEach(k => { const v = uci.get('wireless', k, 'ssid'); if (v) iot.add(v); });
-			} catch (e) { /* 状态页没有 uci 读权限时走命名兜底 */ }
-
-			wifiSec.querySelectorAll('.ifacebadge').forEach(badge => {
-				if (badge.querySelector('.td-iface-use')) return;
-				/* 从「SSID: xxx」那一行取名字；整段 textContent 会连后面的「模式:」一起吃进来 */
-				let ssid = '';
-				badge.querySelectorAll('span.nowrap').forEach(sp => {
-					const k = sp.querySelector('strong');
-					if (k && /^SSID\b/i.test(k.textContent.trim())) ssid = sp.textContent.replace(k.textContent, '').trim();
-				});
-				const use = (guest.has(ssid) || /guest|访客/i.test(ssid))
-					? T('访客网络 · 与家里网络隔离', 'Guest network · isolated')
-					: (iot.has(ssid) || /iot|智能/i.test(ssid))
-						? T('智能设备专用', 'IoT devices only')
-						: T('主 Wi-Fi · 自家设备连接', 'Main Wi-Fi · your devices');
-				/* 挂到内容列里、跟在「关联数」后面一行，别当 badge 的第二个 flex 子项——
-				 * 那样会挤到右边把 SSID 和小字一起截断（375 实测） */
-				const holder = badge.querySelector(':scope > span') || badge;
-				holder.appendChild(E('span', { class: 'td-iface-use' }, [ use ]));
-			});
-
-			/* 客户端数量徽章：去掉终端列表后，在 radio 头部挂「N 在线」 */
-			wifiSec.querySelectorAll('.ifacebox').forEach(box => {
-				if (box.querySelector('.td-client-count')) return;
-				const badge = box.querySelector('.ifacebadge');
-				const n = badge && badge.dataset.assoc;
-				const head = box.querySelector('.ifacebox-head');
-				if (head && n != null)
-					head.appendChild(E('span', { class: 'td-client-count' }, [ n + ' ' + T('在线', 'online') ]));
-			});
-
-			/* 「在线无线终端」小节（关联 STA 列表）在「无线」单独页面有，状态页不再重复显示；
-			 * 用固定 id（wifi_assoclist_table）定位，不依赖翻译词条 */
-			const assocTable = wifiSec.querySelector('#wifi_assoclist_table');
-			if (assocTable) {
-				const h = assocTable.previousElementSibling;
-				if (h && h.matches('h3')) h.remove();
-				assocTable.remove();
-			}
-		}
-	}
+	/* 状态页「无线」区块整体移除：无线接口详情已迁到「无线接口」页（admin/bingo/wireless） */
+	secs().filter(s => hasTitle(s, [ ...words([ 'Wireless' ]) ])).forEach(s => s.remove());
 
 	/* ---- 状态页：存储区块进度条颜色预警（>85% 黄、>95% 红）---- */
 	{
