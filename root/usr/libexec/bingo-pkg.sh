@@ -32,11 +32,13 @@ write_feeds() {
 
 case "$1" in
 feeds)
-	# ===TYPE=== 行输出当前源档位识别（immortalwrt/openwrt/custom），随后原样输出源文件
+	# ===TYPE=== 行输出当前源档位识别（immortalwrt/vsean/openwrt/custom），随后原样输出源文件
 	echo "===TYPE==="
 	if grep -q downloads.openwrt.org "$FEEDS" 2>/dev/null; then
 		echo openwrt
-	elif grep -qE 'immortalwrt|vsean' "$FEEDS" 2>/dev/null; then
+	elif grep -q 'mirrors.vsean.net' "$FEEDS" 2>/dev/null; then
+		echo vsean
+	elif grep -q immortalwrt "$FEEDS" 2>/dev/null; then
 		echo immortalwrt
 	else
 		echo custom
@@ -48,6 +50,7 @@ setfeed)
 	mode="$2"; url="$3"
 	case "$mode" in
 	immortalwrt) write_feeds "https://downloads.immortalwrt.org/releases/24.10.6" || exit 1 ;;
+	vsean)       write_feeds "https://mirrors.vsean.net/openwrt/releases/24.10-SNAPSHOT" || exit 1 ;;
 	openwrt)     write_feeds "https://downloads.openwrt.org/releases/24.10.6" || exit 1 ;;
 	custom)      write_feeds "$url" || exit 1 ;;
 	*) echo "bad mode"; exit 1 ;;

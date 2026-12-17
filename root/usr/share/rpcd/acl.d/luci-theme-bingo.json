@@ -292,6 +292,9 @@
         ],
         "/usr/libexec/bingo-tailscale.sh": [
           "exec"
+        ],
+        "/usr/libexec/bingo-wps.sh": [
+          "exec"
         ]
       }
     }

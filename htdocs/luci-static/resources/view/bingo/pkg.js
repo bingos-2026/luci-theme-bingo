@@ -18,6 +18,7 @@ const callExec = (params) => L.resolveDefault(fs.exec(HELPER, params || []), { c
 /* 源档位选项：value 与 helper setfeed 的 mode 对应 */
 const SOURCES = [
 	{ v: 'immortalwrt', label: T('ImmortalWrt 24.10.6', 'ImmortalWrt 24.10.6') },
+	{ v: 'vsean', label: T('vsean.net 24.10-SNAPSHOT（含第三方应用）', 'vsean.net 24.10-SNAPSHOT (3rd-party apps)') },
 	{ v: 'openwrt', label: T('OpenWrt 24.10.6', 'OpenWrt 24.10.6') },
 	{ v: 'custom', label: T('手动', 'Manual') }
 ];

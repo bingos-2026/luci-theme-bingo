@@ -528,9 +528,29 @@
       }
     }
   },
+  "admin/bingo/wps": {
+    "title": "WPS",
+    "order": 13,
+    "action": {
+      "type": "view",
+      "path": "bingo/wps"
+    },
+    "depends": {
+      "acl": [
+        "luci-theme-bingo"
+      ],
+      "uci": {
+        "luci": {
+          "main": {
+            "mediaurlbase": "/luci-static/bingo"
+          }
+        }
+      }
+    }
+  },
   "admin/bingo/parent": {
     "title": "家长控制",
-    "order": 13,
+    "order": 14,
     "action": {
       "type": "view",
       "path": "bingo/parent"
