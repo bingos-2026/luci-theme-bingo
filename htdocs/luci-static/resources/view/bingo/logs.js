@@ -47,8 +47,8 @@ return view.extend({
 
 		const root = td.html(`<div class="td-look td-log">
 			<div class="td-head"><div>
-				<h1 class="td-serif">${esc(tr('日志', 'Logs'))}</h1>
-				<p class="td-sub">${esc(tr('日志设置，以及系统与内核日志查看。', 'Log settings plus the system and kernel logs.'))}</p>
+				<h1 class="td-serif">${esc(tr('日志管理', 'Logs'))}</h1>
+				<p class="td-sub">${esc(tr('日志设置，以及系统与内核日志的查看与导出。', 'Log settings plus system and kernel log viewing and export.'))}</p>
 			</div></div>
 
 			<div class="td-seg" id="lg-tabs">${seg}</div>
@@ -64,21 +64,24 @@ return view.extend({
 				<div class="td-row"><div class="lb"><b>${esc(tr('端口 / 协议', 'Port / protocol'))}</b></div>
 					<input type="text" class="net-i" id="lg-port" placeholder="514" value="${esc(String(sys.log_port || ''))}" style="width:110px">
 					<select class="net-i" id="lg-proto" style="width:110px"><option value="udp">UDP</option><option value="tcp">TCP</option></select></div>
-				<button type="button" class="btn primary large" id="lg-save">${esc(tr('保存并应用', 'Save & apply'))}</button>
-				<div class="td-hint" id="lg-out">${icon('info')}<span>${esc(tr('修改后 logd 会重启，内存中的旧日志会被清空。', 'logd restarts on apply, clearing the in-memory log.'))}</span></div>
+				<div class="td-hint" id="lg-out">${icon('info')}<span>${esc(tr('修改后点底部「保存并应用」，logd 会重启，内存中的旧日志会被清空。', 'After editing, press "Save & apply" at the bottom; logd restarts, clearing the in-memory log.'))}</span></div>
 			</section>
 
 			<section class="td-card td-sect" data-pane="sys">
 				<h3 class="td-sect-t">${esc(tr('系统日志', 'System log'))}
+					<button type="button" class="btn small" id="lg-exp-sys">${esc(tr('导出', 'Export'))}</button>
 					<button type="button" class="btn small" id="lg-ref-sys">${esc(tr('刷新', 'Refresh'))}</button></h3>
 				<pre class="diag-out" id="lg-out-sys">${esc(String(syslog || tr('（空）', '(empty)')))}</pre>
 			</section>
 
 			<section class="td-card td-sect" data-pane="kern">
 				<h3 class="td-sect-t">${esc(tr('内核日志', 'Kernel log'))}
+					<button type="button" class="btn small" id="lg-exp-kern">${esc(tr('导出', 'Export'))}</button>
 					<button type="button" class="btn small" id="lg-ref-kern">${esc(tr('刷新', 'Refresh'))}</button></h3>
 				<pre class="diag-out" id="lg-out-kern">${esc(String(dmesg || tr('（空）', '(empty)')))}</pre>
 			</section>
+
+			<div class="td-actions"><button type="button" class="btn primary large" id="lg-save">${esc(tr('保存并应用', 'Save & apply'))}</button></div>
 		</div>`);
 
 		this.root = root;
@@ -144,6 +147,25 @@ return view.extend({
 			.then(v => { el.textContent = String(v || tr('（空）', '(empty)')); td.toast(tr('已刷新', 'Refreshed')); });
 		g('#lg-ref-sys').addEventListener('click', () => refresh(g('#lg-out-sys'), fetchSyslog));
 		g('#lg-ref-kern').addEventListener('click', () => refresh(g('#lg-out-kern'), fetchKernlog));
+
+		/* 日志导出：拉最新内容 → Blob 下载（文件名带日期时间） */
+		const stamp = () => {
+			const d = new Date();
+			const p = n => (n < 10 ? '0' : '') + n;
+			return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+		};
+		const exportLog = (base, call) => call()
+			.then(txt => {
+				const blob = new Blob([ String(txt || '') ], { 'type': 'text/plain;charset=utf-8' });
+				const a = E('a', { 'href': URL.createObjectURL(blob), 'download': `${base}-${stamp()}.log` });
+				document.body.appendChild(a);
+				a.click();
+				document.body.removeChild(a);
+				URL.revokeObjectURL(a.href);
+				td.toast(tr('已导出', 'Exported'));
+			});
+		g('#lg-exp-sys').addEventListener('click', () => exportLog('syslog', fetchSyslog));
+		g('#lg-exp-kern').addEventListener('click', () => exportLog('dmesg', fetchKernlog));
 
 		return root;
 	},

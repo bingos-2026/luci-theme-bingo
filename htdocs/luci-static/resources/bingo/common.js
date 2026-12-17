@@ -12,12 +12,12 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261228ui';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261232ui';
 /* 主题打包版本（Bingo_V<yyyyMMddHHMM>）：bingo-pack.sh 打包时 sed 注入、打包后还原为 Bingo_V0 模板 */
 const BUILD = 'Bingo_V0';
 /* 主题版本号 Bingo-V<pkgver>-r<release>：随 PKG_RELEASE bump 同步改（luci.mk 空 Build/Compile
  * 会覆盖 Makefile 注入，故源文件直写，r100 用户定案 Bingo-V1.0.21-rXX 格式总览展示） */
-const THEME_VER = 'Bingo-V1.0.21-r146';
+const THEME_VER = 'Bingo-V1.0.21-r150';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -71,6 +71,15 @@ const PALETTES = [
 /* 菜单标题翻译：menu.d 的 title 是服务端静态字符串（浏览器标签页标题/导航/搜索共用），
  *LuCI 目录表不含主题自定义页标题，英文界面下需按语言取词；已属英文的标题原样通过 */
 const MENUTITLES = {
+	'设备信息':      [ '设备信息', 'Device information' ],
+	'外观':        [ '外观', 'Appearance' ],
+	'时间':        [ '时间', 'Time' ],
+	'备份与升级':    [ '备份与升级', 'Backup & upgrade' ],
+	'重启':        [ '重启', 'Reboot' ],
+	'日志管理':      [ '日志管理', 'Logs' ],
+	'指示灯':       [ '指示灯', 'LED' ],
+	'系统中心':      [ '系统中心', 'System Center' ],
+	'定时任务与开机自启': [ '定时任务与开机自启', 'Scheduled tasks & startup' ],
 	'系统状态':      [ '系统状态', 'System status' ],
 	'有线接口':      [ '有线接口', 'Wired Interfaces' ],
 	'无线接口':      [ '无线接口', 'Wireless Interfaces' ],
@@ -111,7 +120,9 @@ const GROUPS = [
 	{ id: 'home', icon: 'home', label: T('总览', 'Overview'), pages: [ 'admin/home' ] },
 	{ id: 'wizard', icon: 'wand', label: T('向导', 'Wizard'), pages: [ 'admin/bingo/wizard' ] },
 	{ id: 'devices', icon: 'devices', label: T('设备', 'Devices'),
-	  pages: [ 'admin/bingo/wired', 'admin/bingo/wireless', 'admin/bingo/dhcplist', 'admin/bingo/online', 'admin/bingo/wclients', 'admin/bingo/connections', 'admin/bingo/staticip', 'admin/bingo/arptable', 'admin/bingo/blacklist' ] },
+	/* 常用 6 页以 pill 直显，其余收进组内「更多」（20261217 r150 用户定案：子页超过六个后点更多才能看到） */
+	  pages: [ 'admin/bingo/wired', 'admin/bingo/wireless', 'admin/bingo/dhcplist', 'admin/bingo/online', 'admin/bingo/wclients', 'admin/bingo/connections' ],
+	  more: [ 'admin/bingo/staticip', 'admin/bingo/arptable', 'admin/bingo/blacklist', 'admin/bingo/sched' ] },
 	{ id: 'network', icon: 'globe', label: T('网络', 'Network'),
 	  pages: [ 'admin/bingo/mode', 'admin/bingo/internet', 'admin/bingo/lan', 'admin/bingo/ipv6', 'admin/bingo/iptv', 'admin/bingo/vpn' ],
 	  more: [ 'admin/network/switch', 'admin/bingo/route', 'admin/network/dns', 'admin/bingo/diagnostics' ],
@@ -125,11 +136,9 @@ const GROUPS = [
 	  pages: [ 'admin/bingo/pkg', 'admin/bingo/tailscale' ],
 	  prefix: [ 'admin/services', 'admin/vpn', 'admin/nas', 'admin/docker', 'admin/statistics' ] },
 	{ id: 'system', icon: 'gear', label: T('系统', 'System'), short: T('更多', 'More'),
-	  pages: [ 'admin/status/overview', 'admin/system/system', 'admin/bingo/time', 'admin/bingo/reboot', 'admin/bingo/backup', 'admin/bingo/sched' ],
-	/* more 中已隐藏：admin/system/mounts（挂载点，普通用户用不到） */
-	/* more 收敛 ≤6（20261130）：status/dashboard 与 dashboard 重复、processes 低频，移出显式清单（prefix 兜底仍在） */
-	  more: [ 'admin/bingo/logs', 'admin/dashboard', 'admin/status/realtime/load', 'admin/status/realtime/connections', 'admin/status/realtime/bandwidth', 'admin/status/realtime/wireless',
-	          'admin/system/crontab', 'admin/system/startup' ],
+	/* 系统组拆分为 6 独立页（20261217 第二轮定案）：设备信息/外观/时间/备份升级/重启/日志管理；指示灯移至高级组末位 */
+	  pages: [ 'admin/bingo/sysinfo', 'admin/system/system', 'admin/bingo/time', 'admin/bingo/backup', 'admin/bingo/reboot', 'admin/bingo/logs' ],
+	  more: [ ],
 	  prefix: [ 'admin/system', 'admin/status' ], own: true }
 ];
 
@@ -155,6 +164,15 @@ const HIDDEN = { 'admin/network/network': 1, 'admin/network/dhcp': 1, 'admin/net
 	'admin/status/logs': 1, 'admin/status/syslog': 1, 'admin/status/dmesg': 1,
 	'admin/status/iptables': 1, 'admin/status/nftables': 1,
 	/* 原生防火墙状态页（nftables/iptables 双版本）已由安全组防火墙页覆盖，导航隐藏（20261214） */
+	/* 系统组收敛（20261217）：overview/管理组/启动项/定时任务/实时图表/进程 全部由系统组与管理安全页覆盖；
+	 * admin/system/system（外观）20261217 第二轮恢复为系统组独立页 */
+	'admin/status/overview': 1, 'admin/dashboard': 1,
+	'admin/system/admin/dropbear': 1, 'admin/system/admin/password': 1, 'admin/system/admin/repokeys': 1, 'admin/system/admin/sshkeys': 1, 'admin/system/admin/uhttpd': 1,
+	'admin/system/startup': 1, 'admin/system/crontab': 1, 'admin/status/processes': 1,
+	'admin/status/realtime': 1, 'admin/status/realtime/load': 1, 'admin/status/realtime/connections': 1, 'admin/status/realtime/bandwidth': 1, 'admin/status/realtime/wireless': 1,
+	/* bingo 系统组拆分（20261217 第二轮）：time/reboot/backup/general 恢复为系统组独立页；
+	 * 指示灯（admin/system/leds）恢复为高级组末位独立页；系统中心聚合页退役，URL 直达仍可达 */
+	'admin/bingo/syscenter':  1,
 };
 
 function own(node) {
@@ -192,10 +210,10 @@ const LABELS = {
 	'admin/status/nftables': T('防火墙规则', 'Firewall status'),
 	'admin/status/iptables': T('防火墙规则', 'Firewall status'),
 	'admin/system/admin': T('管理员', 'Administration'),
-	'admin/system/system': T('通用', 'General'),
+	'admin/system/system': T('外观', 'Appearance'),
 	'admin/bingo/time': T('时间', 'Time'),
 	'admin/bingo/backup': T('备份/升级', 'Backup & upgrade'),
-	'admin/bingo/logs': T('日志', 'Logs'),
+	'admin/bingo/logs': T('日志管理', 'Logs'),
 	'admin/status/overview': T('状态', 'Status'),
 	'admin/status/realtime/load': T('实时负载', 'Realtime load'),
 	'admin/status/realtime/connections': T('实时连接', 'Realtime connections'),

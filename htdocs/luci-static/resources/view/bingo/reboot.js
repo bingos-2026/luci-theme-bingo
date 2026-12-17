@@ -1,4 +1,6 @@
-/* 重启：立即重启 + 定时重启（每天/每周/每月，uci bingo.reboot + crontab bingo-reboot 标记行）。数据面 /usr/libexec/bingo-sched.sh */
+/* 重启：定时重启（每天/每周/每月，uci bingo.reboot + crontab bingo-reboot 标记行）+ 立即重启。
+ * r150 定版：卡片只有「定时重启」一张；页底动作条双按钮——立即重启在前、保存并应用在后。
+ * 数据面 /usr/libexec/bingo-sched.sh */
 'use strict';
 'require fs';
 'require dom';
@@ -93,11 +95,12 @@ return view.extend({
 		}
 		modeSeg.addEventListener('click', syncMode);
 
-		/* 定时重启：暂存选择，落盘统一走主题全局「保存并应用」按钮。
-		   页内不再单独放按钮：有改动时注入隐藏的原生动作条，menu-bingo 的
-		   MutationObserver 会把它替换成全局「保存并应用」；无改动则不出现。 */
+		/* 定时重启：暂存选择，落盘走页底动作条「保存并应用」（r150：页底双按钮，立即重启在前） */
 		var state0 = JSON.stringify([en, mode, h, m, day]);
-		var saveBar = null, saving = false;
+		var saving = false;
+
+		var saveBtn = E('button', { 'type': 'button', 'class': 'btn primary large', 'id': 'rb-save' },
+			[T('保存并应用', 'Save & apply')]);
 
 		function curState() {
 			return JSON.stringify([enSeg.get(), modeSeg.get(), hSel.value, mSel.value,
@@ -105,7 +108,7 @@ return view.extend({
 		}
 
 		function doSave() {
-			if (saving) return;
+			if (saving || saveBtn.disabled) return;
 			var wEn = enSeg.get(), wMode = modeSeg.get();
 			var wH = hSel.value, wM = mSel.value;
 			var wDay = (wMode == 'week') ? weekSeg.get() : (wMode == 'month') ? mdaySel.value : '0';
@@ -116,6 +119,7 @@ return view.extend({
 			if (wEn == '1' && !confirm(line))
 				return;
 			saving = true;
+			saveBtn.disabled = true;
 			rbOut.textContent = T('正在保存…', 'Saving…');
 			callExec(['rebootset', wEn, wMode, wH, wM, wDay]).then(function(r) {
 				if ((r.code || 0) != 0) {
@@ -131,34 +135,13 @@ return view.extend({
 				rbOut.textContent = String(e.message || e);
 			}).finally(function() {
 				saving = false;
-				armSave();  /* 已保存或改回原值：收掉全局按钮 */
+				saveBtn.disabled = false;
 			});
 		}
-
-		/* 有改动→出现全局按钮；无改动→收起 */
-		function armSave() {
-			var g = document.querySelector('.bingo-global-save');
-			var changed = curState() != state0;
-			if (changed && !saveBar) {
-				if (g) g.remove();
-				saveBar = E('div', { 'class': 'cbi-page-actions', 'style': 'display:none' },
-					[E('button', { 'class': 'cbi-button cbi-button-apply' }, ['\u00a0'])]);
-				root.appendChild(saveBar);
-			}
-			else if (!changed && saveBar) {
-				saveBar.remove(); saveBar = null;
-				if (g) g.remove();
-			}
-		}
-
-		/* 全局按钮（或其转发的隐藏 apply）点击 → 走本页保存 */
-		root.addEventListener('click', function(ev) {
-			if (ev.target.closest('.bingo-global-save') || ev.target.closest('.cbi-button-apply'))
-				doSave();
-		});
+		saveBtn.addEventListener('click', doSave);
 
 		/* 立即重启 */
-		var nowBtn = E('button', { 'class': 'btn large' }, [T('立即重启', 'Reboot now')]);
+		var nowBtn = E('button', { 'type': 'button', 'class': 'btn large', 'id': 'rb-now' }, [T('立即重启', 'Reboot now')]);
 		nowBtn.addEventListener('click', function() {
 			if (nowBtn.disabled) return;
 			if (!confirm(T('确定立即重启设备？重启期间网络会中断约 1-2 分钟。', 'Reboot now? The network will be down for 1-2 minutes.')))
@@ -181,11 +164,7 @@ return view.extend({
 			])
 		]));
 		root.appendChild(E('div', { 'class': 'td-card td-sect' }, [
-			E('h2', {}, [T('立即重启', 'Reboot now')]),
-			E('div', { 'style': 'display:flex;gap:10px;align-items:center' }, [nowBtn])
-		]));
-		root.appendChild(E('div', { 'class': 'td-card td-sect' }, [
-			E('h2', {}, [T('定时重启', 'Scheduled reboot')]),
+			E('h2', { 'class': 'td-sect-t' }, [T('定时重启', 'Scheduled reboot')]),
 			row(T('开关', 'Enabled'), enSeg),
 			row(T('周期', 'Repeat'), modeSeg),
 			row(T('星期', 'Weekday'), weekSeg),
@@ -198,9 +177,8 @@ return view.extend({
 			rbOut
 		]));
 		syncMode();  /* 初始按当前周期显示对应行：每周→星期，每月→日期，每天→两者皆隐 */
-		/* 改动钩子：任一控件变化 → 决定全局保存按钮出现/收起 */
-		[enSeg, modeSeg, weekSeg].forEach(function(sg) { sg.addEventListener('click', function() { setTimeout(armSave, 0); }); });
-		[mdaySel, hSel, mSel].forEach(function(sl) { sl.addEventListener('change', armSave); });
+		/* 页底动作条：立即重启在前、保存并应用在后 */
+		root.appendChild(E('div', { 'class': 'td-actions' }, [ nowBtn, saveBtn ]));
 		return root;
 	}
 });

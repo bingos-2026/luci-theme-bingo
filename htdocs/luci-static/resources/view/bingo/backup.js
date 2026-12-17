@@ -1,4 +1,4 @@
-/* 备份/升级：仅原生「备份与升级」页的操作内容——生成备份下载 / 恢复出厂 / 恢复备份 / 刷写固件。
+/* 备份/升级（系统组独立页）：两卡——备份与恢复（生成备份/恢复出厂/恢复备份）+ 固件升级（刷写固件）。
  * 不含原生页的「配置」（/etc/sysupgrade.conf 备份文件列表）与 mtdblock 专业功能。
  * 上传走 ui.uploadFile（cgi-io），数据面走 fs.exec（sysupgrade/firstboot/tar/reboot）。 */
 'use strict';
@@ -40,14 +40,9 @@ return view.extend({
 			</div></div>
 
 			<section class="td-card td-sect">
-				<h3 class="td-sect-t">${esc(tr('备份', 'Backup'))}</h3>
-				<p class="td-sect-d">${esc(tr('下载当前配置的 tar 归档。', 'Download a tar archive of the current configuration.'))}</p>
-				<div class="td-row"><div class="lb"><b>${esc(tr('配置备份', 'Configuration backup'))}</b></div>
+				<h3 class="td-sect-t">${esc(tr('备份与恢复', 'Backup & restore'))}</h3>
+				<div class="td-row"><div class="lb"><b>${esc(tr('配置备份', 'Configuration backup'))}</b><small>${esc(tr('下载当前配置的 tar 归档。', 'Download a tar archive of the current configuration.'))}</small></div>
 					<button type="button" class="btn primary" id="bk-dl">${esc(tr('生成备份', 'Generate archive'))}</button></div>
-			</section>
-
-			<section class="td-card td-sect">
-				<h3 class="td-sect-t">${esc(tr('恢复', 'Restore'))}</h3>
 				${hasRootfsData ? `<div class="td-row"><div class="lb"><b>${esc(tr('恢复出厂', 'Reset to defaults'))}</b><small>${esc(tr('抹掉全部配置并重启，设备回到出厂状态。', 'Erase all settings and reboot to factory state.'))}</small></div>
 					<button type="button" class="btn" id="bk-reset">${esc(tr('恢复出厂', 'Perform reset'))}</button></div>` : ''}
 				<div class="td-row"><div class="lb"><b>${esc(tr('恢复备份', 'Restore backup'))}</b><small>${esc(tr('上传之前生成的备份归档，校验通过后恢复并重启。', 'Upload a previously generated archive; it is checked before restoring and rebooting.'))}</small></div>

@@ -164,7 +164,7 @@
     }
   },
   "admin/bingo/sched": {
-    "title": "Schedules",
+    "title": "定时任务与开机自启",
     "order": 40,
     "action": {
       "type": "view",
@@ -184,7 +184,7 @@
     }
   },
   "admin/bingo/reboot": {
-    "title": "Reboot",
+    "title": "重启",
     "order": 41,
     "action": {
       "type": "view",
@@ -204,7 +204,7 @@
     }
   },
   "admin/system/system": {
-    "title": "General Settings",
+    "title": "外观",
     "order": 10,
     "action": {
       "type": "view",
@@ -217,7 +217,7 @@
     }
   },
   "admin/system/leds": {
-    "title": "LED",
+    "title": "指示灯",
     "order": 30,
     "action": {
       "type": "view",
@@ -229,8 +229,48 @@
       ]
     }
   },
+  "admin/bingo/sysinfo": {
+    "title": "设备信息",
+    "order": 36,
+    "action": {
+      "type": "view",
+      "path": "bingo/sysinfo"
+    },
+    "depends": {
+      "acl": [
+        "luci-theme-bingo"
+      ],
+      "uci": {
+        "luci": {
+          "main": {
+            "mediaurlbase": "/luci-static/bingo"
+          }
+        }
+      }
+    }
+  },
+  "admin/bingo/syscenter": {
+    "title": "系统中心",
+    "order": 36,
+    "action": {
+      "type": "view",
+      "path": "bingo/syscenter"
+    },
+    "depends": {
+      "acl": [
+        "luci-theme-bingo"
+      ],
+      "uci": {
+        "luci": {
+          "main": {
+            "mediaurlbase": "/luci-static/bingo"
+          }
+        }
+      }
+    }
+  },
   "admin/bingo/logs": {
-    "title": "Logs",
+    "title": "日志管理",
     "order": 37,
     "action": {
       "type": "view",
@@ -243,7 +283,7 @@
     }
   },
   "admin/bingo/time": {
-    "title": "Time",
+    "title": "时间",
     "order": 38,
     "action": {
       "type": "view",
@@ -256,7 +296,7 @@
     }
   },
   "admin/bingo/backup": {
-    "title": "Backup & upgrade",
+    "title": "备份与升级",
     "order": 39,
     "action": {
       "type": "view",

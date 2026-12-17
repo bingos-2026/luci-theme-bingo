@@ -1,4 +1,4 @@
-/* 通用：主机名 + 语言 + 主题（原「系统设置」）融合原「外观与首页」的配色/显示模式/首页卡片/速率单位。
+/* 外观：主机名 + 语言 + 主题 + 首页卡片开关 + 速率单位（系统组独立页）。
  * 外观设置存 /etc/config/bingo，立即生效；主机名/语言/主题写 uci（system/luci），保存后按需生效。 */
 'use strict';
 'require fs';
@@ -47,8 +47,8 @@ return view.extend({
 
 		const root = td.html(`<div class="td-look">
 			<div class="td-head"><div>
-				<h1 class="td-serif">${esc(T('通用', 'General'))}</h1>
-				<p class="td-sub">${esc(T('主机名、语言、主题与界面显示。外观修改即时预览，点击页面底部「保存并应用」后保存。', 'Hostname, language and interface style. Style edits preview instantly and are saved via Save & Apply below.'))}</p>
+				<h1 class="td-serif">${esc(T('外观', 'Appearance'))}</h1>
+				<p class="td-sub">${esc(T('设备名称、语言、主题与首页显示。外观修改即时预览，点击页面底部「保存并应用」后保存。', 'Device name, language, theme and home display. Style edits preview instantly and are saved via Save & Apply below.'))}</p>
 			</div></div>
 
 			${usingUs ? '' : `<div class="alert-message info"><h4>${esc(T('当前没有使用 Bingo 主题', 'Bingo is not the active theme'))}</h4><p>${esc(T('下面的外观设置只在 Bingo 主题下生效。', 'The style settings below only apply to the Bingo theme.'))}</p><div class="right"><button type="button" class="btn primary" id="td-use">${esc(T('切换到 Bingo', 'Use Bingo'))}</button></div></div>`}
