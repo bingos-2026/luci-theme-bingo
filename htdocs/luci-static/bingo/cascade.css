@@ -424,7 +424,7 @@ body[data-page^="admin-status-realtime"] #tabmenu ~ #view #map svg:not([viewBox]
 .ct-tools label{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-sm,13px);color:var(--ink-3)}
 .ct-tools select{height:34px;padding:0 28px 0 10px;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);width:auto;min-width:96px}
 .ct-tools input{height:34px;min-width:190px;padding:0 10px;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--canvas)}
-.td-per{height:28px;padding:0 24px 0 8px;font-size:13px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);width:auto;min-width:64px}
+.td-per{height:28px;padding:0 24px 0 8px;font-size:13px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);width:auto;min-width:64px;appearance:none;-webkit-appearance:none;-moz-appearance:none;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa3af' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;cursor:pointer}
 .td-pager{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:flex-end;padding-top:8px;font-size:13px;color:var(--ink-3)}
 .td-pager:empty{display:none}
 .td-pager label{display:inline-flex;align-items:center;gap:6px}
