@@ -2,6 +2,7 @@
 'require view';
 'require fs';
 'require poll';
+'require rpc';
 'require bingo.common as td';
 
 /* 设备子页：
@@ -10,6 +11,8 @@
    行内「固定IP」一键写入静态租约（/usr/libexec/bingo-devices.sh）。 */
 
 const T = td.T, icon = td.icon, esc = td.esc;
+/* conntrack 数据源（与活动连接页同款 rpc，luci 对象方法，无需额外 ACL） */
+const callConntrack = rpc.declare({ object: 'luci', method: 'getConntrackList', expect: { result: [] } });
 const VIEWS = [
 	[ 'wifi', 'Wi‑Fi', c => c.online && c.conn == 'wifi' ],
 	[ 'wired', T('有线', 'Wired'), c => c.online && c.conn != 'wifi', T('局域网', 'LAN') ],
@@ -32,9 +35,10 @@ return view.extend({
 			location.replace(L.url('admin/status/overview'));
 			return new Promise(() => {});
 		}
-		return Promise.all([ td.clients(), this.callStatic([ 'static' ]), this.callStatic([ 'blacklist' ]), this.callStatic([ 'rates' ]) ]).then(([ l, s, b, r ]) => {
+		return Promise.all([ td.clients(), this.callStatic([ 'static' ]), this.callStatic([ 'blacklist' ]), this.callStatic([ 'rates' ]), L.resolveDefault(callConntrack(), []) ]).then(([ l, s, b, r, ct ]) => {
 			this.blacks = this.parseBlacks(b);
 			this.rtRates = this.calcRates(this.parseRates(r));
+			this.connByIp = this.countConns(ct || []);
 			return l;
 		});
 	},
@@ -71,6 +75,17 @@ return view.extend({
 		}
 		this._prevBytes = cur;
 		this._prevT = now;
+		return map;
+	},
+
+	/* 每终端活动连接数：conntrack 按 src 地址计数（跳过本机回环自连） */
+	countConns(rows) {
+		const map = {};
+		(rows || []).forEach(c => {
+			if (!c || !c.src || !c.dst) return;
+			if (c.src == '127.0.0.1' || c.src == '::1') return;
+			map[c.src] = (map[c.src] || 0) + 1;
+		});
 		return map;
 	},
 
@@ -115,7 +130,7 @@ return view.extend({
 			: this.mode.mode == 'list'
 			? `<section class="td-card td-tablecard"><table class="table" id="td-otable">
 				<thead><tr>
-					<th>${esc(T('主机名', 'Hostname'))}</th><th>IP</th><th>MAC</th><th>${esc(T('上行/下行速率', 'Up/Down rate'))}</th><th>${esc(T('操作', 'Actions'))}</th>
+					<th>${esc(T('主机名', 'Hostname'))}</th><th>IP</th><th>MAC</th><th>${esc(T('上行/下行速率', 'Up/Down rate'))}</th><th>${esc(T('活动连接数', 'Conns'))}</th><th>${esc(T('操作', 'Actions'))}</th>
 				</tr></thead>
 				<tbody id="td-obody"></tbody>
 			</table><p class="td-empty-row" id="td-oempty" hidden>${esc(T('这里暂时没有设备', 'No devices here'))}</p>
@@ -124,7 +139,7 @@ return view.extend({
 			: this.mode.mode == 'wifi'
 			? `<section class="td-card td-tablecard"><table class="table" id="td-wtable">
 				<thead><tr>
-					<th>${esc(T('主机名', 'Hostname'))}</th><th>IP</th><th>MAC</th><th>${esc(T('信号强度', 'Signal'))}</th><th>${esc(T('协商速率', 'Link rate'))}</th><th>${esc(T('上行/下行速率', 'Up/Down rate'))}</th><th>${esc(T('操作', 'Actions'))}</th>
+					<th>${esc(T('主机名', 'Hostname'))}</th><th>IP</th><th>MAC</th><th>${esc(T('信号强度', 'Signal'))}</th><th>${esc(T('协商速率', 'Link rate'))}</th><th>${esc(T('上行/下行速率', 'Up/Down rate'))}</th><th>${esc(T('活动连接数', 'Conns'))}</th><th>${esc(T('操作', 'Actions'))}</th>
 				</tr></thead>
 				<tbody id="td-wbody"></tbody>
 			</table><p class="td-empty-row" id="td-wempty" hidden>${esc(T('这里暂时没有设备', 'No devices here'))}</p>
@@ -152,10 +167,11 @@ return view.extend({
 			if (k) this.addBlack(k.dataset.black, k);
 		});
 		this.paint(list);
-		poll.add(() => Promise.all([ td.clients(), this.callStatic([ 'static' ]), this.callStatic([ 'blacklist' ]), this.callStatic([ 'rates' ]) ]).then(([ l, s, b, r ]) => {
+		poll.add(() => Promise.all([ td.clients(), this.callStatic([ 'static' ]), this.callStatic([ 'blacklist' ]), this.callStatic([ 'rates' ]), L.resolveDefault(callConntrack(), []) ]).then(([ l, s, b, r, ct ]) => {
 			this.statics = this.parseStatics(s);
 			this.blacks = this.parseBlacks(b);
 			this.rtRates = this.calcRates(this.parseRates(r));
+			this.connByIp = this.countConns(ct || []);
 			this.paint(l);
 		}), 5);
 		return root;
@@ -234,22 +250,24 @@ return view.extend({
 		return '';
 	},
 
-	/* 在线用户行：主机名 / IP / MAC / 实时下行/上行速率(与协商速率同格式) / 固定IP + 黑名单 */
+	/* 在线用户行：主机名 / IP / MAC / 实时下行/上行速率 / 活动连接数 / 固定IP + 黑名单 */
 	orow(c) {
 		const macU = (c.mac || '').toUpperCase();
 		const r = this.rtRates && this.rtRates[macU];
 		const fmt = v => (v >= 100 ? Math.round(v) : v.toFixed(1)) + ' Mbps';
 		const rate = r ? `↓${fmt(r.down)} / ↑${fmt(r.up)}` : '—';
+		const conns = c.ip && this.connByIp ? (this.connByIp[c.ip] || 0) : '—';
 		return `<tr>
 			<td>${esc(c.display)}</td>
 			<td>${esc(c.ip || '—')}</td>
 			<td>${esc(c.mac || '—')}</td>
 			<td>${esc(rate)}</td>
+			<td>${esc(conns)}</td>
 			<td>${this.action(c)}</td>
 		</tr>`;
 	},
 
-	/* 无线用户行：主机名(频段) / IP / MAC / 信号强度 / 协商速率 / 实时下行/上行速率 / 固定IP + 黑名单 */
+	/* 无线用户行：主机名(频段) / IP / MAC / 信号强度 / 协商速率 / 实时下行/上行速率 / 活动连接数 / 固定IP + 黑名单 */
 	wrow(c) {
 		const macU = (c.mac || '').toUpperCase();
 		const r = this.rtRates && this.rtRates[macU];
@@ -259,6 +277,7 @@ return view.extend({
 		const rx = c.rx_rate ? fmt(c.rx_rate) : '—';
 		const tx = c.tx_rate ? fmt(c.tx_rate) : '—';
 		const rate = r ? `↓${fmt(r.down)} / ↑${fmt(r.up)}` : '—';
+		const conns = c.ip && this.connByIp ? (this.connByIp[c.ip] || 0) : '—';
 		return `<tr>
 			<td>${esc(c.display)}<br><span style="font-size:12px;color:var(--ink-3,#999)">Wi‑Fi ${esc(td.bandName(c.band))}</span></td>
 			<td>${esc(c.ip || '—')}</td>
@@ -266,6 +285,7 @@ return view.extend({
 			<td>${esc(sig)}</td>
 			<td>${esc(T('↓', ''))}${esc(tx)} / ${esc(T('↑', ''))}${esc(rx)}</td>
 			<td>${esc(rate)}</td>
+			<td>${esc(conns)}</td>
 			<td>${this.action(c)}</td>
 		</tr>`;
 	},
