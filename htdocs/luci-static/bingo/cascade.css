@@ -418,14 +418,23 @@ body[data-page^="admin-status-realtime"] #tabmenu ~ #view #map svg:not([viewBox]
 .td-footer td:not(:first-child){font-variant-numeric:tabular-nums;font-size:14px;color:var(--ink)}
 
 /* ============================== 活动连接（connections）：工具条与分页 ============================== */
-/* 20261218 用户定案：上限显示+筛选+每页条数（默认 10，可选 10/50/100/全部） */
+/* 20261218 用户定案：上限显示+筛选+每页条数（默认 10，可选 10/50/100/全部）；
+ * .td-tbar/.td-per/.td-pager 为全站表格分页通用类（common.js makePager 配套） */
 .ct-tools{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:0 0 14px;border-bottom:1px solid var(--line-soft);margin-bottom:2px}
 .ct-tools label{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-sm,13px);color:var(--ink-3)}
 .ct-tools select{height:34px;padding:0 28px 0 10px;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);width:auto;min-width:96px}
 .ct-tools input{height:34px;min-width:190px;padding:0 10px;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--canvas)}
-.ct-pager{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:flex-end;padding-top:8px;font-size:13px;color:var(--ink-3)}
-.ct-pager button{height:30px;padding:0 12px;font-size:13px}
-.ct-pager button:disabled{opacity:.4;cursor:not-allowed}
+.td-per{height:28px;padding:0 24px 0 8px;font-size:13px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);width:auto;min-width:64px}
+.td-pager{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:flex-end;padding-top:8px;font-size:13px;color:var(--ink-3)}
+.td-pager:empty{display:none}
+.td-pager label{display:inline-flex;align-items:center;gap:6px}
+.td-pager select.td-per{margin:0}
+/* 页码手动输入跳页框 */
+.td-pinp{width:56px;height:28px;padding:0 6px;font-size:13px;text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--canvas)}
+.td-pinp::-webkit-outer-spin-button,.td-pinp::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.td-pinp{-moz-appearance:textfield;appearance:textfield}
+.td-pager button{height:30px;padding:0 12px;font-size:13px}
+.td-pager button:disabled{opacity:.4;cursor:not-allowed}
 
 /* ============================== tables ============================== */
 .table{display:table;width:100%;border-collapse:collapse;margin:0 0 16px;font-size:14px;position:relative}

@@ -45,6 +45,7 @@ return view.extend({
 					<tbody id="bl-body"></tbody>
 				</table>
 				<p class="td-empty-row" id="bl-empty" hidden>${esc(T('黑名单为空', 'Blacklist is empty'))}</p>
+				<div class="td-pager" id="bl-pager"></div>
 			</section>
 			<section class="td-card">
 				<h3 class="td-sect-t">${esc(T('添加', 'Add'))}</h3>
@@ -54,6 +55,9 @@ return view.extend({
 				</div>
 				<p class="td-hint">${esc(T('注：黑名单——名单内的设备将被禁止上网（不影响局域网内互访）。也可在「在线用户」页对设备一键加入。', 'Note: Blocklist — devices on the list are blocked from internet access (LAN access is not affected). You can also block devices from the Online Users page.'))}</p>
 			</section>`;
+		/* 分页（20261218 用户定案：每页默认 10，可选 10/50/100/全部，分页条右下角） */
+		this.pager = td.makePager({ onChange: () => this.paint(this.rows) });
+		this.pager.bindPager(root.querySelector('#bl-pager'));
 		root.querySelector('#bl-addbtn').addEventListener('click', ev => this.add(ev.currentTarget));
 		root.addEventListener('click', ev => {
 			const d = ev.target.closest('[data-del]');
@@ -75,13 +79,15 @@ return view.extend({
 		this.rows = list;
 		const $ = id => this.root.querySelector('#' + id);
 		if (!$('bl-body')) return;
-		const html = list.map(m => `<tr>
+		const r = this.pager.slice(list);
+		const html = r.view.map(m => `<tr>
 			<td>${esc(m)}</td>
 			<td><button type="button" class="btn small" data-del="${esc(m)}">${esc(T('移除', 'Remove'))}</button></td>
 		</tr>`).join('');
 		const body = $('bl-body');
 		if (body._html !== html) body.innerHTML = body._html = html;
-		$('bl-empty').hidden = list.length > 0;
+		$('bl-empty').hidden = r.total > 0;
+		this.pager.render($('bl-pager'), r);
 	},
 
 	refresh() {

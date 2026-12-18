@@ -45,6 +45,7 @@ return view.extend({
 					<tbody id="si-body"></tbody>
 				</table>
 				<p class="td-empty-row" id="si-empty" hidden>${esc(T('暂无静态 IP 条目', 'No static entries yet'))}</p>
+				<div class="td-pager" id="si-pager"></div>
 			</section>
 			<section class="td-card td-tablecard">
 				<h3 class="td-sect-t" id="si-cardtitle">${esc(T('添加', 'Add'))}</h3>
@@ -60,6 +61,9 @@ return view.extend({
 		</div>`);
 
 		this.root = root;
+		/* 分页（20261218 用户定案：每页默认 10，可选 10/50/100/全部，分页条右下角） */
+		this.pager = td.makePager({ onChange: () => this.paint(this._rows || []) });
+		this.pager.bindPager(root.querySelector('#si-pager'));
 		this.paint(rows);
 		root.addEventListener('click', ev => {
 			if (ev.target.closest('#si-addbtn') || ev.target.closest('#si-donebtn')) this.add();
@@ -76,21 +80,23 @@ return view.extend({
 	paint(rows) {
 		this._rows = rows;
 		const body = this.root.querySelector('#si-body');
-		const html = rows.map(r => {
-			const editing = this.editIdx && this.editIdx == r.idx;
+		const r = this.pager.slice(rows);
+		const html = r.view.map(row => {
+			const editing = this.editIdx && this.editIdx == row.idx;
 			const ops = editing
 				? `<span style="opacity:.45">${esc(T('修改中…', 'Editing…'))}</span>`
-				: `<button type="button" class="btn" data-edit="${r.idx}" data-name="${esc(r.name || '')}" data-mac="${esc(r.mac)}" data-ip="${esc(r.ip)}">${esc(T('修改', 'Edit'))}</button>
-					<button type="button" class="btn cbi-button-remove" data-del="${r.idx}">${esc(T('删除', 'Delete'))}</button>`;
+				: `<button type="button" class="btn" data-edit="${row.idx}" data-name="${esc(row.name || '')}" data-mac="${esc(row.mac)}" data-ip="${esc(row.ip)}">${esc(T('修改', 'Edit'))}</button>
+					<button type="button" class="btn cbi-button-remove" data-del="${row.idx}">${esc(T('删除', 'Delete'))}</button>`;
 			return `<tr${editing ? ' style="opacity:.45;pointer-events:none"' : ''}>
-				<td><b>${esc(r.name || T('未命名', 'Unnamed'))}</b></td>
-				<td>${esc(r.ip)}</td>
-				<td>${esc(r.mac)}</td>
+				<td><b>${esc(row.name || T('未命名', 'Unnamed'))}</b></td>
+				<td>${esc(row.ip)}</td>
+				<td>${esc(row.mac)}</td>
 				<td>${ops}</td>
 			</tr>`;
 		}).join('');
 		if (body._html !== html) body.innerHTML = body._html = html;
-		this.root.querySelector('#si-empty').hidden = rows.length > 0;
+		this.root.querySelector('#si-empty').hidden = r.total > 0;
+		this.pager.render(this.root.querySelector('#si-pager'), r);
 		const ab = this.root.querySelector('#si-addbtn');
 		if (ab) ab.disabled = false;   /* 添加/更新成功后恢复按钮 */
 	},

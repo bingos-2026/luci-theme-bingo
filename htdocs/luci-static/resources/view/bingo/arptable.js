@@ -4,7 +4,8 @@
 'require poll';
 'require bingo.common as td';
 
-/* ARP 表：内核 ARP 缓存（IP / MAC / 网口），数据面 /usr/libexec/bingo-devices.sh arp */
+/* ARP 表：内核 ARP 缓存（IP / MAC / 网口），数据面 /usr/libexec/bingo-devices.sh arp。
+ * 20261218 用户定案：全站表格统一分页（每页默认 10，可选 10/50/100/全部，分页条右下角）。 */
 
 const T = td.T, esc = td.esc;
 
@@ -32,8 +33,13 @@ return view.extend({
 					<tbody id="arp-body"></tbody>
 				</table>
 				<p class="td-empty-row" id="arp-empty" hidden>${esc(T('ARP 表为空', 'ARP table is empty'))}</p>
+				<div class="td-pager" id="arp-pager"></div>
 			</div>
 		</div>`);
+
+		/* 分页：轮询刷新保持页码（超界回落由控件处理） */
+		this.pager = td.makePager({ onChange: () => this.paint(this.last) });
+		this.pager.bindPager(root.querySelector('#arp-pager'));
 
 		this.root = root;
 		this.paint(rows);
@@ -42,10 +48,13 @@ return view.extend({
 	},
 
 	paint(rows) {
+		this.last = rows;
+		const r = this.pager.slice(rows);
 		const body = this.root.querySelector('#arp-body');
-		const html = rows.map(r => `<tr><td>${esc(r.ip)}</td><td>${esc(r.mac)}</td><td>${esc(r.dev)}</td></tr>`).join('');
+		const html = r.view.map(row => `<tr><td>${esc(row.ip)}</td><td>${esc(row.mac)}</td><td>${esc(row.dev)}</td></tr>`).join('');
 		if (body._html !== html) body.innerHTML = body._html = html;
-		this.root.querySelector('#arp-empty').hidden = rows.length > 0;
+		this.root.querySelector('#arp-empty').hidden = r.total > 0;
+		this.pager.render(this.root.querySelector('#arp-pager'), r);
 	},
 
 	handleSave: null,

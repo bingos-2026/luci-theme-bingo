@@ -1046,11 +1046,103 @@ function makePage(view, opts) {
 	]);
 }
 
+/* 表格分页公共控件（20261218 用户定案：全站表格统一——每页条数默认 10，可选 10/50/100/全部；
+ * 分页条显示区间+上一页/下一页；轮询刷新保持页码，超界自动回落。接入方：
+ *  const pager = td.makePager({ onChange: () => repaint() });
+ *  pager.perSelect(toolbarEl);          // 表格上方「每页」下拉
+ *  pager.bindPager(pagerEl);            // 表格下方分页条容器（render 后绑定一次）
+ *  const r = pager.slice(list);         // 切片：r.view 渲染行
+ *  pager.render(pagerEl, r);            // 渲染分页条 */
+function makePager(opts) {
+	opts = opts || {};
+	const st = { per: (opts.per !== undefined) ? opts.per : 10, page: 1, onChange: opts.onChange || null };
+	return {
+		get per() { return st.per; },
+		get page() { return st.page; },
+		onChange(fn) { st.onChange = fn; },
+		/* 切片并归位页码；返回 view/start/end/total/pages 供渲染 */
+		slice(arr) {
+			const n = (arr || []).length;
+			const pages = st.per > 0 ? Math.max(1, Math.ceil(n / st.per)) : 1;
+			if (st.page > pages) st.page = pages;
+			if (st.page < 1) st.page = 1;
+			const start = st.per > 0 ? (st.page - 1) * st.per : 0;
+			return {
+				view: st.per > 0 ? arr.slice(start, start + st.per) : arr,
+				start: start,
+				end: Math.min(start + (st.per > 0 ? st.per : n), n),
+				total: n, page: st.page, pages: pages
+			};
+		},
+		/* 「每页」下拉（插到 host 末尾；不传 host 由调用方自行挂载） */
+		perSelect(host) {
+			const sel = document.createElement('select');
+			sel.className = 'td-per';
+			sel.innerHTML = '<option value="10">10</option><option value="50">50</option><option value="100">100</option>'
+				+ '<option value="0">' + esc(T('全部', 'All')) + '</option>';
+			sel.value = String(st.per);
+			sel.addEventListener('change', () => { st.per = +sel.value; st.page = 1; if (st.onChange) st.onChange(); });
+			if (host) host.appendChild(sel);
+			return sel;
+		},
+		/* 分页条（幂等重画；r=slice() 结果）。右下角顺序（20261218 用户定案修正）：
+		 * 区间 → 上一页 → 第 [页码可手动输入] / 共 y 页 → 下一页 → 每页 [10▾] */
+		render(host, r) {
+			if (!host) return;
+			let h = '';
+			if (r && r.total > 0) {
+				/* 页码输入框：手动输入页数直接跳页（Enter 或失焦生效） */
+				const pageInp = `<label>${esc(T('第', 'Page'))} `
+					+ `<input type="number" class="td-pinp" data-pinp min="1" max="${r.pages}" value="${st.page}">`
+					+ `${esc(T(' 页 / 共 ', ''))}${r.pages}${esc(T(' 页', ''))}</label>`;
+				/* 尾部内联「每页 [10▾]」：当前每页条数，数值可直接更改 */
+				const perPart = `<label>${esc(T('每页', 'Per page'))} `
+					+ `<select class="td-per" data-per>`
+					+ '<option value="10">10</option><option value="50">50</option><option value="100">100</option>'
+					+ `<option value="0">${esc(T('全部', 'All'))}</option></select></label>`;
+				h = `<span>${esc(T(`第 ${r.start + 1}–${r.end} 条，共 ${r.total} 条`, `${r.start + 1}–${r.end} of ${r.total}`))}</span>`
+					+ `<button type="button" data-p="${st.page - 1}"${st.page <= 1 ? ' disabled' : ''}>${esc(T('上一页', 'Prev'))}</button>`
+					+ pageInp
+					+ `<button type="button" data-p="${st.page + 1}"${st.page >= r.pages ? ' disabled' : ''}>${esc(T('下一页', 'Next'))}</button>`
+					+ perPart;
+			}
+			if (host._html !== h) host.innerHTML = host._html = h;
+			/* 重画后恢复每页下拉选中值（innerHTML 会重置 select） */
+			const sel = host.querySelector('select[data-per]');
+			if (sel) sel.value = String(st.per);
+		},
+		/* 分页条事件（委托；容器 render 后绑定一次）：
+		 * 翻页按钮 / 每页下拉更改 / 页码输入跳页（Enter 触发 blur→change） */
+		bindPager(host) {
+			if (!host) return;
+			host.addEventListener('click', e => {
+				const b = e.target.closest('button[data-p]');
+				if (b && !b.disabled) { st.page = +b.dataset.p; if (st.onChange) st.onChange(); }
+			});
+			host.addEventListener('change', e => {
+				const s = e.target.closest('select[data-per]');
+				if (s) { st.per = +s.value; st.page = 1; if (st.onChange) st.onChange(); return; }
+				const p = e.target.closest('input[data-pinp]');
+				if (p) {
+					const v = parseInt(p.value, 10);
+					if (v >= 1 && v != st.page) { st.page = v; if (st.onChange) st.onChange(); }
+					else p.value = st.page;   /* 无效输入回显当前页 */
+				}
+			});
+			host.addEventListener('keydown', e => {
+				const p = e.target.closest && e.target.closest('input[data-pinp]');
+				if (p && e.key == 'Enter') p.blur();   /* Enter → blur 触发 change 跳页 */
+			});
+		}
+	};
+}
+
 return baseclass.extend({
 	ZH: ZH, T: T,
 	active: ACTIVE,
 	PALETTES: PALETTES, OPT_IN: OPT_IN, words: words, cardOn: cardOn,
 	esc: esc, icon: icon, html: html, pwdEye: pwdEye, makePage: makePage,
+	makePager: makePager,
 	loadMenu: loadMenu, flatten: flatten, realNode: realNode, menuHas: menuHas, software: software, grouped: grouped, appIcon: appIcon, service: service,
 	loadSettings: loadSettings, saveSettings: saveSettings, applyLook: applyLook, toast: toast, motion: motion, leave: leave, press: press,
 	mt: mt,

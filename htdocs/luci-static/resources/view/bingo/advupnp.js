@@ -35,18 +35,39 @@ return view.extend({
 		]);
 		const tbody = E('tbody', {}, [E('tr', { 'class': 'adv-empty' }, [E('td', { colspan: '6', style: 'text-align:center;color:#888;padding:10px' }, [T('暂无映射，点击「刷新映射」获取', 'No mappings yet')])])]);
 		tbl.appendChild(tbody);
+		/* 分页容器（20261218 用户定案：每页默认 10，可选 10/50/100/全部，分页条右下角） */
+		const pgEl = E('div', { 'class': 'td-pager', id: 'adv-upnp-pager' });
+
+		/* 租约行渲染（分页切片）：数据存 this._leaseRows，翻页/改每页重画 */
+		this.paintLeases = () => {
+			const rows = this._leaseRows || [];
+			const r = this.pager.slice(rows);
+			tbody.innerHTML = '';
+			if (!rows.length) {
+				tbody.appendChild(E('tr', { 'class': 'adv-empty' }, [E('td', { colspan: '6', style: 'text-align:center;color:#888;padding:10px' }, [T('暂无映射（UPnP 关闭或无应用申请）', 'No mappings')])]));
+				this.pager.render(pgEl, r);
+				return;
+			}
+			for (const row of r.view) {
+				tbody.appendChild(E('tr', {}, [
+					E('td', {}, [row[0]]),
+					E('td', {}, [row[1]]),
+					E('td', {}, [row[2]]),
+					E('td', {}, [row[3]]),
+					E('td', {}, [row[4]]),
+					E('td', {}, [row[5]])
+				]));
+			}
+			this.pager.render(pgEl, r);
+		};
 
 		const refBtn = E('button', { 'class': 'btn adv-add', type: 'button' }, [T('刷新映射', 'Refresh')]);
 		refBtn.addEventListener('click', () => {
 			refBtn.textContent = T('读取中…', 'Reading…');
 			callFsRead('/var/run/miniupnpd.leases').then(txt => {
 				refBtn.textContent = T('刷新映射', 'Refresh');
-				tbody.innerHTML = '';
 				const lines = String(txt || '').split('\n').filter(Boolean);
-				if (!lines.length) {
-					tbody.appendChild(E('tr', { 'class': 'adv-empty' }, [E('td', { colspan: '6', style: 'text-align:center;color:#888;padding:10px' }, [T('暂无映射（UPnP 关闭或无应用申请）', 'No mappings')])]));
-					return;
-				}
+				const parsed = [];
 				for (const ln of lines) {
 					/* 格式: IGD版本 租期结束戳 内部IP 内部端口 外部端口 协议 描述 */
 					const f = ln.trim().split(/\s+/);
@@ -55,17 +76,15 @@ return view.extend({
 					const pad = n => String(n).padStart(2, '0');
 					const expStr = isNaN(exp) ? f[1] :
 						exp.getFullYear() + '-' + pad(exp.getMonth() + 1) + '-' + pad(exp.getDate()) + ' ' + pad(exp.getHours()) + ':' + pad(exp.getMinutes());
-					tbody.appendChild(E('tr', {}, [
-						E('td', {}, [f[6] || '—']),
-						E('td', {}, [f[4] || '']),
-						E('td', {}, [f[2] || '']),
-						E('td', {}, [f[3] || '']),
-						E('td', {}, [f[5] || '']),
-						E('td', {}, [expStr])
-					]));
+					parsed.push([f[6] || '—', f[4] || '', f[2] || '', f[3] || '', f[5] || '', expStr]);
 				}
+				this._leaseRows = parsed;
+				this.paintLeases();
 			});
 		});
+
+		this.pager = td.makePager({ onChange: () => this.paintLeases() });
+		this.pager.bindPager(pgEl);
 
 		this.apply = function() {
 			const on = swBtn.classList.contains('on');
@@ -83,7 +102,7 @@ return view.extend({
 			desc: T('允许局域网应用（游戏主机、下载工具等）自动向路由器申请端口映射。默认关闭。', 'Let apps open ports automatically. Off by default.'),
 			body: [
 				E('div', { 'class': 'net-f' }, [E('label', {}, [T('UPnP 开关', 'UPnP switch')]), swBtn]),
-				tbl, refBtn
+				tbl, pgEl, refBtn
 			],
 			apply: this.apply
 		});

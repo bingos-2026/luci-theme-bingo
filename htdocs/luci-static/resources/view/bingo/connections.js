@@ -92,14 +92,6 @@ return view.extend({
 					<label>${esc(T('搜索', 'Search'))}
 						<input id="ct-q" type="text" placeholder="${esc(T('地址 / 端口…', 'address / port…'))}">
 					</label>
-					<label>${esc(T('每页', 'Per page'))}
-						<select id="ct-per">
-							<option value="10" selected>10</option>
-							<option value="50">50</option>
-							<option value="100">100</option>
-							<option value="0">${esc(T('全部', 'All'))}</option>
-						</select>
-					</label>
 				</div>
 				<table class="table">
 					<thead><tr>
@@ -112,27 +104,21 @@ return view.extend({
 					<tbody id="ct-body"></tbody>
 				</table>
 				<p class="td-empty-row" id="ct-empty" hidden>${esc(T('暂无符合条件的连接', 'No matching connections'))}</p>
-				<div class="ct-pager" id="ct-pager"></div>
+				<div class="td-pager" id="ct-pager"></div>
 			</section>
 		</div>`);
 
-		/* 筛选/分页状态（轮询刷新不影响用户所选） */
+		/* 筛选状态（轮询刷新不影响用户所选）；分页走公共控件 td.makePager */
 		this.fNet = 'all';
 		this.fProto = 'all';
 		this.q = '';
-		this.per = 10;
-		this.page = 1;
+		this.pager = td.makePager({ onChange: () => this.paint(this.last) });
 
 		const rebind = (sel, fn, ev) => root.querySelector(sel).addEventListener(ev || 'change', fn);
-		rebind('#ct-f-net', e => { this.fNet = e.target.value; this.page = 1; this.paint(this.last); });
-		rebind('#ct-f-proto', e => { this.fProto = e.target.value; this.page = 1; this.paint(this.last); });
-		rebind('#ct-q', e => { this.q = e.target.value.trim().toLowerCase(); this.page = 1; this.paint(this.last); }, 'input');
-		rebind('#ct-per', e => { this.per = +e.target.value; this.page = 1; this.paint(this.last); });
-		/* 分页按钮（事件委托，pager 内容每次重画） */
-		root.querySelector('#ct-pager').addEventListener('click', e => {
-			const b = e.target.closest('button[data-p]');
-			if (b && !b.disabled) { this.page = +b.dataset.p; this.paint(this.last); }
-		});
+		rebind('#ct-f-net', e => { this.fNet = e.target.value; this.pager.page = 1; this.paint(this.last); });
+		rebind('#ct-f-proto', e => { this.fProto = e.target.value; this.pager.page = 1; this.paint(this.last); });
+		rebind('#ct-q', e => { this.q = e.target.value.trim().toLowerCase(); this.pager.page = 1; this.paint(this.last); }, 'input');
+		this.pager.bindPager(root.querySelector('#ct-pager'));
 
 		this.root = root;
 		this.paint(rows);
@@ -153,23 +139,17 @@ return view.extend({
 			(!q || r.src.toLowerCase().includes(q) || r.dst.toLowerCase().includes(q))
 		);
 
-		const total = list.length;
-		const per = this.per || 0;
-		const pages = per > 0 ? Math.max(1, Math.ceil(total / per)) : 1;
-		if (this.page > pages) this.page = pages;
-		if (this.page < 1) this.page = 1;
-		const start = per > 0 ? (this.page - 1) * per : 0;
-		const view = per > 0 ? list.slice(start, start + per) : list;
-
-		const html = view.map(r => `<tr>
-			<td>${esc(r.net)}</td>
-			<td>${esc(r.proto)}</td>
-			<td>${esc(r.src)}</td>
-			<td>${esc(r.dst)}</td>
-			<td>${esc(fmtBytes(r.bytes))} / ${esc(r.packets)} ${esc(T('包', 'pkts'))}</td>
+		/* 分页切片（公共控件：每页条数/页码归位） */
+		const r = this.pager.slice(list);
+		const html = r.view.map(row => `<tr>
+			<td>${esc(row.net)}</td>
+			<td>${esc(row.proto)}</td>
+			<td>${esc(row.src)}</td>
+			<td>${esc(row.dst)}</td>
+			<td>${esc(fmtBytes(row.bytes))} / ${esc(row.packets)} ${esc(T('包', 'pkts'))}</td>
 		</tr>`).join('');
 		if (body._html !== html) body.innerHTML = body._html = html;
-		root.querySelector('#ct-empty').hidden = total > 0;
+		root.querySelector('#ct-empty').hidden = r.total > 0;
 
 		/* 副标题：全量条数 + 设备上限（nf_conntrack_max）与使用率 */
 		const sum = root.querySelector('#ct-sum');
@@ -181,19 +161,8 @@ return view.extend({
 				: T('暂无活动连接。', 'No active connections.'));
 		if (sum.textContent !== v) sum.textContent = v;
 
-		/* 分页条：显示区间 + 上一页/下一页（每页「全部」时只显示总数） */
-		const pg = root.querySelector('#ct-pager');
-		let pHtml = '';
-		if (total > 0 && per > 0) {
-			const end = Math.min(start + per, total);
-			pHtml = `<span>${esc(T(`第 ${total ? start + 1 : 0}–${end} 条，共 ${total} 条`,
-				`${total ? start + 1 : 0}–${end} of ${total}`))}</span>`
-				+ `<button data-p="${this.page - 1}"${this.page <= 1 ? ' disabled' : ''}>${esc(T('上一页', 'Prev'))}</button>`
-				+ `<span>${this.page} / ${pages}</span>`
-				+ `<button data-p="${this.page + 1}"${this.page >= pages ? ' disabled' : ''}>${esc(T('下一页', 'Next'))}</button>`
-				+ `<span>${esc(T(`每页 ${per}`, `${per} / page`))}</span>`;
-		}
-		if (pg._html !== pHtml) pg.innerHTML = pg._html = pHtml;
+		/* 分页条（右下角：区间+翻页+每页条数内联下拉） */
+		this.pager.render(root.querySelector('#ct-pager'), r);
 	},
 
 	handleSave: null,

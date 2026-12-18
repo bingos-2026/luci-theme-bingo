@@ -203,6 +203,31 @@ return view.extend({
 		if (tr) tr.querySelectorAll('td')[3].textContent = (p === undefined || p === null) ? '—' : p + '%';
 	},
 
+	/* 干扰列表重画（分页切片）：数据缓存 this._spec，翻页/改每页/重新扫描共用 */
+	_repaintSpec() {
+		const s = this._spec || {};
+		const by = s.by || {}, util = s.util || {}, chan = s.chan;
+		const chs = Object.keys(by).map(Number).sort((a, b) => a - b);
+		const r = this.pager.slice(chs);
+		const tb = this._ctx.tbody;
+		tb.innerHTML = '';
+		if (!chs.length) {
+			tb.appendChild(E('tr', {}, [E('td', { colspan: '5', style: 'text-align:center;color:#888;padding:10px;white-space:nowrap' }, [T('未扫描到周边 AP', 'No nearby APs')])]));
+		}
+		for (const c of r.view) {
+			const d = by[c], L2 = lv(d.n, d.sig);
+			const u = util[c];
+			tb.appendChild(E('tr', { 'class': (c == chan ? 'spec-cur' : ''), 'data-chan': c }, [
+				E('td', {}, [String(c) + (c == chan ? T('（当前）', ' (current)') : '')]),
+				E('td', {}, [String(d.n)]),
+				E('td', {}, [d.sig > -200 ? d.sig + ' dBm' : '—']),
+				E('td', {}, [u !== undefined ? u + '%' : '—']),
+				E('td', {}, [E('span', { 'class': 'lv-dot ' + L2.c }, []), L2.t])
+			]));
+		}
+		this.pager.render(this._ctx.pgEl, r);
+	},
+
 	_autoCard() {
 		const T = td.T;
 		const head = E('div', {}, [
@@ -292,17 +317,23 @@ return view.extend({
 			])]),
 			E('tbody', { id: 'spec-tbody' })
 		]);
+		/* 分页容器（20261218 用户定案：每页默认 10，可选 10/50/100/全部，分页条右下角） */
+		const specPg = E('div', { 'class': 'td-pager', id: 'spec-pager' });
+		this._spec = { by: {}, util: {}, chan: null };
+		this.pager = td.makePager({ onChange: () => this._repaintSpec() });
+		this.pager.bindPager(specPg);
 		bandSel.addEventListener('change', ev => {
 			this._ctx.radio = ev.target.value;
-			/* 切频段后清空旧结果，等用户点「扫描」 */
-			this._ctx.tbody.innerHTML = '';
-			this._ctx.tbody.appendChild(E('tr', {}, [E('td', { colspan: '5', style: 'text-align:center;color:#888;padding:10px;white-space:nowrap' }, [T('请点击「扫描」开始检测周边 AP。', 'Press Scan to survey nearby APs.')])]));
+			/* 切频段后清空旧结果与分页缓存，等用户点「扫描」 */
+			this._spec = { by: {}, util: {}, chan: null };
+			this._repaintSpec();
 			this._ctx.rec.innerHTML = '<h4>' + esc(T('已选择频段，点击「扫描」开始。', 'Band selected — press Scan.')) + '</h4>';
 			document.getElementById('spec-rec-actions').innerHTML = '';
 		});
 		tabs.querySelector('#spec-scan').addEventListener('click', () => this._ctx.refresh());
 		tabs.querySelector('#spec-deep').addEventListener('click', () => this.deepScan());
 		this._ctx.rec = rec; this._ctx.tbody = tbl.querySelector('tbody');
+	this._ctx.pgEl = specPg;
 
 		const cur = (r) => {
 			for (const x of uci.sections('wireless', 'wifi-device'))
@@ -326,23 +357,9 @@ return view.extend({
 					by[c].n++;
 					if (a.signal > by[c].sig) by[c].sig = a.signal;
 				}
-				const tb = this._ctx.tbody;
-				tb.innerHTML = '';
-				const chs = Object.keys(by).map(Number).sort((a, b) => a - b);
-				if (!chs.length) {
-					tb.appendChild(E('tr', {}, [E('td', { colspan: '5', style: 'text-align:center;color:#888;padding:10px;white-space:nowrap' }, [T('未扫描到周边 AP', 'No nearby APs')])]));
-				}
-				for (const c of chs) {
-					const d = by[c], L2 = lv(d.n, d.sig);
-					const u = util[c];
-					tb.appendChild(E('tr', { 'class': (c == chan ? 'spec-cur' : ''), 'data-chan': c }, [
-						E('td', {}, [String(c) + (c == chan ? T('（当前）', ' (current)') : '')]),
-						E('td', {}, [String(d.n)]),
-						E('td', {}, [d.sig > -200 ? d.sig + ' dBm' : '—']),
-						E('td', {}, [u !== undefined ? u + '%' : '—']),
-						E('td', {}, [E('span', { 'class': 'lv-dot ' + L2.c }, []), L2.t])
-					]));
-				}
+				/* 干扰列表数据入缓存，统一走分页重画（20261218 用户定案） */
+				this._spec = { by: by, util: util, chan: chan };
+				this._repaintSpec();
 				/* 推荐信道：legal = freqlist 全部可用信道逐个评分（重叠权重累计），
 				 * 不限定固定候选；并列时取最强信号更弱者，再取低信道号 */
 				L.resolveDefault(callFreq(r), []).then(freqs => {
@@ -394,7 +411,7 @@ return view.extend({
 			E('section', { 'class': 'td-card td-sect' }, [ ...this._autoCard() ]),
 			E('section', { 'class': 'td-card td-sect' }, [
 				E('h2', { style: 'margin:2px 0 4px' }, [T('干扰列表', 'Interference List')]),
-				tbl
+				tbl, specPg
 			]),
 			E('div', { id: 'spec-result' })
 		].slice());

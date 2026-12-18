@@ -64,20 +64,30 @@ return view.extend({
 		/* 接口候选：默认 wan/lan；存在 VPN 接口（代理/隧道）时加入，静态路由可指向 VPN 出口 */
 		const IFACES = ['wan', 'lan'];
 		if (uci.get('network', 'vpn')) IFACES.push('vpn');
-		/* ---- 当前路由表 ---- */
-		const routeRows = data.rows.length
-			? data.rows.map(r => E('tr', {}, [
-				E('td', { 'data-label': T('目的网段', 'Target') }, [r.target + '/' + maskToPrefix(r.mask)]),
-				E('td', { 'data-label': T('网关', 'Gateway') }, [r.gw || '—']),
-				E('td', { 'data-label': T('接口', 'Interface') }, [r.iface]),
-				E('td', { 'data-label': T('来源', 'Source') }, [r.proto === 'static' ? T('静态', 'static') : T('动态', 'dynamic')])
-			]))
-			: [E('tr', {}, [E('td', { colspan: '4' }, [T('（无 IPv4 路由）', '(no IPv4 routes)')])])];
+		/* ---- 当前路由表（分页：20261218 用户定案 每页默认10 可选10/50/100/全部） ---- */
+		this._routes = data.rows;
+		const pgEl = E('div', { 'class': 'td-pager', id: 'rt-pager' });
+		this.paintRoutes = () => {
+			const r = this.pager.slice(this._routes);
+			const tb = E('tbody', {}, this._routes.length
+				? r.view.map(row => E('tr', {}, [
+					E('td', { 'data-label': T('目的网段', 'Target') }, [row.target + '/' + maskToPrefix(row.mask)]),
+					E('td', { 'data-label': T('网关', 'Gateway') }, [row.gw || '—']),
+					E('td', { 'data-label': T('接口', 'Interface') }, [row.iface]),
+					E('td', { 'data-label': T('来源', 'Source') }, [row.proto === 'static' ? T('静态', 'static') : T('动态', 'dynamic')])
+				]))
+				: [E('tr', {}, [E('td', { colspan: '4' }, [T('（无 IPv4 路由）', '(no IPv4 routes)')])])]);
+			const old = routeTbl.querySelector('tbody');
+			if (old) routeTbl.replaceChild(tb, old); else routeTbl.appendChild(tb);
+			this.pager.render(pgEl, r);
+		};
+		this.pager = td.makePager({ onChange: () => this.paintRoutes() });
+		this.pager.bindPager(pgEl);
 		const routeTbl = E('table', { 'class': 'td-rt-tbl' }, [
 			E('thead', {}, [E('tr', {}, [T('目的网段/前缀', 'Target'), T('网关', 'Gateway'), T('接口', 'Interface'), T('来源', 'Source')]
-				.map(h => E('th', {}, [h])))]),
-			E('tbody', {}, routeRows)
+				.map(h => E('th', {}, [h])))])
 		]);
+		this.paintRoutes();
 
 		/* ---- 静态路由表格（TP-Link 式表格行） ---- */
 		const tbl = E('table', { 'class': 'td-rt-tbl', id: 'rt-tbl' }, []);

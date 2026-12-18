@@ -110,6 +110,7 @@ return view.extend({
 				</tr></thead>
 				<tbody id="td-dbody"></tbody>
 			</table><p class="td-empty-row" id="td-tempty" hidden>${esc(T('这里暂时没有设备', 'No devices here'))}</p>
+			<div class="td-pager" id="td-dpager"></div>
 			<p class="td-hint"><span style="display:block">${esc(T('注：', 'Note:'))}</span><span style="display:block">${esc(T('1、租约-IP 地址有效期：路由器分配给设备 IP 地址的有效期，租期内设备可正常使用该地址，到期前会自动续约。', '1. Lease - address validity: the validity period of the IP address assigned to a device; it auto-renews before expiry.'))}</span><span style="display:block">${esc(T('2、「租约剩余」倒计时归零前设备持续在线则会自动延长；静态IP（固定IP）设备的地址长期固定，不受租约到期影响。', '2. "Lease left" auto-extends as long as the device stays online before expiry; devices with a static IP keep their address permanently and are not affected by lease expiry.'))}</span><span style="display:block">${esc(T('3、「租约剩余」显示「—」表示该设备当前没有 DHCP 租约记录（如 dnsmasq 重启后租约表被清空、设备尚未重新续约，或地址由静态绑定/手工指定），属正常现象。', '3. A dash in "Lease left" means the device currently has no DHCP lease record (e.g. the lease table was cleared after a dnsmasq restart, the device has not renewed yet, or the address is statically bound / manually set) — this is normal.'))}</span></p></section>`
 			: this.mode.mode == 'list'
 			? `<section class="td-card td-tablecard"><table class="table" id="td-otable">
@@ -118,6 +119,7 @@ return view.extend({
 				</tr></thead>
 				<tbody id="td-obody"></tbody>
 			</table><p class="td-empty-row" id="td-oempty" hidden>${esc(T('这里暂时没有设备', 'No devices here'))}</p>
+			<div class="td-pager" id="td-opager"></div>
 			<p class="td-hint">${esc(T('注：上行/下行速率——实时统计（约5秒刷新），需关闭快速转发功能「硬件/软件转发」方可正常统计。', 'Note: Up/Down rates — real-time statistics (refreshed every ~5s). Both hardware and software flow offloading must be disabled for accurate accounting.'))}</p></section>`
 			: this.mode.mode == 'wifi'
 			? `<section class="td-card td-tablecard"><table class="table" id="td-wtable">
@@ -126,6 +128,7 @@ return view.extend({
 				</tr></thead>
 				<tbody id="td-wbody"></tbody>
 			</table><p class="td-empty-row" id="td-wempty" hidden>${esc(T('这里暂时没有设备', 'No devices here'))}</p>
+			<div class="td-pager" id="td-wpager"></div>
 			<p class="td-hint">${esc(T('注：上行/下行速率——实时统计（约5秒刷新），需关闭快速转发功能「硬件/软件转发」方可正常统计。', 'Note: Up/Down rates — real-time statistics (refreshed every ~5s). Both hardware and software flow offloading must be disabled for accurate accounting.'))}</p></section>`
 			: `<section class="td-card"><div class="td-devlist" id="td-dlist"></div></section>`;
 		const root = td.html(`<div class="td-devices">
@@ -138,6 +141,10 @@ return view.extend({
 
 		this.root = root;
 		this.list = list;
+		/* 分页（20261218 用户定案：每页默认 10，可选 10/50/100/全部，分页条右下角；卡片视图除外） */
+		this.pager = td.makePager({ onChange: () => this.paint(this.list) });
+		const pg = root.querySelector('#td-dpager, #td-opager, #td-wpager');
+		if (pg) this.pager.bindPager(pg);
 		root.addEventListener('click', ev => {
 			const b = ev.target.closest('[data-fix]');
 			if (b) this.fixIp(b.dataset.fix, b.dataset.ip, b.dataset.name, b);
@@ -185,24 +192,29 @@ return view.extend({
 				: T('现在没有设备在线。', 'No devices online right now.');
 
 		if (this.mode.mode == 'dhcp') {
-			/* 静态IP用户也纳入列表（带静态IP标签），不再排除 */
-			const rows = list;
-			const html = rows.length ? rows.map(c => this.drow(c)).join('') : '';
+			/* 静态IP用户也纳入列表（带静态IP标签），不再排除；分页切片 */
+			const r = this.pager.slice(list);
+			const html = r.view.length ? r.view.map(c => this.drow(c)).join('') : '';
 			const body = $('td-dbody');
 			if (body._html !== html) body.innerHTML = body._html = html;
-			$('td-tempty').hidden = rows.length > 0;
+			$('td-tempty').hidden = r.total > 0;
+			this.pager.render($('td-dpager'), r);
 		} else if (this.mode.mode == 'list') {
 			const rows = list.filter(this.mode.filter || (c => c.online));
-			const html = rows.length ? rows.map(c => this.orow(c)).join('') : '';
+			const r = this.pager.slice(rows);
+			const html = r.view.length ? r.view.map(c => this.orow(c)).join('') : '';
 			const body = $('td-obody');
 			if (body._html !== html) body.innerHTML = body._html = html;
-			$('td-oempty').hidden = rows.length > 0;
+			$('td-oempty').hidden = r.total > 0;
+			this.pager.render($('td-opager'), r);
 		} else if (this.mode.mode == 'wifi') {
 			const rows = list.filter(this.mode.filter || (c => c.online));
-			const html = rows.length ? rows.map(c => this.wrow(c)).join('') : '';
+			const r = this.pager.slice(rows);
+			const html = r.view.length ? r.view.map(c => this.wrow(c)).join('') : '';
 			const body = $('td-wbody');
 			if (body._html !== html) body.innerHTML = body._html = html;
-			$('td-wempty').hidden = rows.length > 0;
+			$('td-wempty').hidden = r.total > 0;
+			this.pager.render($('td-wpager'), r);
 		} else {
 			const rows = list.filter(this.mode.filter || (c => c.online));
 			const html = rows.length ? rows.map(c => this.row(c)).join('') : `<div class="td-empty-row">${esc(T('这里暂时没有设备', 'No devices here'))}</div>`;

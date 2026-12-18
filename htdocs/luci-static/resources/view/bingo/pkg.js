@@ -132,25 +132,32 @@ return view.extend({
 			srcOut
 		]));
 
-		/* ---------- 卡片 2：已安装应用 ---------- */
+		/* ---------- 卡片 2：已安装应用（分页：20261218 用户定案 每页默认10） ---------- */
 		const insTbl = E('table', { 'class': 'table', 'id': 'pkg-ins-tbl' });
+		const insPg = E('div', { 'class': 'td-pager', id: 'pkg-ins-pager' });
 		const insOut = E('div', { 'class': 'td-hint' });
 
 		const renderInstalled = (rows) => {
+			this._insRows = rows;
+			this.paintIns();
+		};
+		this.paintIns = () => {
+			const rows = this._insRows || [];
+			const r = this.pagerIns.slice(rows);
 			const head = E('tr', {}, [
 				E('th', {}, [T('应用', 'App')]), E('th', {}, [T('版本', 'Version')]), E('th', {}, [T('操作', 'Action')])
 			]);
-			const body = rows.map(r => {
+			const body = r.view.map(row => {
 				let act;
-				if (builtin(r.name))
+				if (builtin(row.name))
 					act = E('span', { 'style': 'color:var(--ink-3)' }, [T('系统组件', 'System')]);
 				else {
 					const del = E('button', { 'class': 'btn small' }, [T('卸载', 'Remove')]);
 					del.addEventListener('click', () => {
-						if (!confirm(T(`确定卸载 ${r.name} 吗？`, `Remove ${r.name}?`))) return;
+						if (!confirm(T(`确定卸载 ${row.name} 吗？`, `Remove ${row.name}?`))) return;
 						del.disabled = true;
-						insOut.textContent = T(`正在卸载 ${r.name}…`, `Removing ${r.name}…`);
-						callExec(['remove', r.name]).then(res => {
+						insOut.textContent = T(`正在卸载 ${row.name}…`, `Removing ${row.name}…`);
+						callExec(['remove', row.name]).then(res => {
 							insOut.textContent = String(res.stdout || res.stderr || T('完成', 'Done')).trim();
 							insOut.textContent += '\n' + T('提示：带页面的应用卸载后，其导航入口会自动消失。', 'Note: navigation entries of removed apps disappear automatically.');
 							loadInstalled();
@@ -159,7 +166,7 @@ return view.extend({
 					act = del;
 				}
 				return E('tr', {}, [
-					E('td', {}, [r.name]), E('td', {}, [r.ver]), E('td', {}, [act])
+					E('td', {}, [row.name]), E('td', {}, [row.ver]), E('td', {}, [act])
 				]);
 			});
 			insTbl.innerHTML = '';
@@ -167,7 +174,10 @@ return view.extend({
 				insTbl.appendChild(E('tbody', {}, [E('tr', {}, [E('td', { 'colspan': '3', 'style': 'text-align:center;color:var(--ink-3)' }, [T('没有已安装的应用。', 'No apps installed.')])])]));
 			else
 				insTbl.appendChild(E('tbody', {}, [head].concat(body)));
+			this.pagerIns.render(insPg, r);
 		};
+		this.pagerIns = td.makePager({ onChange: () => this.paintIns() });
+		this.pagerIns.bindPager(insPg);
 
 		const loadInstalled = () => {
 			renderInstalled([]);
@@ -184,25 +194,33 @@ return view.extend({
 		root.appendChild(E('section', { 'class': 'td-card td-sect' }, [
 			E('h2', {}, [T('已安装的应用', 'Installed apps')]),
 			insTbl,
+			insPg,
 			insOut
 		]));
 
-		/* ---------- 卡片 3：可安装应用 ---------- */
+		/* ---------- 卡片 3：可安装应用（分页同上） ---------- */
 		const kwIn = E('input', { 'class': 'net-i', 'id': 'pkg-kw', 'type': 'text', 'placeholder': T('输入关键字，如 banip / samba4 / tailscale', 'Keyword, e.g. banip / samba4 / tailscale') });
 		const kwBtn = E('button', { 'class': 'btn' }, [T('搜索', 'Search')]);
 		const avTbl = E('table', { 'class': 'table', 'id': 'pkg-av-tbl' });
+		const avPg = E('div', { 'class': 'td-pager', id: 'pkg-av-pager' });
 		const avOut = E('div', { 'class': 'td-hint', 'style': 'white-space:pre-wrap' });
 
 		const renderAvail = (rows) => {
+			this._avRows = rows;
+			this.paintAv();
+		};
+		this.paintAv = () => {
+			const rows = this._avRows || [];
+			const r = this.pagerAv.slice(rows);
 			const head = E('tr', {}, [
 				E('th', {}, [T('软件包', 'Package')]), E('th', {}, [T('版本', 'Version')]), E('th', {}, [T('说明', 'Description')]), E('th', {}, [T('操作', 'Action')])
 			]);
-			const body = rows.map(r => {
+			const body = r.view.map(row => {
 				const ins = E('button', { 'class': 'btn small primary' }, [T('安装', 'Install')]);
 				ins.addEventListener('click', () => {
 					ins.disabled = true;
-					avOut.textContent = T(`正在安装 ${r.name}…`, `Installing ${r.name}…`);
-					callExec(['install', r.name]).then(res => {
+					avOut.textContent = T(`正在安装 ${row.name}…`, `Installing ${row.name}…`);
+					callExec(['install', row.name]).then(res => {
 						const out = String(res.stdout || res.stderr || '').trim();
 						avOut.textContent = out || T('完成', 'Done');
 						if (/^Installed|is installed|Configuring/i.test(out))
@@ -211,14 +229,17 @@ return view.extend({
 						loadInstalled();
 					});
 				});
-				return E('tr', {}, [E('td', {}, [r.name]), E('td', {}, [r.ver]), E('td', {}, [r.desc]), E('td', {}, [ins])]);
+				return E('tr', {}, [E('td', {}, [row.name]), E('td', {}, [row.ver]), E('td', {}, [row.desc]), E('td', {}, [ins])]);
 			});
 			avTbl.innerHTML = '';
 			if (!rows.length)
 				avTbl.appendChild(E('tbody', {}, [E('tr', {}, [E('td', { 'colspan': '4', 'style': 'text-align:center;color:var(--ink-3);white-space:nowrap' }, [T('输入关键字后点「搜索」。', 'Enter a keyword and press Search.')])])]));
 			else
 				avTbl.appendChild(E('tbody', {}, [head].concat(body)));
+			this.pagerAv.render(avPg, r);
 		};
+		this.pagerAv = td.makePager({ onChange: () => this.paintAv() });
+		this.pagerAv.bindPager(avPg);
 
 		const doSearch = () => {
 			const kw = kwIn.value.trim();
@@ -319,6 +340,7 @@ return view.extend({
 			E('h2', {}, [T('安装应用', 'Install apps')]),
 			E('div', { 'class': 'net-grp', 'style': 'display:flex;gap:8px;align-items:center' }, [kwIn, kwBtn, upBtn, upFile]),
 			avTbl,
+			avPg,
 			avOut
 		]));
 
