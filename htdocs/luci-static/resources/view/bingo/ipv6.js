@@ -41,7 +41,7 @@ function firstAddr(list) {
 return view.extend({
 	load() {
 		return Promise.all([
-			L.resolveDefault(uci.load(['network', 'dhcp']), null),
+			L.resolveDefault(uci.load(['network', 'dhcp', 'bingo']), null),
 			L.resolveDefault(callWan6Status(), {}),
 			L.resolveDefault(callIfDump(), { interface: [] })
 		]).then(([ , wan6st, dump]) => {
@@ -50,6 +50,7 @@ return view.extend({
 				wan6: uci.get('network', 'wan6') || {},
 				dhcp: uci.get('dhcp', 'lan') || {},
 				lan6: uci.get('network', 'lan') || {},
+				bingo6: uci.get('bingo', 'ipv6') || {},
 				wan6st: wan6st,
 				lanAddr: firstAddr(lanIf['ipv6-address'])
 			};
@@ -57,15 +58,21 @@ return view.extend({
 	},
 
 	render(data) {
-		const wan6 = data.wan6, dhcp = data.dhcp;
-		const masterOn = !(wan6.disabled == '1');
-		/* WAN 模式回显：proto=static → 静态；其余（dhcpv6 等）按 DHCPv6 展示，disabled 由总开关表达 */
-		const wanMode = wan6.proto == 'static' ? 'static' : 'dhcpv6';
+		const wan6 = data.wan6, dhcp = data.dhcp, bingo6 = data.bingo6 || {};
+		/* 总开关独立存 bingo.ipv6.master（20261218 用户定案：总开关只是入口，WAN/LAN
+		 * 各自默认「关闭」，用户明确设置才启用；master 未设视为开，兼容旧机升级） */
+		const masterOn = bingo6.master != '0';
+		/* WAN/LAN 下拉按 uci 真实态回显：wan6.disabled=1 → WAN「关闭」；ra disabled → LAN「关闭」 */
+		const wanMode = wan6.disabled == '1' ? 'off' : (wan6.proto == 'static' ? 'static' : 'dhcpv6');
 		const lanMode = dhcp.ra == 'relay' ? 'relay' : (dhcp.ra == 'disabled' ? 'off' : 'server');
 
 		const mkSel = (id, cur, items) => {
 			const s = E('select', { id: id, 'class': 'net-i' },
 				items.map(it => E('option', { value: it[0] }, [it[1]])));
+			/* 现值不在标准选项（如出厂 ip6assign=60）时原样补一项：
+			 * 否则 select 值变空串，应用时会把 uci 写空、ULA 不再分配（20261218 实测坑） */
+			if (cur != null && cur !== '' && !items.some(it => String(it[0]) === String(cur)))
+				s.appendChild(E('option', { value: String(cur) }, [String(cur)]));
 			s.value = cur;
 			return s;
 		};
@@ -150,7 +157,18 @@ return view.extend({
 			lanServer.style.display = (on && lanM == 'server') ? '' : 'none';
 			lanRelay.style.display = (on && lanM == 'relay') ? '' : 'none';
 		};
-		enSel.addEventListener('click', () => { enSel.classList.toggle('on'); sync(); enSel.setAttribute('aria-checked', enSel.classList.contains('on') ? 'true' : 'false'); });
+		enSel.addEventListener('click', () => {
+			enSel.classList.toggle('on');
+			const nowOn = enSel.classList.contains('on');
+			enSel.setAttribute('aria-checked', nowOn ? 'true' : 'false');
+			if (!nowOn) {
+				/* 总开关关：下拉同步重置为「关闭」（20261218 用户定案：重开后默认全关，
+				 * 用户重新设置才开；否则同页重开+应用会凭 DOM 残留值恢复旧配置） */
+				wanSel.value = 'off';
+				lanSel.value = 'off';
+			}
+			sync();
+		});
 		wanSel.addEventListener('change', sync);
 		lanSel.addEventListener('change', sync);
 		sync();
@@ -175,15 +193,17 @@ return view.extend({
 		]);
 	},
 
-	/* 8 秒后按 WAN6 状态回报 */
-	_report(box) {
+	/* 8 秒后按 WAN6 状态回报（off=WAN 关或总开关关：不再报「暂未连通」） */
+	_report(box, off) {
 		return new Promise(res => setTimeout(res, 8000)).then(() =>
 			L.resolveDefault(callWan6Status(), {}).then(s => {
 				const up = s && (s.up || (s['ipv6-address'] || []).length || (s['ipv6-prefix'] || []).length);
 				const h = box.querySelector('h4');
-				if (h) h.textContent = up
-					? T('已应用，IPv6 前缀/地址已获取', 'Applied — IPv6 prefix/address acquired')
-					: T('已应用。IPv6 暂未连通：若上级不支持 IPv6，可把获取方式改回关闭。', 'Applied. IPv6 is not up yet — if the upstream does not provide IPv6, switch the obtain method back to Off.');
+				if (h) h.textContent = off
+					? T('已应用。互联网 IPv6 已关闭。', 'Applied. WAN IPv6 is off.')
+					: (up
+						? T('已应用，IPv6 前缀/地址已获取', 'Applied — IPv6 prefix/address acquired')
+						: T('已应用。IPv6 暂未连通：若上级不支持 IPv6，可把获取方式改回关闭。', 'Applied. IPv6 is not up yet — if the upstream does not provide IPv6, switch the obtain method back to Off.'));
 			}));
 	},
 
@@ -201,39 +221,54 @@ return view.extend({
 			}
 		}
 
-		return uci.load(['network', 'dhcp']).then(() => {
-			const wan = uci.get('network', 'wan') || {};
-			if (wan.ipv6 == '0') uci.set('network', 'wan', 'ipv6', 'auto');
+		return uci.load(['network', 'dhcp', 'bingo']).then(() => {
+			/* 总开关独立状态（20261218 用户定案：总开关只是入口，WAN/LAN 各自默认
+			 * 「关闭」，用户明确设置才启用；WAN off ⇔ wan6.disabled=1，LAN off ⇔ ra disabled） */
+			if (!uci.get('bingo', 'ipv6')) uci.add('bingo', 'net', 'ipv6');
+			uci.set('bingo', 'ipv6', 'master', on ? '1' : '0');
 
-			/* ---- 总开关：关闭 → WAN/LAN 一并关，不问下面的选择 ---- */
 			if (!on) {
+				/* ---- 总开关关：WAN/LAN 一并强关，不问下面的选择 ---- */
 				uci.set('network', 'wan6', 'disabled', '1');
 				uci.set('dhcp', 'lan', 'ra', 'disabled');
 				uci.set('dhcp', 'lan', 'dhcpv6', 'disabled');
 				uci.set('dhcp', 'lan', 'ndp', 'disabled');
+				/* 实接口也停 IPv6——WAN 口不再吃 RA；LAN 还需摘除 ip6assign（实测
+				 * ipv6=0 拦不住静态接口的 ULA 前缀分配，ifup 重建后 fdbc:…::1/60 仍在；
+				 * 摘 ip6assign 后 netifd 不再生成 ULA 与其 static 路由） */
+				uci.set('network', 'wan', 'ipv6', '0');
+				uci.set('network', 'lan', 'ipv6', '0');
+				uci.unset('network', 'lan', 'ip6assign');
 			} else {
-				uci.unset('network', 'wan6', 'disabled');
+				uci.unset('network', 'wan', 'ipv6');   /* 恢复 auto（接受 RA） */
+				uci.unset('network', 'lan', 'ipv6');
 
-				/* ---- 互联网侧 ---- */
-				if (wanMode == 'dhcpv6') {
-					uci.set('network', 'wan6', 'proto', 'dhcpv6');
-					uci.set('network', 'wan6', 'reqprefix', document.getElementById('ip6-wan-prefix').value);
-					uci.unset('network', 'wan6', 'ip6addr');
-					uci.unset('network', 'wan6', 'ip6gw');
-					uci.unset('network', 'wan6', 'dns');
-				} else if (wanMode == 'static') {
-					uci.set('network', 'wan6', 'proto', 'static');
-					uci.set('network', 'wan6', 'ip6addr', document.getElementById('ip6-wan-addr').value.trim());
-					const gw = document.getElementById('ip6-wan-gw').value.trim();
-					if (gw) uci.set('network', 'wan6', 'ip6gw', gw); else uci.unset('network', 'wan6', 'ip6gw');
-					const d1 = document.getElementById('ip6-wan-dns1').value.trim();
-					const d2 = document.getElementById('ip6-wan-dns2').value.trim();
-					if (d1 || d2) uci.set('network', 'wan6', 'dns', [ d1, d2 ].filter(v => v));
-					else uci.unset('network', 'wan6', 'dns');
+				/* ---- 互联网侧：默认关闭，用户设置才开 ---- */
+				if (wanMode == 'off') {
+					uci.set('network', 'wan6', 'disabled', '1');
 					uci.unset('network', 'wan6', 'reqprefix');
+				} else {
+					uci.unset('network', 'wan6', 'disabled');
+					if (wanMode == 'dhcpv6') {
+						uci.set('network', 'wan6', 'proto', 'dhcpv6');
+						uci.set('network', 'wan6', 'reqprefix', document.getElementById('ip6-wan-prefix').value);
+						uci.unset('network', 'wan6', 'ip6addr');
+						uci.unset('network', 'wan6', 'ip6gw');
+						uci.unset('network', 'wan6', 'dns');
+					} else if (wanMode == 'static') {
+						uci.set('network', 'wan6', 'proto', 'static');
+						uci.set('network', 'wan6', 'ip6addr', document.getElementById('ip6-wan-addr').value.trim());
+						const gw = document.getElementById('ip6-wan-gw').value.trim();
+						if (gw) uci.set('network', 'wan6', 'ip6gw', gw); else uci.unset('network', 'wan6', 'ip6gw');
+						const d1 = document.getElementById('ip6-wan-dns1').value.trim();
+						const d2 = document.getElementById('ip6-wan-dns2').value.trim();
+						if (d1 || d2) uci.set('network', 'wan6', 'dns', [ d1, d2 ].filter(v => v));
+						else uci.unset('network', 'wan6', 'dns');
+						uci.unset('network', 'wan6', 'reqprefix');
+					}
 				}
 
-				/* ---- 局域网侧 ---- */
+				/* ---- 局域网侧：默认关闭，用户设置才开 ---- */
 				if (lanMode == 'server') {
 					uci.set('dhcp', 'lan', 'ra', 'server');
 					uci.set('dhcp', 'lan', 'dhcpv6', 'server');
@@ -255,7 +290,7 @@ return view.extend({
 				const box = document.getElementById('ip6-result');
 				box.innerHTML = '<div class="alert-message info"><h4>' +
 					esc(T('已保存，正在应用…', 'Saved, applying…')) + '</h4></div>';
-				return this._report(box);
+				return this._report(box, !on || wanMode == 'off');
 			}).catch(e => {
 				td.toast(T('应用失败：', 'Apply failed: ') + (e && e.message ? e.message : e));
 			});
