@@ -228,10 +228,13 @@ return baseclass.extend({
 
 		/* everyday pages first; the rest wait behind "More" unless one of them is open */
 		const pill = (p, cls) => `<a href="${L.url(p.path)}" ${p === current ? 'class="on" aria-current="page"' : `class="${cls || ''}"`}>${esc(td.mt(p.title))}</a>`;
-		const rest = items.filter(p => g.pages.indexOf(p.path) < 0);
+		/* 20261218 用户定案：每组最多显示 6 个页面，超出折叠进「更多」；点开后记忆在 localStorage，
+		 * 当前页在折叠区时自动展开（导航定位不能藏） */
+		const MAXPILLS = 6;
+		const rest = items.slice(MAXPILLS);
 		const LSKEY = 'bingo.pills.expanded.' + g.id;
-		const fold = rest.length > 1 && rest.indexOf(current) < 0 && !localStorage.getItem(LSKEY);
-		box.innerHTML = (fold ? items.filter(p => rest.indexOf(p) < 0) : items).map(p => pill(p)).join('')
+		const fold = rest.length > 0 && rest.indexOf(current) < 0 && !localStorage.getItem(LSKEY);
+		box.innerHTML = (fold ? items.slice(0, MAXPILLS) : items).map(p => pill(p)).join('')
 			+ (fold ? `<a href="#" role="button" class="fold">${esc(T('更多', 'More'))}${icon('chev')}</a>` : '');
 		if (fold)
 			box.lastChild.addEventListener('click', ev => {
