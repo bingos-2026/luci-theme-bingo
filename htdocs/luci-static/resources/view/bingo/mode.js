@@ -174,6 +174,19 @@ return view.extend({
 		/* 回显：lan.proto==dhcp → auto；否则 static（默认 static，保持旧口径 192.168.1.1） */
 		/* 默认自动获取（20261213 用户定案）：AP 模式本机地址无条件默认 DHCP，手动指定由用户自行切换 */
 		apMode.value = 'auto';
+		/* DNS 服务器下拉（与路由模式同口径）：DHCP 时可选自动/手动，static 恒手动 */
+		const apDnsMode = E('select', { id: 'md-ap-dns-mode', 'class': 'net-i' }, [
+			E('option', { value: 'auto' }, [T('自动获取 DNS 服务器', 'Automatic (from upstream)')]),
+			E('option', { value: 'manual' }, [T('手动指定 DNS 服务器', 'Manual')])
+		]);
+		apDnsMode.value = (Array.isArray(lan.dns) ? lan.dns.length : (lan.dns ? 1 : 0)) ? 'manual' : 'auto';
+		const apDnsRow = E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-dns-mode' }, [T('DNS 服务器', 'DNS servers')]), apDnsMode]);
+		const apDnsManual = E('div', { 'class': 'net-grp', id: 'md-ap-dns-manual' }, [
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-dns1' }, [T('主 DNS 服务器', 'Primary DNS')]),
+				E('input', { id: 'md-ap-dns1', 'class': 'net-i', type: 'text', value: (Array.isArray(lan.dns) ? lan.dns[0] : (lan.dns || '')), placeholder: T('如 223.5.5.5', 'e.g. 223.5.5.5') })]),
+			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-dns2' }, [T('次 DNS 服务器', 'Secondary DNS')]),
+				E('input', { id: 'md-ap-dns2', 'class': 'net-i', type: 'text', value: (Array.isArray(lan.dns) ? lan.dns[1] : ''), placeholder: T('如 114.114.114.114', 'e.g. 114.114.114.114') })])
+		]);
 		const apAddr = E('div', { 'class': 'net-grp', id: 'md-ap-addr' }, [
 			/* 切手动指定：输入框留空，占位提示词给推荐值（20261210 用户定稿：
 			 * 本机 IP 192.168.1.2 / 掩码 255.255.255.0 / 网关 192.168.1.1）；
@@ -183,19 +196,21 @@ return view.extend({
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-mask' }, [T('子网掩码', 'Subnet mask')]),
 				E('input', { id: 'md-ap-mask', 'class': 'net-i', type: 'text', value: lan.netmask || '', placeholder: '255.255.255.0' })]),
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-gw' }, [T('网关', 'Gateway')]),
-				E('input', { id: 'md-ap-gw', 'class': 'net-i', type: 'text', value: lan.gateway || '', placeholder: T('如 192.168.1.1', 'e.g. 192.168.1.1') })]),
-			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-dns1' }, [T('主 DNS 服务器', 'Primary DNS')]),
-				E('input', { id: 'md-ap-dns1', 'class': 'net-i', type: 'text', value: (Array.isArray(lan.dns) ? lan.dns[0] : (lan.dns || '')), placeholder: T('如 223.5.5.5', 'e.g. 223.5.5.5') })]),
-			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-dns2' }, [T('次 DNS 服务器', 'Secondary DNS')]),
-				E('input', { id: 'md-ap-dns2', 'class': 'net-i', type: 'text', value: (Array.isArray(lan.dns) ? lan.dns[1] : ''), placeholder: T('如 114.114.114.114', 'e.g. 114.114.114.114') })])
+				E('input', { id: 'md-ap-gw', 'class': 'net-i', type: 'text', value: lan.gateway || '', placeholder: T('如 192.168.1.1', 'e.g. 192.168.1.1') })])
 		]);
-		const syncApMode = () => { apAddr.style.display = (apMode.value == 'static') ? '' : 'none'; };
+		/* 显隐同步：static 时 DNS 恒手动（下拉隐藏）；DHCP 时按 DNS 下拉显隐手动输入（20261217 补齐：与路由模式同口径） */
+		const syncApMode = () => {
+			apAddr.style.display = (apMode.value == 'static') ? '' : 'none';
+			apDnsRow.style.display = (apMode.value == 'static') ? 'none' : '';
+			apDnsManual.style.display = (apMode.value == 'static' || apDnsMode.value == 'manual') ? '' : 'none';
+		};
 		apMode.addEventListener('change', syncApMode);
+		apDnsMode.addEventListener('change', syncApMode);
 		syncApMode();
 
 		const apCfg = E('div', { 'class': 'md-cfg', 'id': 'md-cfg-ap' }, [
 			E('div', { 'class': 'net-f' }, [E('label', { 'for': 'md-ap-mode' }, [T('本机地址', 'Device address')]), apMode]),
-			apAddr
+			apAddr, apDnsRow, apDnsManual
 		]);
 
 		/* 页面唯一注（一页一注）：全部参数说明合并，随工作模式切换内容 */
@@ -345,9 +360,18 @@ return view.extend({
 			ports(lanN.concat('wan'));
 			wanOn('wan', false); wanOn('wan6', false);
 			if (document.getElementById('md-ap-mode').value == 'auto') {
-				/* 自动获取：lan 走 DHCP，地址由上级路由分配（清静态字段，切回时 router 分支会重写） */
+				/* 自动获取：lan 走 DHCP，地址由上级路由分配（清静态字段，切回时 router 分支会重写）；
+				 * DNS 走下拉（20261217 补齐）：自动=清 dns/peerdns 由上级 DHCP 下发，手动=覆盖并 peerdns=0 */
 				lanSet.proto = 'dhcp';
-				lanDel.push('ipaddr', 'netmask', 'gateway', 'dns');
+				lanDel.push('ipaddr', 'netmask', 'gateway');
+				if (document.getElementById('md-ap-dns-mode').value == 'manual') {
+					const a1 = document.getElementById('md-ap-dns1').value.trim();
+					const a2 = document.getElementById('md-ap-dns2').value.trim();
+					if (a1 || a2) { lanSet.dns = [a1, a2].filter(v => v); lanSet.peerdns = '0'; }
+					else { td.toast(T('请至少填写一条 DNS，或选回自动获取', 'Enter at least one DNS, or switch back to automatic')); return; }
+				} else {
+					lanDel.push('dns', 'peerdns');
+				}
 			} else {
 				const ip = document.getElementById('md-ap-ip').value.trim();
 				if (!ip) { td.toast(T('请填写本机 IP 地址', 'Please enter the device IP')); return; }
@@ -356,9 +380,11 @@ return view.extend({
 				lanSet.netmask = document.getElementById('md-ap-mask').value.trim() || '255.255.255.0';
 				const gw = document.getElementById('md-ap-gw').value.trim();
 				if (gw) lanSet.gateway = gw; else lanDel.push('gateway');
+				/* static 恒手动（下拉已隐藏，读手动输入框） */
 				const a1 = document.getElementById('md-ap-dns1').value.trim();
 				const a2 = document.getElementById('md-ap-dns2').value.trim();
 				if (a1 || a2) lanSet.dns = [a1, a2].filter(v => v); else lanDel.push('dns');
+				lanDel.push('peerdns');
 			}
 			/* AP 模式 DHCP 服务恒关，客户端地址由上级路由分配 */
 			dhcpSet.ignore = '1';
