@@ -12,12 +12,12 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261236ui';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261237ui';
 /* 主题打包版本（Bingo_V<yyyyMMddHHMM>）：bingo-pack.sh 打包时 sed 注入、打包后还原为 Bingo_V0 模板 */
 const BUILD = 'Bingo_V0';
 /* 主题版本号 Bingo-V<pkgver>-r<release>：随 PKG_RELEASE bump 同步改（luci.mk 空 Build/Compile
  * 会覆盖 Makefile 注入，故源文件直写，r100 用户定案 Bingo-V1.0.21-rXX 格式总览展示） */
-const THEME_VER = 'Bingo-V1.0.21-r154';
+const THEME_VER = 'Bingo-V1.0.21-r155';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -666,6 +666,38 @@ function temperature() {
 	return tempSensor().then(p => p ? readFile(p) : null).then(v => +v > 0 ? +v / 1000 : null);
 }
 
+/* WiFi 温度：helper iwpriv <AP iface> stat 的 CurrentTemperature（°C 整数），取所有 AP 最高温；
+ * 无输出（mac80211 栈/驱动不支持）回 null，调用方显示「—」。结果 60s 缓存——iwpriv stat 开销大，
+ * 且温度变化平缓，不值得每次轮询都执行。 */
+let wifiTempCache = { t: 0, v: null };
+function wifiTemp() {
+	const callExec = rpc.declare({ object: 'file', method: 'exec', params: [ 'command', 'params' ] });
+	if (Date.now() - wifiTempCache.t < 60000)
+		return Promise.resolve(wifiTempCache.v);
+	return L.resolveDefault(callExec('/usr/libexec/bingo-wifi-temp.sh', []), null)
+		.then(r => {
+			const v = r && r.code == 0 ? +String(r.stdout || '').trim() : 0;
+			wifiTempCache = { t: Date.now(), v: v > 0 ? v : null };
+			return wifiTempCache.v;
+		});
+}
+
+/* 硬件标称容量：helper 读 devicetree（flash 节点 nand-chip-size 属性 / memory 节点 reg size 段），
+ * 返回 { flash, mem } 字节数；DT 缺属性时对应值为 0（调用方显示「—」，绝不猜测）。结果长期缓存（DTS 运行期不变）。 */
+let boardSpecCache = null;
+function boardSpec() {
+	const callExec = rpc.declare({ object: 'file', method: 'exec', params: [ 'command', 'params' ] });
+	if (boardSpecCache)
+		return Promise.resolve(boardSpecCache);
+	return L.resolveDefault(callExec('/usr/libexec/bingo-board-info.sh', []), null)
+		.then(r => {
+			const out = String((r && r.code == 0 && r.stdout) || '');
+			const get = k => { const m = out.match(new RegExp('^' + k + ' (\\d+)$', 'm')); return m ? +m[1] : 0; };
+			boardSpecCache = { flash: get('flash'), mem: get('mem') };
+			return boardSpecCache;
+		});
+}
+
 function wifiInfo() {
 	return L.resolveDefault(callWireless(), {}).then(radios => {
 		const aps = [];
@@ -1148,7 +1180,7 @@ return baseclass.extend({
 	loadSettings: loadSettings, saveSettings: saveSettings, applyLook: applyLook, toast: toast, motion: motion, leave: leave, press: press,
 	mt: mt,
 	rate: rate, bytes: bytes, duration: duration, signal: signal, quality: quality, bandName: bandName, bandFull: bandFull, connName: connName,
-	readFile: readFile, temperature: temperature, wifiInfo: wifiInfo, clients: clients, uplinks: uplinks, wan: wan, ports: ports, dnsName: dnsName, netdev: netdev, cpuStat: cpuStat, bandRadios: bandRadios,
+	readFile: readFile, temperature: temperature, wifiTemp: wifiTemp, boardSpec: boardSpec, wifiInfo: wifiInfo, clients: clients, uplinks: uplinks, wan: wan, ports: ports, dnsName: dnsName, netdev: netdev, cpuStat: cpuStat, bandRadios: bandRadios,
 	board: () => L.resolveDefault(callBoard(), {}),
 	sysinfo: () => L.resolveDefault(callInfo(), {}),
 	services: () => L.resolveDefault(callServices(), {}), mounts: () => L.resolveDefault(callMounts(), []),

@@ -230,18 +230,18 @@ return baseclass.extend({
 
 		/* everyday pages first; the rest wait behind "More" unless one of them is open */
 		const pill = (p, cls) => `<a href="${L.url(p.path)}" ${p === current ? 'class="on" aria-current="page"' : `class="${cls || ''}"`}>${esc(td.mt(p.title))}</a>`;
-		/* 20261218 用户定案：每组最多显示 6 个页面，超出折叠进「更多」；点开后记忆在 localStorage，
-		 * 当前页在折叠区时自动展开（导航定位不能藏） */
+		/* 20261218 用户定案：每组最多显示 6 个页面，超出折叠进「更多」。
+		 * 二次定案（同日）：6 上限是硬规则——展开不持久化（弃用 localStorage 记忆，曾导致点过
+		 * 一次「更多」后该组永久平铺 10 个 pill，规则失效）；点「更多」仅当次展开，
+		 * 刷新/重进即恢复折叠；当前页在折叠区时自动展开（导航定位不能藏） */
 		const MAXPILLS = 6;
 		const rest = items.slice(MAXPILLS);
-		const LSKEY = 'bingo.pills.expanded.' + g.id;
-		const fold = rest.length > 0 && rest.indexOf(current) < 0 && !localStorage.getItem(LSKEY);
+		const fold = rest.length > 0 && rest.indexOf(current) < 0;
 		box.innerHTML = (fold ? items.slice(0, MAXPILLS) : items).map(p => pill(p)).join('')
 			+ (fold ? `<a href="#" role="button" class="fold">${esc(T('更多', 'More'))}${icon('chev')}</a>` : '');
 		if (fold)
 			box.lastChild.addEventListener('click', ev => {
 				ev.preventDefault();
-				try { localStorage.setItem(LSKEY, '1'); } catch (e) {}
 				ev.currentTarget.outerHTML = rest.map(p => pill(p, 'td-in')).join('');
 				edge();
 			});

@@ -301,6 +301,12 @@
         ],
         "/usr/libexec/bingo-connlmt.sh": [
           "exec"
+        ],
+        "/usr/libexec/bingo-wifi-temp.sh": [
+          "exec"
+        ],
+        "/usr/libexec/bingo-board-info.sh": [
+          "exec"
         ]
       }
     }

@@ -1,0 +1,13 @@
+#!/bin/sh
+# 连接数限制出厂默认开启（limit 300）。
+# 守门：仅当 bingo.connlmt 段不存在时创建——uci-defaults 升级时会重跑，
+# 已升级设备/用户已改过配置的不得覆盖（enabled=0 的用户意图必须保留）。
+
+[ -n "$(uci -q get bingo.connlmt)" ] && exit 0
+
+uci -q set bingo.connlmt=connlmt
+uci -q set bingo.connlmt.enabled='1'
+uci -q set bingo.connlmt.limit='300'
+uci -q commit bingo
+
+exit 0

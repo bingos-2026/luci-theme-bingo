@@ -13,11 +13,12 @@ const callInfo = rpc.declare({ object: 'system', method: 'info', expect: { '.': 
 
 const RING = 2 * Math.PI * 24;
 
-const fmtBytes = function(n) {
+/* KB 口径容量格式化：ubus system.info 的 root/tmp 单位是 KB（df -k 对照实证，非字节） */
+const fmtKB = function(n) {
 	if (!n || n <= 0) return '0';
-	if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB';
-	if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
-	return (n / 1024).toFixed(0) + ' KB';
+	if (n >= 1048576) return (n / 1048576).toFixed(2) + ' GB';
+	if (n >= 1024) return (n / 1024).toFixed(1) + ' MB';
+	return n.toFixed(0) + ' KB';
 };
 
 const fmtUptime = function(sec, zh) {
@@ -130,7 +131,7 @@ return view.extend({
 				const pct = s.used / s.total * 100;
 				bar.style.width = Math.min(100, pct) + '%';
 				bar.parentElement.classList.toggle('full', pct >= 90);
-				txt.textContent = `${fmtBytes(s.used)} / ${fmtBytes(s.total)}（${Math.round(pct)}%）`.replace('（', ' (').replace('）', ')');
+				txt.textContent = `${fmtKB(s.used)} / ${fmtKB(s.total)}（${Math.round(pct)}%）`.replace('（', ' (').replace('）', ')');
 			});
 
 			/* 本地时间直接换算，避免重复格式化误差 */
