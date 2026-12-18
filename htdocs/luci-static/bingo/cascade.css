@@ -417,6 +417,16 @@ body[data-page^="admin-status-realtime"] #tabmenu ~ #view #map svg:not([viewBox]
 .td-footer td:first-child{color:var(--ink-2);font-size:13px;white-space:nowrap}
 .td-footer td:not(:first-child){font-variant-numeric:tabular-nums;font-size:14px;color:var(--ink)}
 
+/* ============================== 活动连接（connections）：工具条与分页 ============================== */
+/* 20261218 用户定案：上限显示+筛选+每页条数（默认 10，可选 10/50/100/全部） */
+.ct-tools{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:0 0 14px;border-bottom:1px solid var(--line-soft);margin-bottom:2px}
+.ct-tools label{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-sm,13px);color:var(--ink-3)}
+.ct-tools select{height:34px;padding:0 28px 0 10px;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);width:auto;min-width:96px}
+.ct-tools input{height:34px;min-width:190px;padding:0 10px;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--canvas)}
+.ct-pager{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:flex-end;padding-top:8px;font-size:13px;color:var(--ink-3)}
+.ct-pager button{height:30px;padding:0 12px;font-size:13px}
+.ct-pager button:disabled{opacity:.4;cursor:not-allowed}
+
 /* ============================== tables ============================== */
 .table{display:table;width:100%;border-collapse:collapse;margin:0 0 16px;font-size:14px;position:relative}
 .tr{display:table-row}
