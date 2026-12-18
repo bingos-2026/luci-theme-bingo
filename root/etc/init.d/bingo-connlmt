@@ -1,0 +1,18 @@
+#!/bin/sh /etc/rc.common
+# bingo-connlmt：开机按 uci 重建连接数限制 nft 表（enabled=1 时生效，幂等）
+START=20
+
+start() {
+	[ "$(uci -q get bingo.connlmt.enabled)" = "1" ] || return 0
+	chmod 755 /usr/libexec/bingo-connlmt.sh 2>/dev/null
+	/usr/libexec/bingo-connlmt.sh rebuild >/dev/null 2>&1
+}
+
+stop() {
+	nft delete table inet bingo_connlmt 2>/dev/null
+}
+
+restart() {
+	stop
+	start
+}

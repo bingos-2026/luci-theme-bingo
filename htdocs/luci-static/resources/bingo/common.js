@@ -12,12 +12,12 @@
 
 const ZH = /^zh/i.test(document.documentElement.getAttribute('lang') || '');
 const T = (zh, en) => ZH ? zh : en;
-const SPRITE = '/luci-static/bingo/icons.svg?v=20261234ui';
+const SPRITE = '/luci-static/bingo/icons.svg?v=20261235ui';
 /* 主题打包版本（Bingo_V<yyyyMMddHHMM>）：bingo-pack.sh 打包时 sed 注入、打包后还原为 Bingo_V0 模板 */
-const BUILD = 'Bingo_V0';
+const BUILD = 'Bingo_V202612181539';
 /* 主题版本号 Bingo-V<pkgver>-r<release>：随 PKG_RELEASE bump 同步改（luci.mk 空 Build/Compile
  * 会覆盖 Makefile 注入，故源文件直写，r100 用户定案 Bingo-V1.0.21-rXX 格式总览展示） */
-const THEME_VER = 'Bingo-V1.0.21-r152';
+const THEME_VER = 'Bingo-V1.0.21-r153';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -131,7 +131,7 @@ const GROUPS = [
 	  more: [ 'admin/bingo/acl', 'admin/bingo/spectrum' ] },
 	{ id: 'advanced', icon: 'sliders', label: T('高级', 'Advanced'), pages: [ 'admin/bingo/advpf', 'admin/bingo/advdmz', 'admin/bingo/advupnp', 'admin/bingo/advddns', 'admin/bingo/advqos', 'admin/bingo/accel', 'admin/system/leds' ] },
 	{ id: 'security', icon: 'shield', label: T('安全', 'Security'),
-	  pages: [ 'admin/bingo/secmgmt', 'admin/bingo/nattype', 'admin/bingo/secdns', 'admin/bingo/secipmac', 'admin/bingo/securl', 'admin/bingo/secfw' ] },
+	  pages: [ 'admin/bingo/secmgmt', 'admin/bingo/nattype', 'admin/bingo/secdns', 'admin/bingo/secipmac', 'admin/bingo/securl', 'admin/bingo/connlmt', 'admin/bingo/secfw' ] },
 	{ id: 'apps', icon: 'grid', label: T('应用', 'Apps'), mob: false,
 	  pages: [ 'admin/bingo/pkg', 'admin/bingo/tailscale' ],
 	  prefix: [ 'admin/services', 'admin/vpn', 'admin/nas', 'admin/docker', 'admin/statistics' ] },
@@ -200,6 +200,7 @@ const LABELS = {
 	'admin/bingo/secdns': T('DNS 安全', 'DNS security'),
 	'admin/bingo/secipmac': T('IP/MAC 过滤', 'IP/MAC filter'),
 	'admin/bingo/securl': T('网址过滤', 'URL filter'),
+	'admin/bingo/connlmt': T('连接数限制', 'Connection limits'),
 	'admin/bingo/secfw': T('防火墙', 'Firewall'),
 	'admin/bingo/diagnostics': T('网络诊断', 'Diagnostics'),
 	'admin/network/routes': T('静态路由', 'Static routes'),

@@ -850,12 +850,33 @@
     }
   },
   "admin/bingo/securl": {
-    "title": "防火墙",
+    "title": "网址过滤",
     "order": 24,
     "action": {
       "type": "view",
       "path": "bingo/securl",
       "order": 23
+    },
+    "depends": {
+      "acl": [
+        "luci-theme-bingo"
+      ],
+      "uci": {
+        "luci": {
+          "main": {
+            "mediaurlbase": "/luci-static/bingo"
+          }
+        }
+      }
+    }
+  },
+  "admin/bingo/connlmt": {
+    "title": "连接数限制",
+    "order": 24,
+    "action": {
+      "type": "view",
+      "path": "bingo/connlmt",
+      "order": 24
     },
     "depends": {
       "acl": [
