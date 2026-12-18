@@ -168,7 +168,9 @@ return baseclass.extend({
 			 * 移除原生动作条与已注入的全局按钮，不再注入——覆盖向导/Wi-Fi/工作模式/网络各子页等所有自定义页 */
 			if (document.querySelector('#view .btn.primary.large')) {
 				document.querySelectorAll('.cbi-page-actions').forEach(bar => { bar.remove(); });
-				document.querySelectorAll('.bingo-global-save').forEach(b => { b.remove(); });
+				/* 只移除游离的注入按钮；makePage 骨架(.td-adv)自带的保存按钮是页面本体，不得误删
+				 * （其类名同为 .bingo-global-save，曾整类被清导致 connlmt 等全部 makePage 页无保存按钮 P1） */
+				document.querySelectorAll('.bingo-global-save').forEach(b => { if (!b.closest('.td-adv')) b.remove(); });
 				return;
 			}
 			/* makePage 自定义页（.td-adv 骨架）已自带保存按钮：移除原生动作条，不再重复注入 */
