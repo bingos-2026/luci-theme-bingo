@@ -1,0 +1,18 @@
+#!/bin/sh
+# WAP 线出厂固化 AP 模式（20261222 用户定案：WAP 裁剪路由模式）
+# wan 口并入 br-lan；wan/wan6 停用；LAN 静态 192.168.1.109（被管 AP 固定地址，网关指向 WAC）
+uci -q get network.wan >/dev/null || exit 0
+uci -q set network.wan.auto='0'
+uci -q set network.wan6.auto='0'
+DEV=""
+for s in $(uci show network | grep "=device" | sed 's/=.*//' | cut -d. -f2); do
+	[ "$(uci -q get network.$s.name)" = "br-lan" ] && DEV=$s
+done
+[ -n "$DEV" ] && uci -q add_list network.$DEV.ports='wan'
+uci -q set network.lan.proto='static'
+uci -q set network.lan.ipaddr='192.168.1.109'
+uci -q set network.lan.netmask='255.255.255.0'
+uci -q set network.lan.gateway='192.168.1.1'
+uci -q set network.lan.dns='192.168.1.1'
+uci -q commit network
+exit 0

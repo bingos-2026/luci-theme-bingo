@@ -328,26 +328,6 @@
       }
     }
   },
-  "admin/bingo/mode": {
-    "title": "工作模式",
-    "order": 2,
-    "action": {
-      "type": "view",
-      "path": "bingo/mode"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ],
-      "uci": {
-        "luci": {
-          "main": {
-            "mediaurlbase": "/luci-static/bingo"
-          }
-        }
-      }
-    }
-  },
   "admin/bingo/internet": {
     "title": "Internet",
     "order": 3,

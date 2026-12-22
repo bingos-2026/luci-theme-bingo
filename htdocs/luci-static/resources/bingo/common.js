@@ -119,13 +119,12 @@ const mt = t => { const m = MENUTITLES[String(t)]; return m ? (ZH ? m[0] : m[1])
  * view they open (`own`), which also covers native pages added in newer LuCI versions. */
 const GROUPS = [
 	{ id: 'home', icon: 'home', label: T('总览', 'Overview'), pages: [ 'admin/home' ] },
-	{ id: 'wizard', icon: 'wand', label: T('向导', 'Wizard'), pages: [ 'admin/bingo/wizard' ] },
 	{ id: 'devices', icon: 'devices', label: T('设备', 'Devices'),
 	/* 常用 6 页以 pill 直显，其余收进组内「更多」（20261217 r150 用户定案：子页超过六个后点更多才能看到） */
 	  pages: [ 'admin/bingo/wired', 'admin/bingo/wireless', 'admin/bingo/dhcplist', 'admin/bingo/online', 'admin/bingo/wclients', 'admin/bingo/connections' ],
 	  more: [ 'admin/bingo/staticip', 'admin/bingo/arptable', 'admin/bingo/blacklist', 'admin/bingo/sched' ] },
 	{ id: 'network', icon: 'globe', label: T('网络', 'Network'),
-	  pages: [ 'admin/bingo/mode', 'admin/bingo/internet', 'admin/bingo/lan', 'admin/bingo/ipv6', 'admin/bingo/iptv', 'admin/bingo/vpn' ],
+	  pages: [ 'admin/bingo/lan' ],
 	  more: [ 'admin/network/switch', 'admin/bingo/route', 'admin/network/dns', 'admin/bingo/diagnostics' ],
 	  prefix: [ 'admin/network' ] },
 	{ id: 'wifi', icon: 'wifi', label: 'Wi‑Fi', pages: [ 'admin/bingo/wifi', 'admin/bingo/relay', 'admin/bingo/iot', 'admin/bingo/guest', 'admin/bingo/wps', 'admin/bingo/parent' ],
