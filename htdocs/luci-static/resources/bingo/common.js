@@ -15,9 +15,10 @@ const T = (zh, en) => ZH ? zh : en;
 const SPRITE = '/luci-static/bingo/icons.svg?v=20261237ui';
 /* 主题打包版本（Bingo_V<yyyyMMddHHMM>）：bingo-pack.sh 打包时 sed 注入、打包后还原为 Bingo_V0 模板 */
 const BUILD = 'Bingo_V0';
-/* 主题版本号 Bingo-V<pkgver>-r<release>：随 PKG_RELEASE bump 同步改（luci.mk 空 Build/Compile
- * 会覆盖 Makefile 注入，故源文件直写，r100 用户定案 Bingo-V1.0.21-rXX 格式总览展示） */
-const THEME_VER = 'Bingo-V1.0.21-r155';
+/* 主题版本号 <产品线>-V<pkgver>-r<release>，产品线前缀随分支：Bingo_WR / Bingo_WAC / Bingo_WAP。
+ * 随 PKG_RELEASE bump 同步改（luci.mk 空 Build/Compile 会覆盖 Makefile 注入，故源文件直写，
+ * r100 用户定案 -V1.0.21-rXX 格式总览展示，分支前缀沿用该格式） */
+const THEME_VER = 'Bingo_WAP-V1.0.21-r155';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
