@@ -169,15 +169,15 @@ function scan(view) {
 	const hasTitle = (s, list) => list.some(t => titleOf(s).startsWith(t));
 	const secs = () => [ ...view.querySelectorAll('.cbi-section') ];
 
-	/* 状态页「网络」区块整体移除：有线接口详情已迁到「有线接口」页（admin/bingo/wired） */
-	secs().filter(s => hasTitle(s, [ ...words([ 'Network' ]) ])).forEach(s => s.remove());
+	/* 状态页「网络」区块：不再整体移除——由下方状态卡接管（概览四格 + 接口状态卡，
+	 * 卡片挂在区块 .cbi-section 内、内容容器之前，stock 内容隐藏保留标题） */
+
 	/* 已分配的 DHCP 租约：设备页有完整列表，状态页不再重复 */
 	secs().filter(s => /租约|Lease/i.test(titleOf(s))).forEach(s => s.remove());
 	/* 独立「端口状态」区块已并入「有线接口」页（端口图标条 + 详情行 + hover 统计），原区块删除 */
 	secs().filter(s => /端口状态|Port status/i.test(titleOf(s))).forEach(s => s.remove());
 
-	/* 状态页「无线」区块整体移除：无线接口详情已迁到「无线接口」页（admin/bingo/wireless） */
-	secs().filter(s => hasTitle(s, [ ...words([ 'Wireless' ]) ])).forEach(s => s.remove());
+	/* 状态页「无线」区块：保留，由下方「无线用途标注」块加用途小字（详情仍在「无线接口」页） */
 
 	/* ---- 状态页：存储区块进度条颜色预警（>85% 黄、>95% 红）---- */
 	{
@@ -211,7 +211,268 @@ function scan(view) {
 		});
 	}
 
-		/* device tables (clients, leases): MAC / DUID columns, host suffixes and addresses, Wi-Fi rate details, noise.
+		/* ---- 状态页：设备概览四格 + 接口状态卡（挂进 stock「网络」区块，增量刷新） ----
+	 * stock 轮询只替换每个 include 的内容容器（dom.content），#view 与 .cbi-section 都不重建。
+	 * 卡片容器 #td-status 挂在「网络」区块 .cbi-section 内、内容容器 body 之前：
+	 * 结构只在「端口/接口清单变化」时重建，其余只改变化的文字节点；轮询频率已由
+	 * scan 顶部的 L.Poll 补丁抬到 ≥15s，页面不可见时 LuCI 自动暂停。 */
+	{
+		const netSec = [ ...view.querySelectorAll('.cbi-section') ]
+			.find(s => /^(网络|Network)\b/.test(((s.querySelector('h3,h2') || {}).textContent || '').trim()));
+		if (netSec) {
+		const statOf = re => {
+			const row = [ ...view.querySelectorAll('.tr') ]
+				.find(tr => tr.children.length == 2 && re.test(tr.children[0].textContent.trim()));
+			return row ? row.children[1].textContent.trim() : '';
+		};
+		const cpuTxt = statOf(/CPU\s*使用率|CPU usage/i);
+		const memPb = view.querySelector('.cbi-progressbar[title]');
+		const memUsed = memPb ? parseInt((/\((\d+)%\)/.exec(memPb.getAttribute('title')) || [])[1], 10) : NaN;
+		const upTxt = statOf(/已运行时长|Uptime/i);
+
+		const CONN = {
+			dhcp: T('自动获取地址', 'Automatic (DHCP)'), static: T('静态 IP', 'Static IP'),
+			pppoe: T('宽带拨号', 'PPPoE'), none: T('未配置', 'Not configured')
+		};
+		const title = n => /^wan$/i.test(n) ? 'WAN' : /^lan(\d+)$/i.test(n) ? 'LAN ' + n.replace(/^lan/i, '') : String(n).toUpperCase();
+		const pretty = n => /^lan$/i.test(n) ? T('局域网', 'LAN')
+			: /^guest$/i.test(n) ? T('访客网络', 'Guest')
+				: /^iot/i.test(n) ? T('智能设备', 'IoT')
+					: /^wan6$/i.test(n) ? 'IPv6' : String(n).toUpperCase();
+		const dur = s => {
+			s = Math.max(0, Math.floor(+s || 0));
+			const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+			return [ d ? `${d} 天` : '', h ? `${h} 小时` : '', (m || (!d && !h)) ? `${m} 分` : '' ].filter(Boolean).join(' ');
+		};
+		const bytes = n => {
+			n = +n || 0;
+			if (n >= 1073741824) return (n / 1073741824).toFixed(1) + ' GiB';
+			if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MiB';
+			if (n >= 1024) return (n / 1024).toFixed(0) + ' KiB';
+			return n + ' B';
+		};
+		const rate = sp => {
+			if (!sp) return '';
+			const m = /^(\d+)\s*([MHG]?)[FH]?$/i.exec(String(sp).trim());
+			if (!m) return String(sp);
+			const dup = /F$/i.test(sp) ? T('全双工', 'full duplex') : /H$/i.test(sp) ? T('半双工', 'half duplex') : '';
+			return m[1] + ' Mbps' + (dup ? ' ' + dup : '');
+		};
+
+		/* 已分配的 DHCP 租约：设备页有完整列表，状态页不再重复（按标题正则判定） */
+		[ ...view.querySelectorAll('.cbi-section') ]
+			.filter(s => /租约|Lease/i.test(((s.querySelector('h3,h2') || {}).textContent || '').trim()))
+			.forEach(s => s.remove());
+
+		/* 容器：挂在 stock「网络」区块的内容容器之前——stock 轮询只重建 body，#td-status 跨轮询存活。
+		 * body 定位必须排除自己（重入扫描时 host 已是 netSec 的第一个 div，被误当 body 藏掉就「字段全有但页面空」）。 */
+		let host = document.getElementById('td-status');
+		if (!host) {
+			host = E('div', { id: 'td-status' });
+			const sbody = netSec.querySelector(':scope > div:not(#td-status)');
+			if (sbody) {
+				netSec.insertBefore(host, sbody);
+				sbody.style.display = 'none';
+			}
+			else
+				netSec.appendChild(host);
+		}
+
+		let builtKey = '', nodes = null;
+
+		const build = data => {
+			nodes = { ovw: [], rows: new Map(), tiles: new Map(), foot: null };
+			const grid = E('div', { class: 'td-ovw' });
+			data.ovw.forEach(o => {
+				const cell = E('div', { class: 'td-ovw-i' }, [ E('b', {}, [ o.v ]), E('span', {}, [ o.k ]) ]);
+				nodes.ovw.push(cell.querySelector('b'));
+				grid.appendChild(cell);
+			});
+
+			const card = E('div', {});
+
+			if (data.ports.length) {
+				const legend = E('div', { class: 'td-net-legend' }, [
+					E('i', { class: 'td-led ok' }), E('span', {}, [ T('已连接', 'Connected') ]),
+					E('i', { class: 'td-led' }), E('span', {}, [ T('未连接', 'Not connected') ])
+				]);
+				const strip = E('div', { class: 'td-portstrip' });
+				data.ports.forEach(p => {
+					const b = E('button', { type: 'button', class: 'td-porttile' + (p.up ? ' up' : ' off'), 'data-k': p.name, 'aria-expanded': 'true' }, [
+						E('img', { src: `/luci-static/resources/icons/port_${p.up ? 'up' : 'down'}.svg`, alt: '' }),
+						E('span', {}, [ p.title ]), E('i', { class: 'td-led' })
+					]);
+					nodes.tiles.set(p.name, b);
+					strip.appendChild(b);
+				});
+				card.appendChild(legend);
+				card.appendChild(strip);
+			}
+
+			[ [ T('互联网', 'Internet'), data.wan ], [ T('局域网', 'LAN'), data.lan ] ].forEach(([ label, rows ]) => {
+				if (!rows.length) return;
+				card.appendChild(E('h4', { class: 'td-st-h' }, [ label ]));
+				rows.forEach(r => {
+					const row = E('div', { class: 'td-net-row' + (r.up ? ' up' : ' off') + ' open', 'data-k': r.key || '' }, [
+						E('i', { class: 'td-led' }),
+						E('div', {}, [ E('dt', {}, [ r.name, r.tag ? E('em', {}, [ r.tag ]) : '' ]), E('dd', {}, [ r.detail ]) ]),
+						E('span', { class: 'td-io' }, [ r.io || '' ])
+					]);
+					nodes.rows.set(r.uid, {
+						row, tag: row.querySelector('em'), dd: row.querySelector('dd'), io: row.querySelector('.td-io')
+					});
+					card.appendChild(row);
+				});
+			});
+
+			if (data.conns) {
+				nodes.foot = E('p', { class: 'td-st-foot' }, [ T('活动连接 ', 'Connections ') + data.conns ]);
+				card.appendChild(nodes.foot);
+			}
+
+			host.replaceChildren(grid, card);
+			host.title = upTxt ? T('已运行 ', 'Up ') + upTxt : '';
+		};
+
+		/* 只改有变化的文字（相同就跳过，避免布局抖动） */
+		const patch = data => {
+			const set = (el, v) => { if (el && el.textContent !== String(v)) el.textContent = String(v); };
+			data.ovw.forEach((o, i) => set(nodes.ovw[i], o.v));
+			data.ports.forEach(p => {
+				const t = nodes.tiles.get(p.name);
+				if (!t) return;
+				t.classList.toggle('up', p.up);
+				t.classList.toggle('off', !p.up);
+				const img = t.querySelector('img');
+				const src = `/luci-static/resources/icons/port_${p.up ? 'up' : 'down'}.svg`;
+				if (img && !img.src.endsWith(src)) img.src = src;
+			});
+			[ ...data.wan, ...data.lan ].forEach(r => {
+				const n = nodes.rows.get(r.uid);
+				if (!n) return;
+				n.row.classList.toggle('up', r.up);
+				n.row.classList.toggle('off', !r.up);
+				if (r.tag) { if (!n.tag) n.row.querySelector('dt').appendChild(E('em', {}, [ r.tag ])); else set(n.tag, r.tag); }
+				else if (n.tag) n.tag.remove();
+				set(n.dd, r.detail);
+				set(n.io, r.io || '');
+			});
+			if (nodes.foot) set(nodes.foot, T('活动连接 ', 'Connections ') + (data.conns || ''));
+			host.title = upTxt ? T('已运行 ', 'Up ') + upTxt : '';
+		};
+
+		const st = L.rpc.declare({ object: 'network.device', method: 'status', params: [ 'name' ] });
+		const builtin = L.rpc.declare({ object: 'luci', method: 'getBuiltinEthernetPorts' });
+		const ifDump = L.rpc.declare({ object: 'network.interface', method: 'dump' });
+
+		const collect = () => {
+			const domNames = [ ...view.querySelectorAll('.ifacebox') ]
+				.map(b => ((b.querySelector('.ifacebox-head') || {}).textContent || '').trim().split(/\s+/)[0])
+				.filter(n => /^(lan\d+|wan)$/i.test(n));
+
+			return Promise.all([
+				L.resolveDefault(ifDump(), {}),
+				L.resolveDefault(builtin(), {}),
+				L.resolveDefault(Promise.resolve().then(() => td.clients()), null)
+			]).then(([ ir, br, clients ]) => {
+				const list = (((br || {}).result) || []).map(p => ({ name: p.device, role: p.role }))
+					.filter(p => p.name && /^(lan\d+|wan)$/i.test(p.name));
+				const use = list.length ? list : domNames.map(n => ({ name: n, role: /^wan/i.test(n) ? 'wan' : 'lan' }));
+
+				return Promise.all(use.map(p => L.resolveDefault(st(p.name), {}).then(s => ({
+					name: p.name, role: p.role, title: title(p.name),
+					carrier: !!s.carrier, speed: s.speed || '',
+					rx: (s.statistics || {}).rx_bytes, tx: (s.statistics || {}).tx_bytes
+				})))).then(ports => {
+					const ifs = ((ir || {}).interface || []).map(i => ({
+						interface: i.interface, up: i.up, proto: i.proto,
+						device: i.device, l3_device: i.l3_device,
+						addr: (i['ipv4-address'] || []).map(a => `${a.address}/${a.mask}`),
+						uptime: i.uptime
+					}));
+					const portOf = i => ports.find(p => p.name == (i.l3_device || i.device) || p.name == i.device);
+					const isLan = i => /^br-/.test(i.l3_device || i.device || '') || /^(lan|guest|iot)/i.test(i.interface);
+					const wanIf = ifs.filter(i => i.interface != 'loopback' && !isLan(i));
+					const lanIf = ifs.filter(isLan);
+					const wanPorts = ports.filter(p => p.role == 'wan' || /^wan/i.test(p.name));
+					const lanPorts = ports.filter(p => /^lan\d+/i.test(p.name) && p.role != 'wan');
+
+					const ifaceRow = i => {
+						const p = portOf(i);
+						return {
+							uid: 'if-' + i.interface, key: p ? p.name : '', name: pretty(i.interface), up: !!i.up,
+							tag: p && p.speed ? rate(p.speed) : '',
+							detail: [ i.up ? T('已连接', 'Connected') : T('未连接', 'Disconnected'),
+								CONN[i.proto] || i.proto, (i.addr || [])[0] || '',
+								i.up && i.uptime ? dur(i.uptime) : '' ].filter(Boolean).join(' · '),
+							io: p && p.carrier && (p.rx || p.tx) ? `▲ ${bytes(p.rx)} ▼ ${bytes(p.tx)}` : ''
+						};
+					};
+					const portRow = p => ({
+						uid: 'pt-' + p.name, key: p.name, name: p.title, up: p.carrier,
+						tag: p.speed ? rate(p.speed) : '',
+						detail: p.carrier ? T('已连接', 'Connected') : T('未接网线', 'Unplugged'),
+						io: p.carrier && (p.rx || p.tx) ? `▲ ${bytes(p.rx)} ▼ ${bytes(p.tx)}` : ''
+					});
+
+					const wan = wanIf.length ? wanIf.map(ifaceRow) : wanPorts.map(portRow);
+					const lan = lanIf.map(ifaceRow).concat(lanPorts.map(portRow));
+
+					return {
+						ovw: [
+							{ k: T('CPU 使用率', 'CPU'), v: cpuTxt || '—' },
+							{ k: T('剩余内存', 'Free memory'), v: isNaN(memUsed) ? '—' : (100 - memUsed) + '%' },
+							{ k: T('当前连接数', 'Connections'), v: (String(statOf(/活动连接|Connections/i)).match(/^\d+/) || [ '—' ])[0] },
+							{ k: T('在线设备', 'Online'), v: clients ? String(clients.length) : '—' }
+						],
+						ports, wan, lan, conns: (String(statOf(/活动连接|Connections/i)).match(/^\d+/) || [ '—' ])[0]
+					};
+				});
+			});
+		};
+
+		collect().then(data => {
+			if (!host.isConnected) return;
+			const key = [ ...data.ports.map(p => p.name), ...data.wan.map(r => r.uid), ...data.lan.map(r => r.uid) ].join('|');
+			if (key !== builtKey || !nodes) { build(data); builtKey = key; }
+			else patch(data);
+		});
+		}
+	}
+
+	/* ---- 状态页：每个无线接口用小字标注用途（家庭用户看的是「这条 Wi-Fi 干什么用的」） ---- */
+	{
+		const wifiSec = secs().find(s => hasTitle(s, [ ...words([ 'Wireless' ]) ]));
+		if (wifiSec) {
+			/* 优先按 uci 里的段名认（用户改了 SSID 也能认对），读不到就按命名兜底 */
+			const guest = new Set(), iot = new Set();
+			try {
+				[ 'wifi_guest2g', 'wifi_guest5g' ].forEach(k => { const v = uci.get('wireless', k, 'ssid'); if (v) guest.add(v); });
+				[ 'wifi_iot', 'wifi_iot2g' ].forEach(k => { const v = uci.get('wireless', k, 'ssid'); if (v) iot.add(v); });
+			} catch (e) { /* 状态页没有 uci 读权限时走命名兜底 */ }
+
+			wifiSec.querySelectorAll('.ifacebadge').forEach(badge => {
+				if (badge.querySelector('.td-iface-use')) return;
+				/* 从「SSID: xxx」那一行取名字；整段 textContent 会连后面的「模式:」一起吃进来 */
+				let ssid = '';
+				badge.querySelectorAll('span.nowrap').forEach(sp => {
+					const k = sp.querySelector('strong');
+					if (k && /^SSID\b/i.test(k.textContent.trim())) ssid = sp.textContent.replace(k.textContent, '').trim();
+				});
+				const use = (guest.has(ssid) || /guest|访客/i.test(ssid))
+					? T('访客网络 · 与家里网络隔离', 'Guest network · isolated')
+					: (iot.has(ssid) || /iot|智能/i.test(ssid))
+						? T('智能设备专用', 'IoT devices only')
+						: T('主 Wi-Fi · 自家设备连接', 'Main Wi-Fi · your devices');
+				/* 挂到内容列里、跟在「关联数」后面一行，别当 badge 的第二个 flex 子项——
+				 * 那样会挤到右边把 SSID 和小字一起截断（375 实测） */
+				const holder = badge.querySelector(':scope > span') || badge;
+				holder.appendChild(E('span', { class: 'td-iface-use' }, [ use ]));
+			});
+		}
+	}
+
+	/* device tables (clients, leases): MAC / DUID columns, host suffixes and addresses, Wi-Fi rate details, noise.
 	 * Tables without a host column (neighbours, device config) are about those addresses, so they stay. */
 	const named = new Set([ ...view.querySelectorAll('.th') ].filter(th => w.host.has(th.textContent.trim())).map(th => th.closest('.table')));
 	view.querySelectorAll('.th').forEach(th => named.has(th.closest('.table')) && w.col.has(th.textContent.trim()) ? mark(hide(th)) : mark(fold(th, w.noise)));
