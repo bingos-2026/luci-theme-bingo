@@ -16,3 +16,7 @@ uci -q set network.lan.gateway='192.168.1.1'
 uci -q set network.lan.dns='192.168.1.1'
 uci -q commit network
 exit 0
+# 54d：对时——经 WAC 劫持域名 lan.bingos 取 NTP（不硬编码 IP；DNS 走网关即 WAC dnsmasq）
+uci -q add_list system.ntp.server="lan.bingos"
+uci -q set system.ntp.enabled="1"
+uci -q commit system
