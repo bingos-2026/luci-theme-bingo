@@ -682,6 +682,8 @@ body.modal-overlay-active .modal{transform:none;transition-duration:var(--base)}
 /* 状态页自有状态卡（r156 B1）：挂进 stock「网络」区块 .cbi-section 内，stock 轮询只重建内容容器，卡片跨轮询存活 */
 #td-status{margin:6px 0 14px}
 #td-status .td-ovw{margin-bottom:14px}
+/* stock 内容容器隐藏：#td-status 之后的兄弟 div（重建即隐，纯 CSS 免 JS 竞态/闪烁） */
+.cbi-section > #td-status ~ div{display:none !important}
 /* 设备概览：四个大数字；窄屏 2x2、宽屏一行四个 */
 .td-ovw{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:12px 8px;margin:0 0 16px;padding:14px 8px;background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--r-md);box-shadow:var(--shadow);text-align:center}
 .td-ovw-i b{display:block;font:600 var(--fs-2xl,20px)/1.2 var(--sans);color:var(--ink)}

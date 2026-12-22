@@ -217,8 +217,8 @@ function scan(view) {
 	 * 结构只在「端口/接口清单变化」时重建，其余只改变化的文字节点；轮询频率已由
 	 * scan 顶部的 L.Poll 补丁抬到 ≥15s，页面不可见时 LuCI 自动暂停。 */
 	{
-		const netSec = [ ...view.querySelectorAll('.cbi-section') ]
-			.find(s => /^(网络|Network)\b/.test(((s.querySelector('h3,h2') || {}).textContent || '').trim()));
+		const netSec = secs().find(s => hasTitle(s, [ ...words([ 'Network' ]) ]));
+		/* 注意：不能用 /^(网络)\b/ 这类正则匹配——标题是「网络详情」，\b 在两个 CJK 字符间不成立，永远匹配失败（真机实锤） */
 		if (netSec) {
 		const statOf = re => {
 			const row = [ ...view.querySelectorAll('.tr') ]
@@ -267,16 +267,14 @@ function scan(view) {
 		/* 容器：挂在 stock「网络」区块的内容容器之前——stock 轮询只重建 body，#td-status 跨轮询存活。
 		 * body 定位必须排除自己（重入扫描时 host 已是 netSec 的第一个 div，被误当 body 藏掉就「字段全有但页面空」）。 */
 		let host = document.getElementById('td-status');
+		const sbody = netSec.querySelector(':scope > div:not(#td-status)');
 		if (!host) {
 			host = E('div', { id: 'td-status' });
-			const sbody = netSec.querySelector(':scope > div:not(#td-status)');
-			if (sbody) {
-				netSec.insertBefore(host, sbody);
-				sbody.style.display = 'none';
-			}
-			else
-				netSec.appendChild(host);
+			if (sbody) netSec.insertBefore(host, sbody);
+			else netSec.appendChild(host);
 		}
+		/* stock 轮询每次重建 body——隐藏必须每次扫描重做（幂等），只做一次会复活（真机实锤） */
+		if (sbody) sbody.style.display = 'none';
 
 		let builtKey = '', nodes = null;
 
@@ -364,6 +362,7 @@ function scan(view) {
 		const st = L.rpc.declare({ object: 'network.device', method: 'status', params: [ 'name' ] });
 		const builtin = L.rpc.declare({ object: 'luci', method: 'getBuiltinEthernetPorts' });
 		const ifDump = L.rpc.declare({ object: 'network.interface', method: 'dump' });
+		const conntrack = L.rpc.declare({ object: 'luci', method: 'getConntrackList', expect: { result: [] } });
 
 		const collect = () => {
 			const domNames = [ ...view.querySelectorAll('.ifacebox') ]
@@ -373,8 +372,9 @@ function scan(view) {
 			return Promise.all([
 				L.resolveDefault(ifDump(), {}),
 				L.resolveDefault(builtin(), {}),
-				L.resolveDefault(Promise.resolve().then(() => td.clients()), null)
-			]).then(([ ir, br, clients ]) => {
+				L.resolveDefault(Promise.resolve().then(() => td.clients()), null),
+				L.resolveDefault(conntrack(), null)
+			]).then(([ ir, br, clients, cts ]) => {
 				const list = (((br || {}).result) || []).map(p => ({ name: p.device, role: p.role }))
 					.filter(p => p.name && /^(lan\d+|wan)$/i.test(p.name));
 				const use = list.length ? list : domNames.map(n => ({ name: n, role: /^wan/i.test(n) ? 'wan' : 'lan' }));
@@ -418,14 +418,15 @@ function scan(view) {
 					const wan = wanIf.length ? wanIf.map(ifaceRow) : wanPorts.map(portRow);
 					const lan = lanIf.map(ifaceRow).concat(lanPorts.map(portRow));
 
+					const ctN = Array.isArray(cts) ? cts.length : 0;
 					return {
 						ovw: [
 							{ k: T('CPU 使用率', 'CPU'), v: cpuTxt || '—' },
 							{ k: T('剩余内存', 'Free memory'), v: isNaN(memUsed) ? '—' : (100 - memUsed) + '%' },
-							{ k: T('当前连接数', 'Connections'), v: (String(statOf(/活动连接|Connections/i)).match(/^\d+/) || [ '—' ])[0] },
+							{ k: T('当前连接数', 'Connections'), v: ctN || (String(statOf(/活动连接|Connections/i)).match(/^\d+/) || [ '—' ])[0] },
 							{ k: T('在线设备', 'Online'), v: clients ? String(clients.length) : '—' }
 						],
-						ports, wan, lan, conns: (String(statOf(/活动连接|Connections/i)).match(/^\d+/) || [ '—' ])[0]
+						ports, wan, lan, conns: ctN || (String(statOf(/活动连接|Connections/i)).match(/^\d+/) || [ '—' ])[0]
 					};
 				});
 			});
@@ -589,16 +590,15 @@ return baseclass.extend({
 		const view = document.getElementById('view');
 		/* the theme's own pages are already plain; the home page repaints every 2 s and need not be rescanned */
 		if (!view || /^admin-(home|clients|apps|system-appearance)$/.test(document.body.dataset.page || '')) return;
-		let queued = false, last = 0;
+		let queued = false;
 		const run = () => {
 			queued = false;
-			/* 去抖：同帧/短窗口内的多次 DOM 变化合并为一次 scan，避免自触发重扫拖慢首屏 */
-			const now = performance.now();
-			if (now - last < 250) return;
-			last = now;
 			scan(view);
 		};
-		new MutationObserver(() => queued || (queued = true, requestAnimationFrame(run)))
+		/* 合并但不丢弃：原去抖在 250ms 窗口内直接 return 会把最后一波 DOM 变化静默丢掉，
+		 * include 分波渲染时恰好丢掉带「网络」区块的那波 → 状态卡永远不出（fix5 实锤）。
+		 * 改为 300ms 定时合并，每波变化最终必有一次 scan。 */
+		new MutationObserver(() => queued || (queued = true, setTimeout(run, 300)))
 			.observe(view, { childList: true, subtree: true });
 		run();
 	}
