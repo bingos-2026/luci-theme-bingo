@@ -1002,6 +1002,8 @@ function ports(up) {
 	const order = [ ...line.keys() ], rank = n => { const k = order.indexOf(n); return k < 0 ? order.length : k };
 	return L.resolveDefault(callDevices(), {}).then(devs => {
 		const ds = Object.values(devs || {});
+		/* 物理面板序（20261223 用户定案，总览+有线接口统一）：lanN 编号降序在前、wan 殿后（LAN3-LAN2-LAN1-WAN） */
+		const po = n => /^wan$/i.test(n) ? 0 : -parseInt(String(n).replace(/^lan/i, ''), 10);
 		/* wan 物理口兜底标注（r106）：上行探测没标到、又没入桥（master 空）时固定显示 WAN，
 		 * 否则它会掉进 LAN 编号循环显示成 LAN 3（20261209 用户报障：本机 LAN1/LAN2 + WAN） */
 		ds.forEach(d => { if (d.name == 'wan' && !line.has('wan') && !d.master) line.set('wan', 'WAN'); });
@@ -1010,7 +1012,7 @@ function ports(up) {
 		 * 就是 lanN（switch port）与 wan（gmac1），只收 devtype=dsa 与 lanN/wan 命名，其余排除。 */
 		return ds.filter(d => (d.devtype == 'dsa' || /^(lan\d+|wan)$/.test(d.name)) && !d.wireless && d.name.indexOf('.') < 0)
 			.map(d => ({ name: d.name, line: line.get(d.name), up: !!(d.link || {}).carrier, speed: +(d.link || {}).speed || 0 }))
-			.sort((a, b) => (rank(a.name) - rank(b.name)) || a.name.localeCompare(b.name, 'en', { numeric: true }));
+			.sort((a, b) => (po(a.name) - po(b.name)) || a.name.localeCompare(b.name, 'en', { numeric: true }));
 	});
 }
 

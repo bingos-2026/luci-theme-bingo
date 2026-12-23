@@ -112,7 +112,7 @@ return view.extend({
 				.filter(p => p.name && /^(lan\d+|wan)$/i.test(p.name));
 			if (!builtinPorts.length) return { ifs: ifs, ports: [], brlan: brlan };
 			return Promise.all(builtinPorts.map(p => L.resolveDefault(callDevStatus(p.name), {}).then(s => ({
-				name: p.name, role: p.role, title: portTitle(p.name),
+				name: p.name, role: p.role, title: physTitle(p.name),
 				carrier: !!s.carrier, speed: s.speed || '',
 				rx: (s.statistics || {}).rx_bytes, tx: (s.statistics || {}).tx_bytes,
 				rxp: (s.statistics || {}).rx_packets, txp: (s.statistics || {}).tx_packets,
