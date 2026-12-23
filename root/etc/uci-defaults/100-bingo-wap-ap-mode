@@ -9,12 +9,14 @@ for s in $(uci show network | grep "=device" | sed 's/=.*//' | cut -d. -f2); do
 	[ "$(uci -q get network.$s.name)" = "br-lan" ] && DEV=$s
 done
 [ -n "$DEV" ] && uci -q add_list network.$DEV.ports='wan'
-uci -q set network.lan.proto='static'
-uci -q set network.lan.ipaddr='192.168.1.109'
-uci -q set network.lan.netmask='255.255.255.0'
-uci -q set network.lan.gateway='192.168.1.1'
-uci -q set network.lan.dns='192.168.1.1'
-uci -q commit network
+# 20261223 用户定案：WAP 默认自动获取 IP（DHCP client，地址由上游 WAC/主路由分配），本机不做 DHCP server
+uci -q set network.lan.proto='dhcp'
+uci -q delete network.lan.ipaddr
+uci -q delete network.lan.netmask
+uci -q delete network.lan.gateway
+uci -q delete network.lan.dns
+uci -q set dhcp.lan.ignore='1'
+uci -q commit dhcp
 # 54d：对时——经 WAC 劫持域名 lan.bingos 取 NTP（不硬编码 IP；DNS 走网关即 WAC dnsmasq）
 uci -q set system.ntp.server="lan.bingos"
 uci -q set system.ntp.enabled="1"
