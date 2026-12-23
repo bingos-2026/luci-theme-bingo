@@ -121,7 +121,7 @@ const GROUPS = [
 	{ id: 'home', icon: 'home', label: T('总览', 'Overview'), pages: [ 'admin/home' ] },
 	{ id: 'devices', icon: 'devices', label: T('设备', 'Devices'),
 	/* 20261223 裁剪定案：去 DHCP 列表/在线用户/活动连接/静态 IP/ARP 表/黑名单/定时启动，只留有线接口/无线客户端 */
-	  pages: [ 'admin/bingo/wired', 'admin/bingo/wireless', 'admin/bingo/wclients' ],
+	  pages: [ 'admin/bingo/wired', 'admin/bingo/wireless' ],
 	  more: [ ] },
 	{ id: 'network', icon: 'globe', label: T('网络', 'Network'),
 	/* WAP 线 20261223 裁剪定案：lan 重写为「网络」页（IPv4/IPv6 双卡片，参考 WAC 互联网页）；

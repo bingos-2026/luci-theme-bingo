@@ -45,18 +45,6 @@
       ]
     }
   },
-  "admin/bingo/wclients": {
-    "title": "无线用户",
-    "action": {
-      "type": "view",
-      "path": "bingo/devices"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ]
-    }
-  },
   "admin/bingo/reboot": {
     "title": "重启",
     "order": 41,
@@ -160,26 +148,6 @@
       "acl": [
         "luci-theme-bingo"
       ]
-    }
-  },
-  "admin/bingo/wizard": {
-    "title": "Setup Wizard",
-    "order": 1,
-    "action": {
-      "type": "view",
-      "path": "bingo/wizard"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ],
-      "uci": {
-        "luci": {
-          "main": {
-            "mediaurlbase": "/luci-static/bingo"
-          }
-        }
-      }
     }
   },
   "admin/bingo/lan": {
