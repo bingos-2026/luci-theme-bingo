@@ -1466,6 +1466,10 @@ body:has(.td-spec) .cbi-page-actions{display:none!important}
 
 /* 操作列标签：静态IP沿用主题色，黑名单用红色警示 */
 .td-tag-block { background: #fdecec !important; color: #c0392b !important; border-color: #f2b3ae !important; }
+/* 58b：AP 管理 SSID 分组标签（主人/访客/物联网） */
+.td-tag-main  { background: var(--tint, #eef3fb) !important; color: var(--ink, #1a2b4a) !important; }
+.td-tag-guest { background: #eef8ee !important; color: #2e7d32 !important; }
+.td-tag-iot   { background: #fdf3e7 !important; color: #b26a00 !important; }
 
 /* ============================== 全站表格统一样式（#8, 20261203） ============================== */
 /* 标题加粗+底色与内容隔开、条目间横线分隔、标题与内容居中；≤760px 折叠卡片布局不受影响 */

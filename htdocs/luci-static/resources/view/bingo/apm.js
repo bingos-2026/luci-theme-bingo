@@ -83,15 +83,19 @@ return view.extend({
 		const btnRef   = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(this, 'refresh') }, T('刷新', 'Refresh'));
 		const toolbar = E('div', { 'class': 'card td-toolbar' }, [ btnRef, btnCheck, btnHeal ]);
 
-		/* —— AP 台账表 —— */
+		/* —— AP 台账表（58b 定稿列：名称/SSID/用户数/IP/MAC/状态/型号/上线时间/运行时间/操作） —— */
 		const tbody = E('tbody', { id: 'apm-tbody' });
 		const table = E('table', { 'class': 'table' }, [
 			E('thead', {}, E('tr', {}, [
-				E('th', {}, T('序列号', 'SN')),
+				E('th', {}, T('名称', 'Name')),
+				E('th', {}, T('SSID', 'SSID')),
+				E('th', {}, T('用户数', 'Users')),
+				E('th', {}, T('IP', 'IP')),
+				E('th', {}, T('MAC', 'MAC')),
 				E('th', {}, T('状态', 'State')),
-				E('th', {}, T('运行时长', 'Uptime')),
-				E('th', {}, T('配置漂移', 'Drift')),
-				E('th', {}, T('配置指纹', 'Hash')),
+				E('th', {}, T('型号', 'Model')),
+				E('th', {}, T('上线时间', 'Since')),
+				E('th', {}, T('运行时间', 'Uptime')),
 				E('th', {}, T('操作', 'Action'))
 			])),
 			tbody
@@ -102,7 +106,7 @@ return view.extend({
 			tbody.appendChild(this.row(a));
 
 		if (!list.length)
-			tbody.appendChild(E('tr', {}, E('td', { colspan: '6', 'class': 'td-mute' },
+			tbody.appendChild(E('tr', {}, E('td', { colspan: '10', 'class': 'td-mute' },
 				T('暂无被管 AP：请确认 AP 已上电并接入本机 LAN。', 'No managed APs yet.'))));
 
 		/* —— 配置弹层挂载点 —— */
@@ -114,12 +118,34 @@ return view.extend({
 	row(a) {
 		const self = this;
 		const tr = E('tr', { 'data-sn': a.sn });
-		tr.appendChild(E('td', {}, a.sn || '--'));
+		/* 名称（SN 作 title 提示完整序列号） */
+		tr.appendChild(E('td', { title: a.sn || '' }, a.name || a.sn || '--'));
+		/* SSID：主人网络/访客网络/物联网 分组小标签 */
+		const sCell = E('td', {});
+		const grpDef = [
+			['main', T('主人', 'Main'), 'td-tag-main'],
+			['guest', T('访客', 'Guest'), 'td-tag-guest'],
+			['iot', T('物联网', 'IoT'), 'td-tag-iot']
+		];
+		if (a.ssid && typeof a.ssid === 'object') {
+			for (const [g, label, cls] of grpDef) {
+				for (const s of (a.ssid[g] || [])) {
+					sCell.appendChild(E('span', { 'class': 'td-tag ' + cls }, label + ':' + s));
+					sCell.appendChild(document.createTextNode(' '));
+				}
+			}
+		}
+		if (!sCell.childNodes.length) sCell.textContent = '--';
+		tr.appendChild(sCell);
+		/* 用户数（在线客户端总数） */
+		tr.appendChild(E('td', {}, a.clients != null ? String(a.clients) : '--'));
+		tr.appendChild(E('td', { 'class': 'td-mono' }, a.ip || '--'));
+		tr.appendChild(E('td', { 'class': 'td-mono td-dim' }, a.mac || '--'));
 		tr.appendChild(E('td', {}, a.online ? T('在线', 'online') : T('离线', 'offline')));
+		tr.appendChild(E('td', { 'class': 'td-dim' }, a.model || '--'));
+		/* 上线时间 = WAP 正常连接到 WAC 的时刻（绝对时间） */
+		tr.appendChild(E('td', {}, a.online_ts ? new Date(a.online_ts * 1000).toLocaleString() : '--'));
 		tr.appendChild(E('td', {}, fmtUp(a.uptime)));
-		const d = E('td', { 'class': driftClass(a.drift) }, driftLabel(a.drift));
-		tr.appendChild(d);
-		tr.appendChild(E('td', { 'class': 'td-mono td-dim' }, (a.applied_hash || '').slice(0, 8) || '--'));
 		const ops = E('td', {});
 		const btn = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(self, 'openCfg', a.sn) }, T('配置 Wi-Fi', 'Configure Wi-Fi'));
 		ops.appendChild(btn);
