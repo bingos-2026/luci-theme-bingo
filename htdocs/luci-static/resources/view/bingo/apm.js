@@ -16,8 +16,7 @@ const T = td.T, esc = td.esc;
 
 const callStatus = rpc.declare({ object: 'wacd', method: 'status', expect: { '': {} } });
 const callAps    = rpc.declare({ object: 'wacd', method: 'aps', expect: { '': {} } });
-const callCheck  = rpc.declare({ object: 'wacd', method: 'check', expect: { '': {} } });
-const callHeal   = rpc.declare({ object: 'wacd', method: 'selfheal', expect: { '': {} } });
+/* 58d：check/selfheal 已撤出 UI——wacd 周期自动化接管，页面不再直调 */
 const callAdopt  = rpc.declare({ object: 'wacd', method: 'adopt', params: ['sn', 'payload'], expect: { '': {} } });
 
 /* drift → 展示文案 */
@@ -78,10 +77,9 @@ return view.extend({
 		]);
 
 		/* —— 工具条 —— */
-		const btnCheck = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(this, 'doCheck') }, T('漂移检查', 'Check drift'));
-		const btnHeal  = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(this, 'doSelfheal') }, T('一键自愈', 'Self-heal'));
+		/* —— 工具条（58d 定案：漂移检查/自愈为 WAC↔WAP 内部自动机制，不暴露按钮；保留刷新） —— */
 		const btnRef   = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(this, 'refresh') }, T('刷新', 'Refresh'));
-		const toolbar = E('div', { 'class': 'card td-toolbar' }, [ btnRef, btnCheck, btnHeal ]);
+		const toolbar = E('div', { 'class': 'card td-toolbar' }, [ btnRef ]);
 
 		/* —— AP 台账表（58b 定稿列：名称/SSID/用户数/IP/MAC/状态/型号/上线时间/运行时间/操作） —— */
 		const tbody = E('tbody', { id: 'apm-tbody' });
@@ -158,35 +156,8 @@ return view.extend({
 		return window.location.reload();
 	},
 
-	/* 漂移检查：check 后逐行刷新 drift 列 */
-	doCheck(ev) {
-		return callCheck().then(L.bind(function(res) {
-			const rows = (res && res.aps) || [];
-			for (const r of rows) {
-				const row = this._rows[r.sn];
-				if (row) {
-					const td2 = row.tr.children[3];
-					td2.textContent = driftLabel(r.drift);
-					td2.className = driftClass(r.drift);
-				}
-			}
-			ui.addNotification(null, E('p', {}, T('漂移检查完成。', 'Drift check done.')), 'info');
-		}, this)).catch(function(e) {
-			ui.addNotification(null, E('p', {}, T('漂移检查失败：', 'Check failed: ') + (e && e.message || e)), 'error');
-		});
-	},
-
-	/* 一键自愈：selfheal 异步，提示后延迟刷新 */
-	doSelfheal(ev) {
-		return callHeal().then(L.bind(function(res) {
-			const rep = (res && res.repaired) || [];
-			const n = rep.filter(r => r.action == 'accepted').length;
-			ui.addNotification(null, E('p', {},
-				T('已提交 %d 台漂移 AP 的后台修复（config 慢命令，约 1–3 分钟），稍后点「刷新」查看台账。', '%d drifted APs queued for background repair; refresh later.').format(n)), 'info');
-		}, this)).catch(function(e) {
-			ui.addNotification(null, E('p', {}, T('自愈提交失败：', 'Self-heal failed: ') + (e && e.message || e)), 'error');
-		});
-	},
+	/* 58d：doCheck/doSelfheal 已删——漂移检查与自愈由 wacd 周期自动化（tick 每 300s 扫描、600s 防抖），
+	 * 用户不参与；台账 drift 列保留展示（信息可见） */
 
 	/* 单 AP Wi-Fi 配置弹层：表单 → adopt {sn, payload} */
 	openCfg(sn, ev) {
