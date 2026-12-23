@@ -223,26 +223,6 @@
       }
     }
   },
-  "admin/bingo/route": {
-    "title": "路由表",
-    "order": 8,
-    "action": {
-      "type": "view",
-      "path": "bingo/route"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ],
-      "uci": {
-        "luci": {
-          "main": {
-            "mediaurlbase": "/luci-static/bingo"
-          }
-        }
-      }
-    }
-  },
   "admin/bingo/diagnostics": {
     "title": "网络诊断",
     "order": 10,
