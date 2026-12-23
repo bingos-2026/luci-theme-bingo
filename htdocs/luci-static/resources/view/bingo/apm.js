@@ -66,15 +66,10 @@ return view.extend({
 		this._rows = {};
 		const st = data.st || {}, list = (data.ap && data.ap.aps) || [];
 
-		/* —— 顶部状态卡（58e 定案：AC 本机服务始终在线不显示徽标；58f：AP 状态表格并入本卡，
-		 *     去掉独立「AP 列表」卡） —— */
+		/* —— 顶部卡（58k 定案：去掉 AP 数量卡片，说明文案并入主卡标题下） —— */
 		const head = E('div', { 'class': 'card' }, [
 			E('h2', {}, T('AP 管理', 'AP Manager')),
-			E('p', { 'class': 'td-dim' }, T('集中管理所有被管 AP 的 Wi-Fi：配置由 AC 统一下发，漂移自动检查与自愈。', 'Central Wi-Fi management; drift check and self-heal are automatic.')),
-			E('div', { 'class': 'td-ovw apm-kv' },
-				E('div', { 'class': 'td-item' }, [
-					E('span', { 'class': 'td-k' }, T('AP 数量', 'APs')), E('span', {}, String(st.aps || list.length || 0))
-				]))
+			E('p', { 'class': 'td-dim' }, T('集中管理所有被管 AP 的 Wi-Fi：配置由 AC 统一下发，漂移自动检查与自愈。', 'Central Wi-Fi management; drift check and self-heal are automatic.'))
 		]);
 
 		/* —— 工具条 —— */
