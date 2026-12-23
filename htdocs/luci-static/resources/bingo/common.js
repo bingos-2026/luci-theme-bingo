@@ -196,7 +196,7 @@ const LABELS = {
 	'admin/network/wireless': T('无线网络', 'Wireless'),
 	'admin/status/channel_analysis': T('信道分析', 'Channel analysis'),
 	'admin/bingo/internet': T('互联网', 'Internet'),
-	'admin/bingo/lan': T('局域网', 'LAN'),
+	'admin/bingo/lan': T('网络', 'Network'),
 	'admin/bingo/ipv6': T('IPv6', 'IPv6'),
 	
 	'admin/bingo/secmgmt': T('管理安全', 'Admin security'),
