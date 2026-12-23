@@ -187,7 +187,7 @@ return view.extend({
 			E('p', { 'class': 'td-dim' }, T('功率为最大发射功率的百分比（1-100）。下发后 AP 约 15–90s 收敛，SSID 与密码保持不变。', 'Power is % of max (1-100). Converges in 15-90s; SSID/key unchanged.'))
 		]);
 
-		ui.showModal(T('配置：', 'Configure: ') + sn, [
+		ui.showModal(T('AP 射频配置', 'AP RF Config'), [
 			body,
 			E('div', { 'class': 'right' }, [
 				E('button', { 'class': 'btn', click: ui.hideModal }, T('取消', 'Cancel')),
