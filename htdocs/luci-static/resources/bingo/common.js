@@ -124,20 +124,23 @@ const GROUPS = [
 	  pages: [ 'admin/bingo/wired', 'admin/bingo/wireless', 'admin/bingo/dhcplist', 'admin/bingo/online', 'admin/bingo/wclients', 'admin/bingo/connections' ],
 	  more: [ 'admin/bingo/staticip', 'admin/bingo/arptable', 'admin/bingo/blacklist', 'admin/bingo/sched' ] },
 	{ id: 'network', icon: 'globe', label: T('网络', 'Network'),
+	/* WAP 线 20261223 裁剪定案：lan 重写为「网络」页（IPv4/IPv6 双卡片，参考 WAC 互联网页）；
+	 * internet（AP 无 WAN）/iptv/vpn/ipv6（并入网络页卡片）删除 */
 	  pages: [ 'admin/bingo/lan' ],
 	  more: [ 'admin/network/switch', 'admin/bingo/route', 'admin/network/dns', 'admin/bingo/diagnostics' ],
 	  prefix: [ 'admin/network' ] },
-	{ id: 'wifi', icon: 'wifi', label: 'Wi‑Fi', pages: [ 'admin/bingo/wifi', 'admin/bingo/relay', 'admin/bingo/iot', 'admin/bingo/guest', 'admin/bingo/wps', 'admin/bingo/parent' ],
+	{ id: 'wifi', icon: 'wifi', label: 'Wi‑Fi',
+	/* 20261223 裁剪：中继/物联网/访客网络/WPS/家长控制整页删除 */
+	  pages: [ 'admin/bingo/wifi' ],
 	  more: [ 'admin/bingo/acl', 'admin/bingo/spectrum' ] },
-	{ id: 'advanced', icon: 'sliders', label: T('高级', 'Advanced'), pages: [ 'admin/bingo/advpf', 'admin/bingo/advdmz', 'admin/bingo/advupnp', 'admin/bingo/advddns', 'admin/bingo/advqos', 'admin/bingo/accel', 'admin/system/leds' ] },
+	/* 高级组整个删除（20261223 用户定案）：指示灯移至系统组 time/backup 中间，其余功能及页面均去掉 */
 	{ id: 'security', icon: 'shield', label: T('安全', 'Security'),
-	  pages: [ 'admin/bingo/secmgmt', 'admin/bingo/nattype', 'admin/bingo/secdns', 'admin/bingo/secipmac', 'admin/bingo/securl', 'admin/bingo/connlmt', 'admin/bingo/secfw' ] },
-	{ id: 'apps', icon: 'grid', label: T('应用', 'Apps'), mob: false,
-	  pages: [ 'admin/bingo/pkg', 'admin/bingo/tailscale' ],
-	  prefix: [ 'admin/services', 'admin/vpn', 'admin/nas', 'admin/docker', 'admin/statistics' ] },
+	/* 20261223 裁剪：NAT 类型/DNS 安全/IP/MAC 过滤/网址过滤/连接数限制删除；secmgmt 去 WAN 访问与 SSH 监听范围；secfw 改造为桥模式防火墙 */
+	  pages: [ 'admin/bingo/secmgmt', 'admin/bingo/secfw' ] },
+	/* 应用组整个删除（20261223 用户定案）：去掉整个应用导航菜单及下面所有功能及页面 */
 	{ id: 'system', icon: 'gear', label: T('系统', 'System'), short: T('更多', 'More'),
-	/* 系统组拆分为 6 独立页（20261217 第二轮定案）：设备信息/外观/时间/备份升级/重启/日志管理；指示灯移至高级组末位 */
-	  pages: [ 'admin/bingo/sysinfo', 'admin/system/system', 'admin/bingo/time', 'admin/bingo/backup', 'admin/bingo/reboot', 'admin/bingo/logs' ],
+	/* 系统组：设备信息/外观/时间/指示灯（20261223 从高级组移入）/备份升级/重启/日志管理 */
+	  pages: [ 'admin/bingo/sysinfo', 'admin/system/system', 'admin/bingo/time', 'admin/system/leds', 'admin/bingo/backup', 'admin/bingo/reboot', 'admin/bingo/logs' ],
 	  more: [ ],
 	  prefix: [ 'admin/system', 'admin/status' ], own: true }
 ];
