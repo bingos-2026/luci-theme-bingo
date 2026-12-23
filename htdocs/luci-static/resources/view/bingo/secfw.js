@@ -5,11 +5,10 @@
 'require rpc';
 'require bingo.common as td';
 
-/* 安全 → 防火墙（完整管理页）：
- * 上卡：zone 状态只读（lan/wan/及 guest 等自定义 zone 的策略与成员接口），不提供 zone 编辑；
- * 中卡：全部 firewall.rule 表格（查看/编辑/删除/启停）；
- * 新增：字段化表单（区域/协议/IP/端口/动作），不做自由 nft 语法；
- * 防锁死：wan 入站 ACCEPT 新增时二次确认；zone 默认策略不开放修改（原生页直达兜底）。 */
+/* 安全 → 防火墙（WAP 线 20261223 用户定案：桥模式防火墙）：
+ * AP 模式只有 LAN——页面只管理 lan 区入站规则（谁能访问本机/桥内资源）；
+ * zone 只读卡只显示 lan；wan/guest 等区域配置仍保留在配置文件但不在页面展示；
+ * 新增规则固定 src=lan、无 dest（入站过滤），转发语义规则不在此显示。 */
 
 const T = td.T;
 
@@ -32,7 +31,8 @@ return view.extend({
 
 	render() {
 		const self = this;
-		const zones = uci.sections('firewall', 'zone');
+		/* 桥模式：只展示 lan 区（wan/guest 等区段保留在配置但不显示） */
+		const zones = uci.sections('firewall', 'zone').filter(z => z.name == 'lan');
 
 		/* ---- 上卡：zone 只读 ---- */
 		const zoneCards = zones.map(z => {
@@ -52,15 +52,17 @@ return view.extend({
 		const zoneOpts = () => zones.map(z => [ z.name, z.name ]);
 		const anyZones = () => zones.map(z => z.name);
 
-		const rules = () => uci.sections('firewall', 'rule').map(s => ({
-			sid: s['.name'],
-			name: s.name || '',
-			proto: (s.proto || 'tcp udp') == 'tcp udp' ? 'both' : (s.proto || 'any'),
-			src: s.src || '', dest: s.dest || '',
-			sip: s.src_ip || '', dip: s.dest_ip || '',
-			sport: s.src_port || '', dport: s.dest_port || '',
-			target: s.target || '', en: s.enabled != '0'
-		}));
+		const rules = () => uci.sections('firewall', 'rule')
+			.filter(s => (s.src || 'lan') == 'lan' && !s.dest)   /* 桥模式：只管 lan 入站规则（带 dest 的转发规则不展示） */
+			.map(s => ({
+				sid: s['.name'],
+				name: s.name || '',
+				proto: (s.proto || 'tcp udp') == 'tcp udp' ? 'both' : (s.proto || 'any'),
+				src: s.src || 'lan', dest: '',
+				sip: s.src_ip || '', dip: s.dest_ip || '',
+				sport: s.src_port || '', dport: s.dest_port || '',
+				target: s.target || '', en: s.enabled != '0'
+			}));
 
 		const sel = (opts, v) => {
 			const s = E('select', { 'class': 'net-i fw-sel' });
@@ -80,9 +82,9 @@ return view.extend({
 			const g = c => tr.querySelector(c);
 			uci.set('firewall', sid, 'name', g('.fw-name').value.trim());
 			uci.set('firewall', sid, 'proto', normProto(g('.fw-proto').value));
-			uci.set('firewall', sid, 'src', g('.fw-src').value);
-			if (g('.fw-dest').value) uci.set('firewall', sid, 'dest', g('.fw-dest').value);
-			else uci.unset('firewall', sid, 'dest');
+			uci.set('firewall', sid, 'src', 'lan');          /* 桥模式：入站固定 lan */
+			uci.unset('firewall', sid, 'dest');               /* 入站规则无 dest */
+			uci.unset('firewall', sid, 'src_port');           /* 入站不过滤源端口 */
 			if (g('.fw-sip').value.trim()) uci.set('firewall', sid, 'src_ip', g('.fw-sip').value.trim());
 			else uci.unset('firewall', sid, 'src_ip');
 			if (g('.fw-dip').value.trim()) uci.set('firewall', sid, 'dest_ip', g('.fw-dip').value.trim());
@@ -98,12 +100,11 @@ return view.extend({
 		const checkRow = (tr) => {
 			const g = c => tr.querySelector(c);
 			const sip = g('.fw-sip').value.trim(), dip = g('.fw-dip').value.trim();
-			const sport = g('.fw-sport').value.trim(), dport = g('.fw-dport').value.trim();
+			const dport = g('.fw-dport').value.trim();
 			if (sip && !validIP(sip)) return T('来源 IP 不合法', 'Invalid source IP');
 			if (dip && !validIP(dip)) return T('目标 IP 不合法', 'Invalid dest IP');
-			if (sport && !validPortRange(sport)) return T('源端口不合法', 'Invalid source port');
 			if (dport && !validPortRange(dport)) return T('目标端口不合法', 'Invalid dest port');
-			if ((sport || dport) && g('.fw-proto').value == 'any')
+			if ((dport || g('.fw-dip').value.trim()) && g('.fw-proto').value == 'any')
 				return T('协议为「全部」时不能指定端口', 'Cannot set ports with proto any');
 			return null;
 		};
@@ -111,11 +112,9 @@ return view.extend({
 		const FIELDS = [
 			[T('名称', 'Name'), 'fw-name', 'text', ''],
 			[T('来源区域', 'Src zone'), 'fw-src', 'zone', ''],
-			[T('目标区域', 'Dest zone'), 'fw-dest', 'zoneany', ''],
 			[T('协议', 'Proto'), 'fw-proto', 'proto', ''],
 			[T('来源 IP', 'Src IP'), 'fw-sip', 'text', '192.168.1.100'],
 			[T('目标 IP', 'Dest IP'), 'fw-dip', 'text', ''],
-			[T('源端口', 'Src port'), 'fw-sport', 'text', ''],
 			[T('目标端口', 'Dest port'), 'fw-dport', 'text', ''],
 			[T('动作', 'Action'), 'fw-target', 'target', '']
 		];
@@ -147,9 +146,9 @@ return view.extend({
 					E('td', { 'class': 'sec-fw-main' }, [
 						E('div', { 'class': 'sec-fw-name' }, [r.name || T('（未命名）', '(unnamed)')]),
 						E('div', { 'class': 'sec-fw-sum' }, [
-							(r.src ? r.src : T('任意', 'any')) + ' → ' + (r.dest || T('任意', 'any')) +
-							' · ' + (r.proto == 'both' ? 'TCP+UDP' : r.proto.toUpperCase()) +
-							(r.dport ? ' · :' + r.dport : '') + (r.sip ? ' · ' + r.sip : '') +
+							(r.sip ? r.sip + ' · ' : T('入站', 'Inbound') + ' · ') +
+							(r.proto == 'both' ? 'TCP+UDP' : r.proto.toUpperCase()) +
+							(r.dport ? ' · :' + r.dport : '') +
 							' · ' + r.target
 						])
 					]),
@@ -223,8 +222,7 @@ return view.extend({
 			uci.add('firewall', 'rule', sid);
 			uci.set('firewall', sid, 'name', '');
 			uci.set('firewall', sid, 'proto', 'tcp udp');
-			uci.set('firewall', sid, 'src', 'lan');
-			uci.set('firewall', sid, 'dest', 'wan');
+			uci.set('firewall', sid, 'src', 'lan');   /* 桥模式：入站固定 lan，无 dest */
 			uci.set('firewall', sid, 'target', 'REJECT');
 			uci.set('firewall', sid, 'enabled', '1');
 			self._ctx.drafts[sid] = true;
@@ -246,17 +244,16 @@ return view.extend({
 
 		return td.makePage(this, {
 			title: T('防火墙', 'Firewall'),
-			desc: T('查看与调整防火墙规则。区域默认策略（lan 入站放行 / wan 入站拒绝）为本产品安全基线，不在此开放修改。', 'View and manage firewall rules. Zone policies are the product baseline and locked here.'),
+			desc: T('桥模式防火墙：管理进入本机的入站流量规则（来源 IP/端口/协议/动作）。区域默认策略（lan 入站放行）为安全基线，不在此开放修改。', 'Bridge-mode firewall: manage inbound rules (source IP/port/proto/action). Zone policies are the product baseline and locked here.'),
 			body: [
 				E('h2', {}, [T('区域状态', 'Zones')]),
 				zoneWrap,
-				E('h2', {}, [T('转发规则', 'Traffic rules')]),
+				E('h2', {}, [T('入站规则', 'Inbound rules')]),
 				tbl, addBtn,
 				(() => {
 					const np = E('div', { 'class': 'td-hint' });
 					td.note(np, [
-						T('功能入口-端口转发与 DMZ：端口转发与 DMZ 在「高级」页设置。', 'Where to find - port forwarding & DMZ: port forwarding and DMZ live in the Advanced group.'),
-						T('访客网络在 Wi-Fi 分组的访客网络页。', 'Guest network lives in the Wi-Fi group\'s guest page.')
+						T('AP 桥模式下仅 LAN 入站过滤生效；带目标区域的转发规则（如出厂放行规则）不在本页展示，也不受影响。', 'In AP bridge mode only inbound filtering applies; forward rules (e.g. factory accept rules) are neither shown nor affected.')
 					]);
 					return np;
 				})()
