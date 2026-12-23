@@ -106,7 +106,9 @@ return view.extend({
 			tbody
 		]);
 		// 58f：表格并入 AP 管理主卡（去掉独立「AP 列表」卡）
-		head.appendChild(table);
+		// 58i：外层横向滚动容器+表格 width:100%——默认铺满整页，列多时容器滚动
+		const tableWrap = E('div', { 'class': 'apm-wrap' }, [ table ]);
+		head.appendChild(tableWrap);
 
 		for (const a of list)
 			tbody.appendChild(this.row(a));
