@@ -5,7 +5,9 @@
 'require fs';
 'require bingo.common as td';
 
-/* 有线接口：WAN 与各 LAN 口的连接状态、协商速率与流量统计。
+/* 有线接口（WAP 线 20261223 裁剪定案：AP 模式 WAN 口功能变更为 LAN 口）：
+ * 物理 WAN 口并入 LAN 编号——WAN 口显示「局域网 · LAN 1」，其余 LAN 自动 +1；
+ * 「互联网」分组删除（AP 无 WAN），全部端口按 LAN 口展示连接状态、协商速率与流量统计。
  * 从状态页「网络」区块迁移而来（状态页已整体移除网络区块），默认全部展开不收起。 */
 
 const T = td.T, esc = td.esc;
@@ -24,8 +26,8 @@ const callIf = rpc.declare({ object: 'network.interface', method: 'dump', expect
 const callBuiltin = rpc.declare({ object: 'luci', method: 'getBuiltinEthernetPorts', expect: { '': {} } });
 const callDevStatus = rpc.declare({ object: 'network.device', method: 'status', params: ['name'], expect: { '': {} } });
 
-/* 端口名 → 展示名（WAN / LAN 1 / LAN 2 …） */
-const portTitle = n => /^wan$/i.test(n) ? 'WAN' : /^lan(\d+)$/i.test(n) ? 'LAN ' + n.replace(/^lan/i, '') : n.toUpperCase();
+/* 端口名 → 展示名（AP：WAN 物理口=LAN 1，其余 LAN 自动 +1） */
+const portTitle = n => /^wan$/i.test(n) ? 'LAN 1' : /^lan(\d+)$/i.test(n) ? 'LAN ' + (+n.replace(/^lan/i, '') + 1) : n.toUpperCase();
 /* 字节 GiB/MiB/KiB */
 const fmtBytes = n => {
 	n = +n || 0;
@@ -118,7 +120,7 @@ return view.extend({
 		const root = td.html(`<div class="td-wired">
 			<div class="td-head"><div>
 				<h1 class="td-serif">${esc(T('有线接口', 'Wired Interfaces'))}</h1>
-				<p class="td-sub">${esc(T('WAN 与各 LAN 口的连接状态、协商速率与流量统计。', 'Connection status, link rate and traffic of WAN and LAN ports.'))}</p>
+				<p class="td-sub">${esc(T('各网口的连接状态、协商速率与流量统计。', 'Connection status, link rate and traffic of the network ports.'))}</p>
 			</div></div>
 			<section class="td-card" id="td-wired-card"></section>
 		</div>`);
@@ -153,10 +155,9 @@ return view.extend({
 
 		const CONN = { dhcp: T('自动获取地址', 'Automatic (DHCP)'), static: T('静态 IP', 'Static IP'), pppoe: T('宽带拨号', 'PPPoE'), none: T('未配置', 'Not configured') };
 		const isLan = i => /^br-/.test(i.l3_device || i.device || '') || /^(lan|guest|iot)/i.test(i.interface);
-		const wan = ifs.filter(i => i.interface != 'loopback' && !isLan(i));
 		const lan = ifs.filter(isLan);
-		const wanPorts = ports.filter(p => p.role == 'wan' || /^wan/i.test(p.name));
-		const lanPorts = ports.filter(p => (p.role == 'lan' || /^lan\d+/i.test(p.name)) && p.role != 'wan');
+		/* AP：WAN 物理口并入 LAN 编号（wan 优先排在最前 = LAN 1，其余 lanN 依次 +1） */
+		const allLan = ports.filter(p => p.role == 'wan' || p.role == 'lan' || /^lan\d+|wan/i.test(p.name));
 
 		const field = (label, val, key) => (val != null && val !== '') ? E('div', { class: 'td-net-f' }, [
 			E('dt', {}, [label]), E('dd', key ? { 'data-stat': key } : {}, [val])
@@ -203,31 +204,27 @@ return view.extend({
 			return g;
 		};
 
-		const allTiles = [...wanPorts, ...lanPorts];
+		const allTiles = allLan;
 		const wrap = E('div', { class: 'td-net' }, []);
 		if (allTiles.length)
 			wrap.appendChild(E('div', { class: 'td-portstrip' }, allTiles.map(tileEl)));
 
-		const wanIf = wan.find(i => i.interface == 'wan') || wan[0];
 		const lanIf = lan.find(i => i.interface == 'lan') || lan[0];
-		const wanPort = wanPorts[0];
 		const lanStats = brlan && brlan.statistics;
 		const lanPort = {
-			speed: (lanPorts.find(p => p.carrier && p.speed) || {}).speed || '',
+			speed: (allLan.find(p => p.carrier && p.speed) || {}).speed || '',
 			rx: lanStats && lanStats.rx_bytes, tx: lanStats && lanStats.tx_bytes,
 			rxp: lanStats && lanStats.rx_packets, txp: lanStats && lanStats.tx_packets
 		};
 		/* 默认全部展开：字段容器不加 .td-x */
 		const fieldsHost = E('div', { class: 'td-net-fields' }, []);
-		const wanUp = wanPort ? !!wanPort.carrier : !!(wanIf && wanIf.up);
-		const lanUp = lanPorts.some(p => p.carrier) || !!(lanIf && lanIf.up);
-		const wanGrp = wanIf ? group(T('互联网', 'Internet'), fieldsOf(wanIf, wanPort), wanUp) : null;
-		/* 局域网网关=接口地址；DNS 跟随 LAN 配置，未配置回退 WAN 口 DNS */
-		const lanDns1 = (lanIf && lanIf.dns && lanIf.dns[0]) || (wanIf && wanIf.dns && wanIf.dns[0]) || '';
-		const lanDns2 = (lanIf && lanIf.dns && lanIf.dns[1]) || (wanIf && wanIf.dns && wanIf.dns[1]) || '';
+		const lanUp = allLan.some(p => p.carrier) || !!(lanIf && lanIf.up);
+		/* AP 无 WAN：互联网分组删除，每个端口都是「局域网 · LAN n」 */
+		const lanDns1 = (lanIf && lanIf.dns && lanIf.dns[0]) || '';
+		const lanDns2 = (lanIf && lanIf.dns && lanIf.dns[1]) || '';
 		let lanGrps;
-		if (lanPorts.length && lanIf) {
-			lanGrps = lanPorts.map(p => {
+		if (allLan.length && lanIf) {
+			lanGrps = allLan.map(p => {
 				const connected = !!p.carrier;
 				const grp = group(
 					`${T('局域网', 'LAN')} · ${p.title || portTitle(p.name)}`,
@@ -239,13 +236,12 @@ return view.extend({
 			}).filter(Boolean);
 		} else if (lanIf) {
 			const grp = group(T('局域网', 'LAN'), fieldsOf(lanIf, lanPort, { pre: 'lan', gw: lanIf.addr, dns1: lanDns1, dns2: lanDns2 }), lanUp);
-			if (grp) grp.style.gridColumn = `span ${lanPorts.length || 1}`;
+			if (grp) grp.style.gridColumn = `span ${allLan.length || 1}`;
 			lanGrps = grp ? [grp] : [];
 		} else {
 			lanGrps = [];
 		}
-		wrap.style.setProperty('--td-n', wanPorts.length + lanPorts.length);
-		if (wanGrp) { wanGrp.style.gridColumn = `1 / span ${wanPorts.length || 1}`; fieldsHost.appendChild(wanGrp); }
+		wrap.style.setProperty('--td-n', allLan.length);
 		lanGrps.forEach(g => fieldsHost.appendChild(g));
 		wrap.appendChild(fieldsHost);
 
@@ -258,9 +254,7 @@ return view.extend({
 		const wrap = this._wrap;
 		if (!wrap || !wrap.isConnected) return;
 		const ports = data.ports || [];
-		const wanPorts = ports.filter(p => p.role == 'wan' || /^wan/i.test(p.name));
-		const lanPorts = ports.filter(p => (p.role == 'lan' || /^lan\d+/i.test(p.name)) && p.role != 'wan');
-		const allTiles = [...wanPorts, ...lanPorts];
+		const allTiles = ports.filter(p => p.role == 'wan' || p.role == 'lan' || /^lan\d+|wan/i.test(p.name));
 		const setStat = (key, val) => {
 			const dd = wrap.querySelector(`dd[data-stat="${key}"]`);
 			if (dd && dd.textContent !== String(val)) dd.textContent = String(val);
@@ -269,12 +263,7 @@ return view.extend({
 			const p = allTiles.find(x => x.name == tile.getAttribute('data-k'));
 			if (p) this.patchTile(tile, p);
 		});
-		const wanPort = wanPorts[0];
-		setStat('wan-rxp', wanPort && wanPort.rxp != null ? `${fmtPkts(wanPort.rxp)} ${T('包', 'pkts')}` : '');
-		setStat('wan-txp', wanPort && wanPort.txp != null ? `${fmtPkts(wanPort.txp)} ${T('包', 'pkts')}` : '');
-		setStat('wan-rx', wanPort && wanPort.rx != null ? fmtBytes(wanPort.rx) : '');
-		setStat('wan-tx', wanPort && wanPort.tx != null ? fmtBytes(wanPort.tx) : '');
-		lanPorts.forEach(p => {
+		allTiles.forEach(p => {
 			const dash = p.carrier ? '' : T('--', '--');
 			setStat(p.name + '-rxp', p.carrier && p.rxp != null ? `${fmtPkts(p.rxp)} ${T('包', 'pkts')}` : dash);
 			setStat(p.name + '-txp', p.carrier && p.txp != null ? `${fmtPkts(p.txp)} ${T('包', 'pkts')}` : dash);
@@ -313,9 +302,9 @@ return view.extend({
 				setStat(k + '-txp', carrier && st.tx_packets != null ? `${fmtPkts(st.tx_packets)} ${T('包', 'pkts')}` : dash);
 				setStat(k + '-rx', carrier && st.rx_bytes != null ? fmtBytes(st.rx_bytes) : dash);
 				setStat(k + '-tx', carrier && st.tx_bytes != null ? fmtBytes(st.tx_bytes) : dash);
-				/* LAN 口连接时长实时增长（WAN 口沿用接口 uptime，随 10s 全量刷新更新） */
+				/* LAN 口连接时长实时增长（每口独立，随 2s 轻量刷新更新） */
 				const lu = (this._linkMap || {})[k];
-				if (lu && !/^wan/i.test(k)) setStat(k + '-up', fmtUptime(Math.floor(Date.now() / 1000) - lu));
+				if (lu) setStat(k + '-up', fmtUptime(Math.floor(Date.now() / 1000) - lu));
 			});
 		});
 	},

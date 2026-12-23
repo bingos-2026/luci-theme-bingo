@@ -5,11 +5,11 @@
 'require rpc';
 'require bingo.common as td';
 
-/* 安全 → 管理安全（三卡片版式，20261126 用户定稿）：
+/* 安全 → 管理安全（WAP 线 20261223 裁剪定案）：
  * 1) 管理密码：ubus luci.setPassword（与原生 system/password.js 同管道，改的是 /etc/shadow）；
- * 2) WAN 侧远程管理：firewall 具名段 bingo_mgmt（src wan, tcp dest_port），端口可改、留空用默认 80 443，默认关；
- * 3) SSH（dropbear）：开关（默认开）+ 监听范围下拉（仅 LAN=Interface 固定 lan；WAN/LAN=unset 监听全部）
- *    + 端口可改（留空=默认 22），改后重启 dropbear。 */
+ * 2) WEB 管理：HTTP/HTTPS 端口可改、强制 HTTPS 开关（AP 无 WAN，原「WAN 访问」开关删除）；
+ * 3) SSH（dropbear）：开关（默认开）+ 端口可改（留空=默认 22），改后重启 dropbear。
+ *    AP 只有 LAN——原「监听范围」下拉删除，监听恒为 LAN（出厂固化 Interface=lan）。 */
 
 const T = td.T;
 const callSetPassword = rpc.declare({
@@ -60,9 +60,7 @@ return view.extend({
 			mkRow(T('确认新密码', 'Confirm'), pw2)
 		]);
 
-		/* ---- 卡片 2：WEB 管理 ---- */
-		const mgmtRule = uci.sections('firewall', 'rule')
-			.find(s => (s['.name'] || '').indexOf('bingo_mgmt') === 0);
+		/* ---- 卡片 2：WEB 管理（WAN 访问已裁剪，无 mgmtRule） ---- */
 		const webHttpPort = E('input', { id: 'sec-web-http-port', 'class': 'net-i', type: 'text',
 			value: '', placeholder: '80（默认）', autocomplete: 'off' });
 		const webHttpsPort = E('input', { id: 'sec-web-https-port', 'class': 'net-i', type: 'text',
@@ -75,49 +73,33 @@ return view.extend({
 		const curPortS = /:(\d+)\s*$/.exec(curListenS.trim());
 		if (curPortS && curPortS[1] != '443') webHttpsPort.value = curPortS[1];
 		const httpsSw = mkSwitch((uci.get('uhttpd', 'main', 'redirect_https') || '0') == '1');
-		const wanSw = mkSwitch(mgmtRule && mgmtRule.enabled != '0');
 		const cardWan = mkCard(T('WEB 管理', 'Web admin'), [
 			mkRow(T('HTTP 访问端口', 'HTTP port'), webHttpPort,
 				T('留空使用默认 80。', 'Empty = default 80.')),
 			mkRow(T('HTTPS 访问端口', 'HTTPS port'), webHttpsPort,
 				T('留空使用默认 443。', 'Empty = default 443.')),
 			mkRow(T('强制 HTTPS 访问', 'Force HTTPS'), httpsSw.btn,
-				T('开启后 HTTP 访问自动跳转到 HTTPS 端口，密码经加密传输。默认关闭。', 'HTTP access is redirected to the HTTPS port. Off by default.')),
-			mkRow(T('WAN 访问', 'WAN access'), wanSw.btn,
-				T('允许从公网访问管理页面，放行上面填写的 HTTP/HTTPS 端口。有被扫描爆破的风险，默认关闭。', 'Exposes the web admin to the internet (the HTTP/HTTPS ports above). Off by default.'))
+				T('开启后 HTTP 访问自动跳转到 HTTPS 端口，密码经加密传输。默认关闭。', 'HTTP access is redirected to the HTTPS port. Off by default.'))
 		]);
 
-		/* ---- 卡片 3：SSH 服务 ---- */
+		/* ---- 卡片 3：SSH 服务（AP 只有 LAN——监听范围恒为 LAN，原下拉删除） ---- */
 		const sshOn = (uci.get('dropbear', 'main', 'enable') || '0') == '1' &&
 		              (uci.get('dropbear', 'main', 'enabled') || '1') != '0';
 		const sshSw = mkSwitch(sshOn);
-		const sshScope = E('select', { id: 'sec-ssh-scope', 'class': 'net-i' }, [
-			E('option', { value: 'lan' }, [T('仅局域网', 'LAN only')]),
-			E('option', { value: 'any' }, [T('LAN + WAN', 'LAN + WAN')])
-		]);
-		const curIf = uci.get('dropbear', 'main', 'Interface');
-		sshScope.value = (curIf == 'lan') ? 'lan' : 'any';
 		const sshPort = E('input', { id: 'sec-ssh-port', 'class': 'net-i', type: 'text',
 			value: uci.get('dropbear', 'main', 'Port') || '', placeholder: SSH_PORT_DEFAULT, autocomplete: 'off' });
 		const cardSsh = mkCard(T('SSH 服务', 'SSH service'), [
 			mkRow(T('启用 SSH', 'Enable SSH'), sshSw.btn),
-			mkRow(T('监听范围', 'Listen on'), sshScope),
 			mkRow(T('端口', 'Port'), sshPort,
 				T('1-65535；留空使用默认 22。', '1-65535. Empty = default 22.'))
 		]);
-		/* 页面唯一注（一页一注）：管理密码 + SSH 监听范围（随选择更新） */
+		/* 页面唯一注（一页一注）：管理密码 + SSH 监听恒为 LAN */
 		const pageNote = E('div', { 'class': 'md-note', id: 'sec-mgmt-note' });
-		const paintNote = () => {
-			td.note(pageNote, [
-				T('管理员密码-留空不修改：留空表示不修改密码。', 'Admin password - empty keeps current: leave empty to keep the current password.'),
-				T('出厂默认密码建议尽快更改。', 'Change the factory default password as soon as possible.'),
-				sshScope.value == 'lan'
-					? T('SSH 监听范围-仅局域网：SSH 仅在局域网内可达，不对公网开放。', 'SSH scope - LAN only: SSH is restricted to the LAN and never exposed to WAN.')
-					: T('SSH 监听范围-含 WAN：SSH 将同时监听 WAN 口，公网可直达，请务必使用强密码并考虑改用非常用端口。', 'SSH scope - incl. WAN: SSH will also listen on WAN and be reachable from the internet; use a strong password and consider a non-default port.')
-			]);
-		};
-		sshScope.addEventListener('change', paintNote);
-		paintNote();
+		td.note(pageNote, [
+			T('管理员密码-留空不修改：留空表示不修改密码。', 'Admin password - empty keeps current: leave empty to keep the current password.'),
+			T('出厂默认密码建议尽快更改。', 'Change the factory default password as soon as possible.'),
+			T('SSH 仅监听局域网（LAN）口，不对公网开放。', 'SSH listens on the LAN interface only and is never exposed to a WAN.')
+		]);
 
 		this.apply = function() {
 			/* 密码：留空 = 不改 */
@@ -171,23 +153,10 @@ return view.extend({
 				uci.set('uhttpd', 'main', 'redirect_https', '0');
 			}
 
-			/* WAN 访问：放行 HTTP/HTTPS 端口（自定义或默认，去重） */
-			if (wanSw.get()) {
-				if (!uci.get('firewall', 'bingo_mgmt'))
-					uci.add('firewall', 'rule', 'bingo_mgmt');
-				const ports = [ httpPortMsg || '80', httpsPortMsg || '443' ].filter((v, i, a) => a.indexOf(v) === i);
-				uci.set('firewall', 'bingo_mgmt', 'name', 'Allow-WAN-Web');
-				uci.set('firewall', 'bingo_mgmt', 'src', 'wan');
-				uci.set('firewall', 'bingo_mgmt', 'proto', 'tcp');
-				uci.set('firewall', 'bingo_mgmt', 'dest_port', ports.join(' '));
-				uci.set('firewall', 'bingo_mgmt', 'target', 'ACCEPT');
-				uci.set('firewall', 'bingo_mgmt', 'enabled', '1');
-			} else if (uci.get('firewall', 'bingo_mgmt')) {
-				uci.remove('firewall', 'bingo_mgmt');
-			}
+			/* WAN 访问（20261223 裁剪）：AP 无 WAN——出厂 bingo_mgmt 残留规则一律清除 */
+			uci.remove('firewall', 'bingo_mgmt');
 
-			/* SSH：范围 lan=固定 Interface；any=unset 监听全部；端口留空 = 默认 22 */
-			const scp = sshScope.value;
+			/* SSH：监听恒为 LAN（Interface=lan 固化）；端口留空 = 默认 22 */
 			let sshPortMsg = SSH_PORT_DEFAULT;
 			const sp = sshPort.value.trim();
 			if (sp) {
@@ -198,8 +167,7 @@ return view.extend({
 			uci.set('dropbear', 'main', 'enable', sshSw.get() ? '1' : '0');
 			uci.set('dropbear', 'main', 'PasswordAuth', 'on');
 			uci.set('dropbear', 'main', 'Port', sshPortMsg);
-			if (scp == 'lan') uci.set('dropbear', 'main', 'Interface', 'lan');
-			else uci.unset('dropbear', 'main', 'Interface');
+			uci.set('dropbear', 'main', 'Interface', 'lan');
 
 			const st = uci.state || {};
 			const cnt = k => (st[k] ? Object.keys(st[k].dropbear || {}).length + Object.keys(st[k].firewall || {}).length + Object.keys(st[k].uhttpd || {}).length : 0);
@@ -234,10 +202,6 @@ return view.extend({
 					msg += httpsSw.get()
 						? T('；强制 HTTPS 已开启', '; HTTPS redirect on')
 						: T('；强制 HTTPS 已关闭', '; HTTPS redirect off');
-					if (wanSw.get())
-						msg += T('；WAN 访问已开放', '; WAN access enabled')
-					else if (mgmtRule)
-						msg += T('；WAN 访问已关闭', '; WAN access closed');
 					if (pwMsg) msg += pwMsg;
 					if (changed) msg += T('；服务已重启生效', '; services restarted');
 					return msg;

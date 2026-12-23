@@ -22,4 +22,6 @@ uci -q commit system
 # 54f：AP 不跑 AC 逻辑——本机 wacd 广播探针会被本机 agent 收到造成发现自持闭环
 uci -q set wacd.main.enabled="0"
 /etc/init.d/wacd disable
+# 20261223 裁剪定案：AP 只有 LAN——SSH 监听恒为 LAN（对应管理安全页改造）
+uci -q set dropbear.main.Interface="lan"
 exit 0

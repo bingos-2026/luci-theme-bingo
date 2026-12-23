@@ -45,32 +45,6 @@
       ]
     }
   },
-  "admin/bingo/dhcplist": {
-    "title": "DHCP列表",
-    "order": 2,
-    "action": {
-      "type": "view",
-      "path": "bingo/devices"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ]
-    }
-  },
-  "admin/bingo/online": {
-    "title": "在线用户",
-    "order": 3,
-    "action": {
-      "type": "view",
-      "path": "bingo/devices"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ]
-    }
-  },
   "admin/bingo/wclients": {
     "title": "无线用户",
     "action": {
@@ -81,74 +55,6 @@
       "acl": [
         "luci-theme-bingo"
       ]
-    }
-  },
-  "admin/bingo/connections": {
-    "title": "活动连接",
-    "action": {
-      "type": "view",
-      "path": "bingo/connections"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ]
-    }
-  },
-  "admin/bingo/staticip": {
-    "title": "静态IP",
-    "action": {
-      "type": "view",
-      "path": "bingo/staticip"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ]
-    }
-  },
-  "admin/bingo/arptable": {
-    "title": "ARP表",
-    "action": {
-      "type": "view",
-      "path": "bingo/arptable"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ]
-    }
-  },
-  "admin/bingo/blacklist": {
-    "title": "黑名单",
-    "action": {
-      "type": "view",
-      "path": "bingo/blacklist"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ]
-    }
-  },
-  "admin/bingo/sched": {
-    "title": "定时任务与开机自启",
-    "order": 40,
-    "action": {
-      "type": "view",
-      "path": "bingo/sched"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ],
-      "uci": {
-        "luci": {
-          "main": {
-            "mediaurlbase": "/luci-static/bingo"
-          }
-        }
-      }
     }
   },
   "admin/bingo/reboot": {
@@ -203,26 +109,6 @@
     "action": {
       "type": "view",
       "path": "bingo/sysinfo"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ],
-      "uci": {
-        "luci": {
-          "main": {
-            "mediaurlbase": "/luci-static/bingo"
-          }
-        }
-      }
-    }
-  },
-  "admin/bingo/syscenter": {
-    "title": "系统中心",
-    "order": 36,
-    "action": {
-      "type": "view",
-      "path": "bingo/syscenter"
     },
     "depends": {
       "acl": [
