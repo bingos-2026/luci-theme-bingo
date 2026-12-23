@@ -125,9 +125,9 @@ const GROUPS = [
 	  more: [ ] },
 	{ id: 'network', icon: 'globe', label: T('网络', 'Network'),
 	/* WAP 线 20261223 裁剪定案：lan 重写为「网络」页（IPv4/IPv6 双卡片，参考 WAC 互联网页）；
-	 * internet（AP 无 WAN）/iptv/vpn/ipv6（并入网络页卡片）删除 */
+	 * internet（AP 无 WAN）/iptv/vpn/ipv6（并入网络页卡片）/交换机/DNS/路由表删除，只留网络页+网络诊断 */
 	  pages: [ 'admin/bingo/lan' ],
-	  more: [ 'admin/network/switch', 'admin/network/dns', 'admin/bingo/diagnostics' ],
+	  more: [ 'admin/bingo/diagnostics' ],
 	  prefix: [ 'admin/network' ] },
 	{ id: 'wifi', icon: 'wifi', label: 'Wi‑Fi',
 	/* 20261223 裁剪：中继/物联网/访客网络/WPS/家长控制整页删除 */
