@@ -79,10 +79,20 @@ return view.extend({
 		const btnRef   = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(this, 'refresh') }, T('刷新', 'Refresh'));
 		const toolbar = E('div', { 'class': 'card td-toolbar' }, [ btnRef ]);
 
-		/* —— AP 台账表（58b 定稿列：名称/SSID/用户数/IP/MAC/状态/型号/上线时间/运行时间/操作） —— */
+		/* —— AP 表格（58b 定稿列 + 58g 去掉 SSID 列 + 58h 勾选列） —— */
 		const tbody = E('tbody', { id: 'apm-tbody' });
+		this._sel = {};
+		const self = this;
+		const selAll = E('input', { type: 'checkbox', id: 'apm-sel-all', change: function() {
+			const on = this.checked;
+			tbody.querySelectorAll('input[type=checkbox].apm-sel').forEach(cb => {
+				cb.checked = on;
+				self._sel[cb.dataset.sn] = on;
+			});
+		} });
 		const table = E('table', { 'class': 'table apm-table' }, [
 			E('thead', {}, E('tr', {}, [
+				E('th', { 'class': 'apm-sel-col' }, selAll),
 				E('th', {}, T('名称', 'Name')),
 				E('th', {}, T('用户数', 'Users')),
 				E('th', {}, T('IP', 'IP')),
@@ -114,6 +124,11 @@ return view.extend({
 	row(a) {
 		const self = this;
 		const tr = E('tr', { 'data-sn': a.sn });
+		/* 58h：勾选列（每行 AP 可勾选，供批量操作；全选表头联动） */
+		const sel = E('input', { type: 'checkbox', 'class': 'apm-sel', 'data-sn': a.sn, change: function() {
+			self._sel[a.sn] = this.checked;
+		} });
+		tr.appendChild(E('td', { 'class': 'apm-sel-col' }, sel));
 		/* 名称（SN 作 title 提示完整序列号） */
 		tr.appendChild(E('td', { title: a.sn || '' }, a.name || a.sn || '--'));
 		/* 58g：SSID 列已去掉——SSID 详情在「配置 Wi-Fi」弹层与 Wi-Fi 配置页体现 */

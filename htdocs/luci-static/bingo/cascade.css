@@ -1471,6 +1471,7 @@ body:has(.td-spec) .cbi-page-actions{display:none!important}
 .apm-kv .td-item { display: inline-flex; gap: 8px; align-items: center; }
 table.apm-table th, table.apm-table td { white-space: nowrap; }
 .apm-table { display: block; overflow-x: auto; }
+.apm-sel-col { width: 36px; text-align: center; }
 /* 58b：AP 管理 SSID 分组标签（主人/访客/物联网） */
 .td-tag-main  { background: var(--tint, #eef3fb) !important; color: var(--ink, #1a2b4a) !important; }
 .td-tag-guest { background: #eef8ee !important; color: #2e7d32 !important; }
