@@ -237,11 +237,12 @@ return view.extend({
 			const head = E('div', { 'class': 'net-f wifi-state' }, [E('label', {}, [T('状态', 'State')]), onSw.btn]);
 
 			/* id 供首页「设置 ›」深链定位（#td-band-2g / #td-band-5g） */
+			/* 58l：高级设置（协议/带宽/信道/功率）移到独立「射频设置」页——
+			 * 折叠区不再渲染；ctx 保留 proS/bwS/chanS/pwS，save 时写回读到的原值（无副作用） */
 			const card = E('section', { 'class': 'td-card td-sect wifi-band', 'data-band': b.key, 'id': 'td-band-' + b.key }, [
 				E('div', { 'class': 'td-head' }, [ttl]),
 				head,
-				basic,
-				advBtn, adv
+				basic
 			]);
 			cards.push(card);
 			self._ctx.bands.push({

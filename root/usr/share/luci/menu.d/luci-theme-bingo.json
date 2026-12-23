@@ -510,7 +510,7 @@
   },
   "admin/bingo/iot": {
     "title": "物联网",
-    "order": 11,
+    "order": 6,
     "action": {
       "type": "view",
       "path": "bingo/iot"
@@ -529,7 +529,7 @@
     }
   },
   "admin/bingo/wifi": {
-    "title": "Wi-Fi",
+    "title": "主人网络",
     "order": 4,
     "action": {
       "type": "view",
@@ -550,7 +550,7 @@
   },
   "admin/bingo/guest": {
     "title": "访客网络",
-    "order": 12,
+    "order": 5,
     "action": {
       "type": "view",
       "path": "bingo/guest"
@@ -568,52 +568,12 @@
       }
     }
   },
-  "admin/bingo/wps": {
-    "title": "WPS",
-    "order": 13,
-    "action": {
-      "type": "view",
-      "path": "bingo/wps"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ],
-      "uci": {
-        "luci": {
-          "main": {
-            "mediaurlbase": "/luci-static/bingo"
-          }
-        }
-      }
-    }
-  },
   "admin/bingo/parent": {
     "title": "家长控制",
-    "order": 14,
+    "order": 8,
     "action": {
       "type": "view",
       "path": "bingo/parent"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ],
-      "uci": {
-        "luci": {
-          "main": {
-            "mediaurlbase": "/luci-static/bingo"
-          }
-        }
-      }
-    }
-  },
-  "admin/bingo/relay": {
-    "title": "中继",
-    "order": 14,
-    "action": {
-      "type": "view",
-      "path": "bingo/relay"
     },
     "depends": {
       "acl": [
@@ -937,6 +897,26 @@
     "action": {
       "type": "view",
       "path": "bingo/apm"
+    },
+    "depends": {
+      "acl": [
+        "luci-theme-bingo"
+      ],
+      "uci": {
+        "luci": {
+          "main": {
+            "mediaurlbase": "/luci-static/bingo"
+          }
+        }
+      }
+    }
+  },
+  "admin/bingo/rf": {
+    "title": "射频设置",
+    "order": 7,
+    "action": {
+      "type": "view",
+      "path": "bingo/rf"
     },
     "depends": {
       "acl": [
