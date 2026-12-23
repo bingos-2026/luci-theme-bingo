@@ -1474,6 +1474,11 @@ table.apm-table th, table.apm-table td { white-space: nowrap; }
 .apm-wrap { overflow-x: auto; }
 .apm-sel-col { width: 36px; text-align: center; }
 .apm-table th, .apm-table td { padding: 10px 14px; }
+/* 58j：射频配置弹层分组 */
+.td-band { margin: 10px 0 16px; padding: 12px 16px; border: 1px solid var(--line, #e3e8f0); border-radius: 10px; }
+.td-band h3 { margin: 0 0 10px; font-size: 15px; }
+.td-band .td-item { display: flex; gap: 12px; align-items: center; margin: 6px 0; }
+.td-band .td-k { min-width: 90px; }
 /* 58b：AP 管理 SSID 分组标签（主人/访客/物联网） */
 .td-tag-main  { background: var(--tint, #eef3fb) !important; color: var(--ink, #1a2b4a) !important; }
 .td-tag-guest { background: #eef8ee !important; color: #2e7d32 !important; }

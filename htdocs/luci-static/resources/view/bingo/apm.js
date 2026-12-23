@@ -37,18 +37,21 @@ function fmtUp(s) {
 	const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
 	return (d ? d + T('天', 'd') + ' ' : '') + (h ? h + T('小时', 'h') + ' ' : '') + m + T('分钟', 'min');
 }
-/* adopt payload（与 T6 契约同构）：radio+wlan，agent 端 config cmd 通道 */
+/* 58j：协议+带宽 → mtwifi hwmode+htmode 组合（agent r9 起支持 hwmode 下发） */
 function buildPayload(b) {
-	return JSON.stringify({
-		radio: [
-			{ band: '2g', channel: b.chan2g || 'auto' },
-			{ band: '5g', channel: b.chan5g || 'auto' }
-		],
-		wlan: [
-			{ band: '2g', ssid: b.ssid2g || '', encryption: 'psk2', key: b.key2g || '' },
-			{ band: '5g', ssid: b.ssid5g || '', encryption: 'psk2', key: b.key5g || '' }
-		]
-	});
+	const ht = (base, bw) => base + bw;   // HE/HT/VHT + 20/40/80/160
+	const mk = (band, proto, bw, legacy) => {
+		const r = { band: band, channel: b['chan' + band] || 'auto', txpower: b['pwr' + band] || '100' };
+		if (legacy) return r;                       // 纯 legacy（11g/11a）：删 htmode，hwmode 保持基础
+		r.hwmode = band == '2g' ? '11g' : '11a';
+		r.htmode = ht(proto == '11ax' ? 'HE' : (proto == '11ac' ? 'VHT' : 'HT'), bw);
+		return r;
+	};
+	const p2 = b['proto2g'], p5 = b['proto5g'];
+	return JSON.stringify({ radio: [
+		mk('2g', p2, b['bw2g'] || '20', p2 == '11g'),
+		mk('5g', p5, b['bw5g'] || '80', p5 == '11a')
+	] });   // 58j：wlan 不传 → agent 纯射频调整，受管 SSID 保持不动
 }
 
 return view.extend({
@@ -143,7 +146,7 @@ return view.extend({
 		tr.appendChild(E('td', {}, a.online_ts ? new Date(a.online_ts * 1000).toLocaleString() : '--'));
 		tr.appendChild(E('td', {}, fmtUp(a.uptime)));
 		const ops = E('td', {});
-		const btn = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(self, 'openCfg', a.sn) }, T('配置 Wi-Fi', 'Configure Wi-Fi'));
+		const btn = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(self, 'openCfg', a.sn) }, T('配置', 'Configure'));
 		ops.appendChild(btn);
 		tr.appendChild(ops);
 		this._rows[a.sn] = { tr: tr, data: a };
@@ -157,30 +160,39 @@ return view.extend({
 	/* 58d：doCheck/doSelfheal 已删——漂移检查与自愈由 wacd 周期自动化（tick 每 300s 扫描、600s 防抖），
 	 * 用户不参与；台账 drift 列保留展示（信息可见） */
 
-	/* 单 AP Wi-Fi 配置弹层：表单 → adopt {sn, payload} */
+	/* 单 AP 配置弹层（58j 定案：仅射频高级配置——协议/带宽/信道/功率，SSID 由 Wi-Fi 配置页管） */
 	openCfg(sn, ev) {
 		const row = this._rows[sn];
 		if (row && !row.data.online)
 			ui.addNotification(null, E('p', {}, T('该 AP 当前离线，配置将在其上线后由补推/自愈链路送达。', 'AP offline; config will arrive via queue/self-heal.')), 'warning');
 
+		const mkSel = (opts, def) => E('select', { 'class': 'cbi-input-select' },
+			opts.map(c => E('option', { value: c, selected: c == def ? 'selected' : null }, c)));
 		const f = {
-			ssid2g: E('input', { 'class': 'cbi-input-text', value: '', placeholder: T('2.4G 名称', '2.4G SSID') }),
-			key2g:  E('input', { 'class': 'cbi-input-text', type: 'password', placeholder: T('2.4G 密码', '2.4G key') }),
-			chan2g: E('select', { 'class': 'cbi-input-select' },
-				['auto','1','6','11'].map(c => E('option', { value: c, selected: c == 'auto' ? 'selected' : null }, c))),
-			ssid5g: E('input', { 'class': 'cbi-input-text', placeholder: T('5G 名称', '5G SSID') }),
-			key5g:  E('input', { 'class': 'cbi-input-text', type: 'password', placeholder: T('5G 密码', '5G key') }),
-			chan5g: E('select', { 'class': 'cbi-input-select' },
-				['auto','36','40','44','48','149','153','157','161'].map(c => E('option', { value: c, selected: c == 'auto' ? 'selected' : null }, c)))
+			proto2g: mkSel(['11ax', '11n', '11g'], '11ax'),
+			bw2g:    mkSel(['20', '40'], '40'),
+			chan2g:  mkSel(['auto', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13'], 'auto'),
+			pwr2g:   E('input', { 'class': 'cbi-input-text', type: 'number', min: '1', max: '100', value: '100', placeholder: '1-100' }),
+			proto5g: mkSel(['11ax', '11ac', '11n', '11a'], '11ax'),
+			bw5g:    mkSel(['20', '40', '80', '160'], '80'),
+			chan5g:  mkSel(['auto', '36', '40', '44', '48', '52', '56', '60', '64', '100', '104', '108', '112', '116', '120', '124', '128', '132', '136', '140', '149', '153', '157', '161', '165'], 'auto'),
+			pwr5g:   E('input', { 'class': 'cbi-input-text', type: 'number', min: '1', max: '100', value: '100', placeholder: '1-100' })
 		};
 		const grid = (label, ...els) => E('div', { 'class': 'td-item' }, [ E('span', { 'class': 'td-k' }, label), ...els ]);
+		const bandBlock = (title, proto, bw, chan, pwr, bws) => E('div', { 'class': 'td-band' }, [
+			E('h3', {}, title),
+			grid(T('协议', 'Protocol'), proto),
+			grid(T('带宽 (MHz)', 'Bandwidth'), bw),
+			grid(T('信道', 'Channel'), chan),
+			grid(T('功率 (%)', 'TX power'), pwr)
+		]);
 		const body = E('div', {}, [
-			grid(T('2.4G SSID'), f.ssid2g), grid(T('2.4G 密码'), f.key2g), grid(T('2.4G 信道'), f.chan2g),
-			grid(T('5G SSID'), f.ssid5g), grid(T('5G 密码'), f.key5g), grid(T('5G 信道'), f.chan5g),
-			E('p', { 'class': 'td-dim' }, T('下发后 AP 约 15–90s 收敛（mtwifi 重载+校验），以台账指纹与空口为准。', 'Converges in 15–90s after dispatch.'))
+			bandBlock(T('2.4G 射频', '2.4G radio'), f.proto2g, f.bw2g, f.chan2g, f.pwr2g),
+			bandBlock(T('5G 射频', '5G radio'), f.proto5g, f.bw5g, f.chan5g, f.pwr5g),
+			E('p', { 'class': 'td-dim' }, T('功率为最大发射功率的百分比（1-100）。下发后 AP 约 15–90s 收敛，SSID 与密码保持不变。', 'Power is % of max (1-100). Converges in 15-90s; SSID/key unchanged.'))
 		]);
 
-		ui.showModal(T('配置 Wi-Fi：', 'Configure Wi-Fi: ') + sn, [
+		ui.showModal(T('配置：', 'Configure: ') + sn, [
 			body,
 			E('div', { 'class': 'right' }, [
 				E('button', { 'class': 'btn', click: ui.hideModal }, T('取消', 'Cancel')),
@@ -190,16 +202,10 @@ return view.extend({
 	},
 
 	doAdopt(sn, f, ev) {
-		const b = { ssid2g: f.ssid2g.value, key2g: f.key2g.value, chan2g: f.chan2g.value,
-		            ssid5g: f.ssid5g.value, key5g: f.key5g.value, chan5g: f.chan5g.value };
-		if (!b.ssid2g && !b.ssid5g) {
-			ui.addNotification(null, E('p', {}, T('至少填写一个频段的 Wi-Fi 名称。', 'Fill at least one SSID.')), 'error');
-			return;
-		}
-		if ((b.ssid2g && b.key2g.length < 8) || (b.ssid5g && b.key5g.length < 8)) {
-			ui.addNotification(null, E('p', {}, T('WPA2 密码至少 8 位。', 'WPA2 key needs ≥8 chars.')), 'error');
-			return;
-		}
+		const b = { proto2g: f.proto2g.value, bw2g: f.bw2g.value, chan2g: f.chan2g.value, pwr2g: f.pwr2g.value,
+		            proto5g: f.proto5g.value, bw5g: f.bw5g.value, chan5g: f.chan5g.value, pwr5g: f.pwr5g.value };
+		const p = (v, def) => { const n = parseInt(v, 10); return (n >= 1 && n <= 100) ? n : def; };
+		b.pwr2g = p(b.pwr2g, 100); b.pwr5g = p(b.pwr5g, 100);
 		return callAdopt(sn, buildPayload(b)).then(function(res) {
 			ui.hideModal();
 			ui.addNotification(null, E('p', {},
