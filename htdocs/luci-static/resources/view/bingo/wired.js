@@ -26,8 +26,13 @@ const callIf = rpc.declare({ object: 'network.interface', method: 'dump', expect
 const callBuiltin = rpc.declare({ object: 'luci', method: 'getBuiltinEthernetPorts', expect: { '': {} } });
 const callDevStatus = rpc.declare({ object: 'network.device', method: 'status', params: ['name'], expect: { '': {} } });
 
-/* 端口名 → 展示名（AP：WAN 物理口=LAN 1，其余 LAN 自动 +1） */
-const portTitle = n => /^wan$/i.test(n) ? 'LAN 1' : /^lan(\d+)$/i.test(n) ? 'LAN ' + (+n.replace(/^lan/i, '') + 1) : n.toUpperCase();
+/* 端口名双轨（20261223 用户定案）：
+ * 物理标识（瓦片）：WAN / LAN 1..N，排序=物理面板序 LAN3-LAN2-LAN1-WAN（lan 编号降序，wan 在最后）；
+ * 逻辑标识（状态分组）：WAN 口并入 LAN——wan=LAN 1、lanN=LAN n+1，分组顺序 LAN4-LAN3-LAN2-LAN1 */
+const physTitle = n => /^wan$/i.test(n) ? 'WAN' : /^lan(\d+)$/i.test(n) ? 'LAN ' + n.replace(/^lan/i, '') : n.toUpperCase();
+const logiTitle = n => /^wan$/i.test(n) ? 'LAN 1' : /^lan(\d+)$/i.test(n) ? 'LAN ' + (+n.replace(/^lan/i, '') + 1) : n.toUpperCase();
+/* 面板序 = 逻辑序：lan 编号降序在前，wan 殿后（wan=0、lan3=-3…sort 升序即 lan3,lan2,lan1,wan） */
+const portOrder = n => /^wan$/i.test(n) ? 0 : -parseInt(String(n).replace(/^lan/i, ''), 10);
 /* 字节 GiB/MiB/KiB */
 const fmtBytes = n => {
 	n = +n || 0;
@@ -167,7 +172,7 @@ return view.extend({
 			'data-k': p.name, 'aria-expanded': 'true'
 		}, [
 			E('img', { src: `/luci-static/resources/icons/port_${p.carrier ? 'up' : 'down'}.svg`, alt: '' }),
-			E('span', { class: 'td-portname' }, [p.title]),
+			E('span', { class: 'td-portname' }, [physTitle(p.name)]),
 			E('span', { class: 'td-portspeed' + (p.carrier && p.speed ? ' ' + speedCls(p) : '') }, [p.carrier && p.speed ? fmtRate(p.speed) : ''])
 		]);
 		const fieldsOf = (i, p, opts) => {
@@ -204,7 +209,9 @@ return view.extend({
 			return g;
 		};
 
-		const allTiles = allLan;
+		/* 瓦片：物理标识+面板序（LAN3-LAN2-LAN1-WAN）；状态分组：逻辑标识降序（LAN4→LAN1） */
+		const allTiles = allLan.slice().sort((a, b) => portOrder(a.name) - portOrder(b.name));
+		const grpLan  = allLan.slice().sort((a, b) => portOrder(a.name) - portOrder(b.name));
 		const wrap = E('div', { class: 'td-net' }, []);
 		if (allTiles.length)
 			wrap.appendChild(E('div', { class: 'td-portstrip' }, allTiles.map(tileEl)));
@@ -223,11 +230,11 @@ return view.extend({
 		const lanDns1 = (lanIf && lanIf.dns && lanIf.dns[0]) || '';
 		const lanDns2 = (lanIf && lanIf.dns && lanIf.dns[1]) || '';
 		let lanGrps;
-		if (allLan.length && lanIf) {
-			lanGrps = allLan.map(p => {
+		if (grpLan.length && lanIf) {
+			lanGrps = grpLan.map(p => {
 				const connected = !!p.carrier;
 				const grp = group(
-					`${T('局域网', 'LAN')} · ${p.title || portTitle(p.name)}`,
+					`${T('局域网', 'LAN')} · ${logiTitle(p.name)}`,
 					fieldsOf(lanIf, connected ? p : null, { pre: p.name, gw: lanIf.addr, dns1: lanDns1, dns2: lanDns2, conn: connected ? '' : T('未连接', 'Not connected'), unplugged: !connected }),
 					connected
 				);
