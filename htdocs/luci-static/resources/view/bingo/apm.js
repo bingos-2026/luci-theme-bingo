@@ -63,16 +63,11 @@ return view.extend({
 		this._rows = {};
 		const st = data.st || {}, list = (data.ap && data.ap.aps) || [];
 
-		/* —— 顶部状态卡 —— */
-		const badge = E('span', { 'class': 'td-badge ' + (st.mqtt == 'online' ? 'td-ok' : 'td-warn') },
-			st.mqtt == 'online' ? T('已连接', 'online') : T('离线', 'offline'));
+		/* —— 顶部状态卡（58e 定案：AC 是本机服务始终在线，不显示 AC 状态徽标，只留 AP 数量） —— */
 		const head = E('div', { 'class': 'card' }, [
 			E('h2', {}, T('AP 管理', 'AP Manager')),
 			E('p', { 'class': 'td-dim' }, T('集中管理所有被管 AP 的 Wi-Fi：配置由 AC 统一下发，漂移自动检查与自愈。', 'Central Wi-Fi management; drift check and self-heal are automatic.')),
 			E('div', { 'class': 'td-ovw apm-kv' },
-				E('div', { 'class': 'td-item' }, [
-					E('span', { 'class': 'td-k' }, T('AC 状态', 'AC status')), badge
-				]),
 				E('div', { 'class': 'td-item' }, [
 					E('span', { 'class': 'td-k' }, T('AP 数量', 'APs')), E('span', {}, String(st.aps || list.length || 0))
 				]))
@@ -100,7 +95,7 @@ return view.extend({
 			])),
 			tbody
 		]);
-		const tableCard = E('div', { 'class': 'card' }, [ E('h2', {}, T('AP 台账', 'AP inventory')), table ]);
+		const tableCard = E('div', { 'class': 'card' }, [ E('h2', {}, T('AP 列表', 'AP list')), table ]);
 
 		for (const a of list)
 			tbody.appendChild(this.row(a));
