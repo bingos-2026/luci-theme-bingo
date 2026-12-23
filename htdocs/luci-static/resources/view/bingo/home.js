@@ -177,13 +177,14 @@ return view.extend({
 		/* Cards below the top row, in reading order. Each goes into whichever column is shorter so far
 		 * (rough heights), so the two columns stay balanced whatever is hidden or missing. */
 		/* 卡片进入较矮的一列（粗略估高），两列保持均衡；具体等高由 CSS 的 flex 拉伸兜底 */
-		const H = { ports: 6, rate: 4 }, cols = [ [], [] ], h = [ 0, 0 ];
+		const H = { rate: 4, ports: 6 }, cols = [ [], [] ], h = [ 0, 0 ];
 		for (const [ k, html ] of [
+			/* 实时速率在前、网口在后（20261223 用户定案：两卡位置对调） */
+			[ 'rate', rateCard ],
 			[ 'ports', card('ports', 'k-ports', `
 					<div class="td-card-h"><h3>${esc(T('网口', 'Ports'))}</h3><span class="td-muted" id="td-ports-n"></span></div>
 					<dl class="td-ports" id="td-ports"></dl>`) ],
 			/* 20261223 裁剪定案：总览去掉在线设备/Wi-Fi 密码/应用/常用操作卡片（paint 函数有 box guard，调用保留无害） */
-			[ 'rate', rateCard ]
 		]) if (html) { const c = h[1] < h[0] ? 1 : 0; cols[c].push(html); h[c] += H[k]; }
 
 		const root = td.html(`<div class="td-home">
@@ -449,7 +450,8 @@ return view.extend({
 			this.set('td-ports-n', T(`${list.filter(p => p.up).length} / ${list.length} 已接网线`, `${list.filter(p => p.up).length} of ${list.length} in use`));
 			this.put(box, list.map(p => {
 				const m = /^lan(\d+)$/.exec(p.name);
-				const name = p.line || (m ? 'LAN ' + m[1] : lan.length > 1 ? 'LAN ' + ++k : 'LAN');
+				/* 物理标识直显：wan 固定 WAN（side 模式 wan 已入桥、line 标签缺失，不能再掉进 LAN 编号循环） */
+				const name = /^wan$/i.test(p.name) ? 'WAN' : (m ? 'LAN ' + m[1] : (p.line || 'LAN'));
 				const speed = !p.up ? T('未接网线', 'Unplugged') : p.speed > 0 ? (p.speed >= 1000 ? p.speed / 1000 + ' Gbps' : p.speed + ' Mbps') : T('已连接', 'Connected');
 				return `<div class="td-port${p.up ? ' up' : ' off'}"><i class="td-led"></i><div><dt>${esc(name)}</dt><dd>${esc(speed)}</dd></div></div>`;
 			}).join(''));
