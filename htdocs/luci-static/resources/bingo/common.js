@@ -996,7 +996,8 @@ function ports(up) {
 	const base = n => String(n || '').split('.')[0];
 	const line = new Map();
 	const tag = (n, name) => (n = base(n)) && !line.has(n) && line.set(n, name);
-	if (up && up.mode != 'side') { tag(up.port, 'WAN'); tag(up.device, 'WAN'); }
+	/* AP 模式（mode=side）同样标注 WAN 物理口（20261223 用户定案：总览网口卡按 WAN~LAN1~LAN4 物理标识排序） */
+	if (up) { tag(up.port, 'WAN'); tag(up.device, 'WAN'); }
 	((up && up.more) || []).forEach(u => { tag(u.port, u.name); tag(u.device, u.name); });
 	const order = [ ...line.keys() ], rank = n => { const k = order.indexOf(n); return k < 0 ? order.length : k };
 	return L.resolveDefault(callDevices(), {}).then(devs => {

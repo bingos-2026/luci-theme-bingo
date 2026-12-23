@@ -159,7 +159,7 @@ return view.extend({
 
 		/* 路由器状态卡移入顶部行（与网络连接并排）：三个环形图 + 特性标签，存储空间并入本卡（分隔小标题之后） */
 		const sysCard = card('sys', 'k-sys', `
-					<div class="td-card-h"><h3>${esc(T('路由器状态', 'Router status'))}</h3></div>
+					<div class="td-card-h"><h3>${esc(T('设备状态', 'Device status'))}</h3></div>
 					<div class="td-rings">
 						${this.ring('cpu', T('处理器', 'CPU'))}
 						${this.ring('mem', T('内存', 'Memory'))}
@@ -177,30 +177,13 @@ return view.extend({
 		/* Cards below the top row, in reading order. Each goes into whichever column is shorter so far
 		 * (rough heights), so the two columns stay balanced whatever is hidden or missing. */
 		/* 卡片进入较矮的一列（粗略估高），两列保持均衡；具体等高由 CSS 的 flex 拉伸兜底 */
-		const H = { ports: 6, wifi: 6, apps: 3, dev: 2, rate: 4, actions: 3 }, cols = [ [], [] ], h = [ 0, 0 ];
+		const H = { ports: 6, rate: 4 }, cols = [ [], [] ], h = [ 0, 0 ];
 		for (const [ k, html ] of [
 			[ 'ports', card('ports', 'k-ports', `
 					<div class="td-card-h"><h3>${esc(T('网口', 'Ports'))}</h3><span class="td-muted" id="td-ports-n"></span></div>
 					<dl class="td-ports" id="td-ports"></dl>`) ],
-			[ 'dev', card('dev', 'k-dev', `
-					<div class="td-card-h"><h3>${esc(T('在线设备', 'Online devices'))}</h3><a href="${L.url('admin/clients')}">${esc(T('全部', 'All'))}${icon('chev')}</a></div>
-					<div id="td-devs"><div class="td-empty-row">${esc(T('正在读取…', 'Loading…'))}</div></div>`) ],
-			[ 'wifi', this.s.hasWifi ? card('wifi', 'k-wifi', `
-					<div class="td-card-h"><h3>${esc(T('Wi‑Fi 密码', 'Wi-Fi password'))}</h3><a href="${L.url('admin/bingo/wifi')}#wifi-setting">${esc(T('设置', 'Settings'))}${icon('chev')}</a></div>
-					<div id="td-wifi"></div>`) : '' ],
-			[ 'apps', apps.length ? card('apps', 'k-apps', `
-					<div class="td-card-h"><h3>${esc(T('应用', 'Apps'))}</h3><a href="${L.url('admin/apps')}">${esc(T('全部', 'All'))}${icon('chev')}</a></div>
-					<div id="td-apps"><div class="td-empty-row">${esc(T('正在读取…', 'Loading…'))}</div></div>`) : '' ],
-			/* 实时速率卡移入两列流，放在在线设备之后（图表随卡片宽度自适应拉伸） */
-			[ 'rate', rateCard ],
-			[ 'actions', card('actions', 'k-actions', `
-					<div class="td-card-h"><h3>${esc(T('常用操作', 'Quick actions'))}</h3></div>
-					<div class="td-acts">
-						${this.act('admin/system/flash', 'backup', T('备份配置', 'Back up'))}
-						${software ? this.act('admin/' + software, 'box', T('软件包', 'Software')) : ''}
-						${this.act('admin/network/diagnostics', 'pulse', T('网络诊断', 'Diagnostics'))}
-						${this.act('admin/status/logs', 'doc', T('查看日志', 'Logs'))}
-					</div>`) ]
+			/* 20261223 裁剪定案：总览去掉在线设备/Wi-Fi 密码/应用/常用操作卡片（paint 函数有 box guard，调用保留无害） */
+			[ 'rate', rateCard ]
 		]) if (html) { const c = h[1] < h[0] ? 1 : 0; cols[c].push(html); h[c] += H[k]; }
 
 		const root = td.html(`<div class="td-home">
@@ -210,7 +193,7 @@ return view.extend({
 					<h1 class="td-serif" id="td-greet">${esc(T('你好', 'Hello'))}</h1>
 					<p class="td-sub" id="td-summary">&nbsp;</p>
 				</div>
-				<a class="btn" href="${L.url('admin/system/reboot')}">${icon('refresh')}${esc(T('重启路由器', 'Reboot'))}</a>
+				<a class="btn" href="${L.url('admin/system/reboot')}">${icon('refresh')}${esc(T('重启', 'Reboot'))}</a>
 			</div>
 
 			<div class="td-grid"><div class="td-pair">
