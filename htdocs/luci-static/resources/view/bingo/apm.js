@@ -63,7 +63,8 @@ return view.extend({
 		this._rows = {};
 		const st = data.st || {}, list = (data.ap && data.ap.aps) || [];
 
-		/* —— 顶部状态卡（58e 定案：AC 是本机服务始终在线，不显示 AC 状态徽标，只留 AP 数量） —— */
+		/* —— 顶部状态卡（58e 定案：AC 本机服务始终在线不显示徽标；58f：AP 状态表格并入本卡，
+		 *     去掉独立「AP 列表」卡） —— */
 		const head = E('div', { 'class': 'card' }, [
 			E('h2', {}, T('AP 管理', 'AP Manager')),
 			E('p', { 'class': 'td-dim' }, T('集中管理所有被管 AP 的 Wi-Fi：配置由 AC 统一下发，漂移自动检查与自愈。', 'Central Wi-Fi management; drift check and self-heal are automatic.')),
@@ -95,7 +96,8 @@ return view.extend({
 			])),
 			tbody
 		]);
-		const tableCard = E('div', { 'class': 'card' }, [ E('h2', {}, T('AP 列表', 'AP list')), table ]);
+		// 58f：表格并入 AP 管理主卡（去掉独立「AP 列表」卡）
+		head.appendChild(table);
 
 		for (const a of list)
 			tbody.appendChild(this.row(a));
@@ -107,7 +109,7 @@ return view.extend({
 		/* —— 配置弹层挂载点 —— */
 		const modalHost = E('div', { id: 'apm-modal-host' });
 
-		return E('div', { 'class': 'bingo-page' }, [ head, toolbar, tableCard, modalHost ]);
+		return E('div', { 'class': 'bingo-page' }, [ head, toolbar, modalHost ]);
 	},
 
 	row(a) {
