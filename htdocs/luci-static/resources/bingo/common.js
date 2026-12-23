@@ -18,7 +18,7 @@ const BUILD = 'Bingo_V0';
 /* 主题版本号 <产品线>-V<pkgver>-r<release>，产品线前缀随分支：Bingo_WR / Bingo_WAC / Bingo_WAP。
  * 随 PKG_RELEASE bump 同步改（luci.mk 空 Build/Compile 会覆盖 Makefile 注入，故源文件直写，
  * r100 用户定案 -V1.0.21-rXX 格式总览展示，分支前缀沿用该格式） */
-const THEME_VER = 'Bingo_WAC-V1.0.21-r156';
+const THEME_VER = 'Bingo_WAC-V1.0.21-r157';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
@@ -128,7 +128,7 @@ const GROUPS = [
 	  pages: [ 'admin/bingo/mode', 'admin/bingo/internet', 'admin/bingo/lan', 'admin/bingo/ipv6', 'admin/bingo/iptv', 'admin/bingo/vpn' ],
 	  more: [ 'admin/network/switch', 'admin/bingo/route', 'admin/network/dns', 'admin/bingo/diagnostics' ],
 	  prefix: [ 'admin/network' ] },
-	{ id: 'wifi', icon: 'wifi', label: 'Wi‑Fi', pages: [ 'admin/bingo/wifi', 'admin/bingo/relay', 'admin/bingo/iot', 'admin/bingo/guest', 'admin/bingo/wps', 'admin/bingo/parent' ],
+	{ id: 'wifi', icon: 'wifi', label: 'Wi‑Fi', pages: [ 'admin/bingo/apm', 'admin/bingo/wifi', 'admin/bingo/relay', 'admin/bingo/iot', 'admin/bingo/guest', 'admin/bingo/wps', 'admin/bingo/parent' ],
 	  more: [ 'admin/bingo/acl', 'admin/bingo/spectrum' ] },
 	{ id: 'advanced', icon: 'sliders', label: T('高级', 'Advanced'), pages: [ 'admin/bingo/advpf', 'admin/bingo/advdmz', 'admin/bingo/advupnp', 'admin/bingo/advddns', 'admin/bingo/advqos', 'admin/bingo/accel', 'admin/system/leds' ] },
 	{ id: 'security', icon: 'shield', label: T('安全', 'Security'),

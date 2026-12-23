@@ -930,5 +930,23 @@
         }
       }
     }
+  },
+  "admin/bingo/apm": {
+    "title": "AP 管理",
+    "order": 3,
+    "action": {
+      "type": "view",
+      "path": "bingo/apm"
+    },
+    "depends": {
+      "acl": [
+        "luci-theme-bingo"
+      ],
+      "uci": {
+        "luci": {
+          "mediaurlbase": "/luci-static/bingo"
+        }
+      }
+    }
   }
 }
