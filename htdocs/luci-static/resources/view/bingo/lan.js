@@ -3,6 +3,7 @@
 'require ui';
 'require uci';
 'require rpc';
+'require fs';
 'require bingo.common as td';
 
 /* 网络：AP 管理地址配置页 —— 网络 → 网络（WAP 线 20261223 定案：参考 WAC 互联网页结构改造）。
@@ -50,10 +51,22 @@ return view.extend({
 		const mqttOk = (ag.mqtt == 'online');
 		const pill = E('span', { 'class': 'td-pill' + (mqttOk ? ' ok' : ' off') }, [mqttOk ? T('已连接', 'Connected') : T('未连接', 'Disconnected')]);
 		const agRow = (t, v) => E('div', { 'class': 'net-f' }, [E('label', {}, [t]), E('span', { 'class': 'td-v6-val' }, [v || '—'])]);
+		/* AC 地址（20261223 用户定案）：已连接=只读；未连接=可编辑输入框，保存后写 wac-agent.main.broker_host 并重启 agent */
+		let acAddr;
+		if (mqttOk) {
+			acAddr = agRow(T('AC 地址', 'AC address'), ag.broker);
+		} else {
+			acAddr = E('div', { 'class': 'net-f' }, [
+				E('label', { 'for': 'net-ac-addr' }, [T('AC 地址', 'AC address')]),
+				E('input', { id: 'net-ac-addr', 'class': 'net-i', type: 'text',
+					value: ag.broker || uci.get('wac-agent', 'main', 'broker_host') || '',
+					placeholder: T('如 192.168.1.1', 'e.g. 192.168.1.1') })
+			]);
+		}
 		const cardWac = E('section', { 'class': 'td-card td-sect' }, [
 			E('div', { 'class': 'td-head' }, [E('h2', {}, [T('与 WAC 连接', 'WAC connection')])]),
 			agRow(T('连接状态', 'Status'), pill),
-			agRow(T('AC 地址', 'AC address'), ag.broker),
+			acAddr,
 			agRow(T('设备序列号', 'Device SN'), ag.sn || (L.env && L.env.hostname))
 		]);
 
@@ -100,7 +113,10 @@ return view.extend({
 			E('option', { value: 'auto' }, [T('自动获取', 'Automatic')]),
 			E('option', { value: 'static' }, [T('手动指定（Static）', 'Manual (Static)')])
 		]);
-		proto6.value = (lan.ipv6 == '0') ? 'off' : (oldProto == 'static' && lan.ip6addr) ? 'static' : 'auto';
+		proto6.value = (lan.ipv6 == '0') ? 'off'
+			: (oldProto == 'static' && lan.ip6addr) ? 'static'
+			: (lan.ipv6 == '1' || lan.ip6assign) ? 'auto'
+			: 'off'; /* 未明确配置一律默认关闭（20261223 用户定案） */
 
 		/* ---- 高级项（IPv4 卡片尾部）：VLAN / MTU / MAC 克隆（语义与 WAC 互联网页一致，落 lan 接口） ---- */
 		const vlanSec = uci.sections('network', 'device').find(s => /^lan\.\d+$/.test(s.name || '')) || null;
@@ -270,10 +286,21 @@ return view.extend({
 			else lanSet.macaddr = macV;
 		} else lanDel.push('macaddr');
 
-		return uci.load(['network']).then(() => {
+		return uci.load(['network', 'wac-agent']).then(() => {
 			for (const k in lanSet) uci.set('network', 'lan', k, lanSet[k]);
 			for (const o of lanDel) uci.unset('network', 'lan', o);
 			for (const d of devDel) uci.remove('network', d);
+			/* AC 地址（仅未连接时可编辑）：填写则写 wac-agent.main.broker_host（随主链 save 落盘，apply 后重启 agent） */
+			const acIn = document.getElementById('net-ac-addr');
+			const acV = acIn ? acIn.value.trim() : '';
+			let acRestart = false;
+			if (acIn && acV) {
+				if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(acV)) { td.toast(T('AC 地址须为 IPv4 地址', 'AC address must be an IPv4 address')); return; }
+				if (acV != uci.get('wac-agent', 'main', 'broker_host')) {
+					uci.set('wac-agent', 'main', 'broker_host', acV);
+					acRestart = true;
+				}
+			}
 			if (lanNewDev) {
 				const ns = uci.add('network', 'device');
 				uci.set('network', ns, 'name', lanNewDev.name);
@@ -283,6 +310,8 @@ return view.extend({
 			}
 
 			return uci.save().then(() => uci.apply(120, false)).then(() => {
+				/* AC 地址变更：网络应用完成后重启 agent 重新连 AC */
+				if (acRestart) fs.exec('/etc/init.d/wac-agent', ['restart']);
 				const box = document.getElementById('net-result');
 				box.innerHTML = '<div class="alert-message info"><h4>' +
 					esc(T('已保存，正在应用…若修改了 IP 地址，请用新地址重新访问本页。', 'Saved, applying… If the address changed, reopen this page with the new address.')) + '</h4></div>';
