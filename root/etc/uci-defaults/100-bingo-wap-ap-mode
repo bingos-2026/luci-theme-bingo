@@ -24,4 +24,6 @@ uci -q set wacd.main.enabled="0"
 /etc/init.d/wacd disable
 # 20261223 裁剪定案：AP 只有 LAN——SSH 监听恒为 LAN（对应管理安全页改造）
 uci -q set dropbear.main.Interface="lan"
+# IPv6 默认关闭（网络页 IPv6 卡片默认值，用户可在页面开启）
+uci -q set network.lan.ipv6="0"
 exit 0

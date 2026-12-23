@@ -183,7 +183,7 @@
     }
   },
   "admin/bingo/lan": {
-    "title": "LAN",
+    "title": "网络",
     "order": 4,
     "action": {
       "type": "view",
@@ -200,7 +200,8 @@
           }
         }
       }
-    }
+    },
+    "title_en": null
   },
   "admin/bingo": {
     "title": "Bingo",
