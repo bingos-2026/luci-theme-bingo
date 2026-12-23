@@ -31,7 +31,14 @@ start() {
 	# VPN 断联自动重拨 watchdog：每分钟检测（脚本内自判开关，幂等写入 crontab）
 	chmod 755 /usr/libexec/bingo-vpn-keepalive.sh 2>/dev/null
 	touch /etc/crontabs/root
-	grep -q bingo-vpn-keepalive /etc/crontabs/root || echo "* * * * * /usr/libexec/bingo-vpn-keepalive.sh" >> /etc/crontabs/root
+	# 20261223 用户定案：VPN 未开启(auto_reconnect≠1)时保活脚本不运行——双向幂等：
+	# 满足条件注册、不满足删行；vpn.js 保存后 restart 本 init 即同步 crontab。
+	# WAP 线 VPN 已裁剪（段不存在）天然走删行分支。脚本头 auto_reconnect 守门兜底保留。
+	if [ "$(uci -q get network.vpn.auto_reconnect)" = "1" ]; then
+		grep -q bingo-vpn-keepalive /etc/crontabs/root || echo "* * * * * /usr/libexec/bingo-vpn-keepalive.sh" >> /etc/crontabs/root
+	else
+		sed -i '/bingo-vpn-keepalive/d' /etc/crontabs/root 2>/dev/null
+	fi
 	/etc/init.d/cron restart 2>/dev/null
 }
 

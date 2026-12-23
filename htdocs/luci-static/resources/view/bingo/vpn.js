@@ -419,6 +419,8 @@ return view.extend({
 			}
 
 			return uci.save().then(() => uci.apply(120, false)).then(() => {
+				/* VPN 保活 crontab 同步（20261223 用户定案）：init 双向幂等——auto_reconnect=1 注册、否则删行 */
+				fs.exec('/etc/init.d/bingo-acc', ['restart']).catch(() => {});
 				const box = document.getElementById('vpn-result');
 				box.innerHTML = '<div class="alert-message info"><h4>' +
 					esc(T('已保存，正在应用并等待 VPN 连接…', 'Saved, applying and waiting for the VPN…')) + '</h4></div>';
