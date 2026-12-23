@@ -944,7 +944,9 @@
       ],
       "uci": {
         "luci": {
-          "mediaurlbase": "/luci-static/bingo"
+          "main": {
+            "mediaurlbase": "/luci-static/bingo"
+          }
         }
       }
     }
