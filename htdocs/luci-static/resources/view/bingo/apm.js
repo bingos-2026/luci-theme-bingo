@@ -68,10 +68,12 @@ return view.extend({
 			st.mqtt == 'online' ? T('已连接', 'online') : T('离线', 'offline'));
 		const head = E('div', { 'class': 'card' }, [
 			E('h2', {}, T('AP 管理', 'AP Manager')),
-			E('p', { 'class': 'td-dim' }, T('集中管理所有被管 AP 的 Wi-Fi：下发配置、检查漂移、一键自愈。', 'Centrally manage Wi-Fi of all managed APs.')),
-			E('div', { 'class': 'td-ovw' },
+			E('p', { 'class': 'td-dim' }, T('集中管理所有被管 AP 的 Wi-Fi：配置由 AC 统一下发，漂移自动检查与自愈。', 'Central Wi-Fi management; drift check and self-heal are automatic.')),
+			E('div', { 'class': 'td-ovw apm-kv' },
 				E('div', { 'class': 'td-item' }, [
-					E('span', { 'class': 'td-k' }, T('AC 状态', 'AC status')), badge,
+					E('span', { 'class': 'td-k' }, T('AC 状态', 'AC status')), badge
+				]),
+				E('div', { 'class': 'td-item' }, [
 					E('span', { 'class': 'td-k' }, T('AP 数量', 'APs')), E('span', {}, String(st.aps || list.length || 0))
 				]))
 		]);
@@ -83,7 +85,7 @@ return view.extend({
 
 		/* —— AP 台账表（58b 定稿列：名称/SSID/用户数/IP/MAC/状态/型号/上线时间/运行时间/操作） —— */
 		const tbody = E('tbody', { id: 'apm-tbody' });
-		const table = E('table', { 'class': 'table' }, [
+		const table = E('table', { 'class': 'table apm-table' }, [
 			E('thead', {}, E('tr', {}, [
 				E('th', {}, T('名称', 'Name')),
 				E('th', {}, T('SSID', 'SSID')),
