@@ -84,7 +84,6 @@ return view.extend({
 		const table = E('table', { 'class': 'table apm-table' }, [
 			E('thead', {}, E('tr', {}, [
 				E('th', {}, T('名称', 'Name')),
-				E('th', {}, T('SSID', 'SSID')),
 				E('th', {}, T('用户数', 'Users')),
 				E('th', {}, T('IP', 'IP')),
 				E('th', {}, T('MAC', 'MAC')),
@@ -117,24 +116,7 @@ return view.extend({
 		const tr = E('tr', { 'data-sn': a.sn });
 		/* 名称（SN 作 title 提示完整序列号） */
 		tr.appendChild(E('td', { title: a.sn || '' }, a.name || a.sn || '--'));
-		/* SSID：主人网络/访客网络/物联网 分组小标签 */
-		const sCell = E('td', {});
-		const grpDef = [
-			['main', T('主人', 'Main'), 'td-tag-main'],
-			['guest', T('访客', 'Guest'), 'td-tag-guest'],
-			['iot', T('物联网', 'IoT'), 'td-tag-iot']
-		];
-		if (a.ssid && typeof a.ssid === 'object') {
-			for (const [g, label, cls] of grpDef) {
-				for (const s of (a.ssid[g] || [])) {
-					sCell.appendChild(E('span', { 'class': 'td-tag ' + cls }, label + ':' + s));
-					sCell.appendChild(document.createTextNode(' '));
-				}
-			}
-		}
-		if (!sCell.childNodes.length) sCell.textContent = '--';
-		tr.appendChild(sCell);
-		/* 用户数（在线客户端总数） */
+		/* 58g：SSID 列已去掉——SSID 详情在「配置 Wi-Fi」弹层与 Wi-Fi 配置页体现 */
 		tr.appendChild(E('td', {}, a.clients != null ? String(a.clients) : '--'));
 		tr.appendChild(E('td', { 'class': 'td-mono' }, a.ip || '--'));
 		tr.appendChild(E('td', { 'class': 'td-mono td-dim' }, a.mac || '--'));
