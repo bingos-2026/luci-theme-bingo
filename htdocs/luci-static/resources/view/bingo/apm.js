@@ -188,7 +188,9 @@ return view.extend({
 			grid(T('信道', 'Channel'), chan),
 			grid(T('功率 (%)', 'TX power'), pwr)
 		]);
-		const body = E('div', {}, [
+		const body = E('div', {}, []);
+		/* 58q2：弹层「射频 / 网络」标签页切换 */
+		const paneRF = E('div', {}, [
 			bandBlock(T('2.4G 射频', '2.4G radio'), f.proto2g, f.bw2g, f.chan2g, f.pwr2g),
 			bandBlock(T('5G 射频', '5G radio'), f.proto5g, f.bw5g, f.chan5g, f.pwr5g),
 			E('p', { 'class': 'td-dim' }, T('功率为最大发射功率的百分比（1-100）。下发后 AP 约 15–90s 收敛，SSID 与密码保持不变。', 'Power is % of max (1-100). Converges in 15-90s; SSID/key unchanged.'))
@@ -222,7 +224,23 @@ return view.extend({
 			const dhcp = f.netMode.value == T('自动获取', 'DHCP');
 			netFields.forEach(el => { if (dhcp) { el.setAttribute('readonly', 'readonly'); } else { el.removeAttribute('readonly'); } });
 		});
-		body.appendChild(netBlock);
+		const paneNet = E('div', {}, [netBlock]);
+		/* tab 栏：射频 | 网络，切换 display */
+		const tabRF = E('button', { 'class': 'btn cbi-button-action important' }, T('射频', 'RF'));
+		const tabNet = E('button', { 'class': 'btn' }, T('网络', 'Network'));
+		const tabs = E('div', { 'class': 'right', style: 'margin-bottom:8px' }, [tabRF, tabNet]);
+		const showPane = (rf) => {
+			paneRF.style.display = rf ? '' : 'none';
+			paneNet.style.display = rf ? 'none' : '';
+			tabRF.className = rf ? 'btn cbi-button-action important' : 'btn';
+			tabNet.className = rf ? 'btn' : 'btn cbi-button-action important';
+		};
+		tabRF.addEventListener('click', () => showPane(true));
+		tabNet.addEventListener('click', () => showPane(false));
+		body.appendChild(tabs);
+		body.appendChild(paneRF);
+		body.appendChild(paneNet);
+		showPane(true);
 
 		ui.showModal(T('AP 射频配置', 'AP RF Config'), [
 			body,
