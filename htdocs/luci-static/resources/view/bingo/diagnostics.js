@@ -32,6 +32,8 @@ const callRead = rpc.declare({
 
 return view.extend({
 	render() {
+		/* 58r：被管态全站配置锁 */
+		td.managedLock();
 		const host = E('input', { id: 'diag-host', 'class': 'net-i', type: 'text',
 			placeholder: T('如 192.168.1.1 或 www.baidu.com', 'e.g. 192.168.1.1 or www.baidu.com') });
 		/* 默认目标随界面语言：中文=baidu（国内可达），非中文=google（国际可达） */
