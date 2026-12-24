@@ -108,7 +108,9 @@ return view.extend({
 		const tableWrap = E('div', { 'class': 'apm-wrap' }, [ table ]);
 		head.appendChild(tableWrap);
 
-		for (const a of list)
+		// 58o：本机条目恒置顶（ubus aps 顺序不保证，WAC 自身永远第一行）
+		const ordered = [...list].sort((a, b) => (b.self ? 1 : 0) - (a.self ? 1 : 0));
+		for (const a of ordered)
 			tbody.appendChild(this.row(a));
 
 		if (!list.length)
