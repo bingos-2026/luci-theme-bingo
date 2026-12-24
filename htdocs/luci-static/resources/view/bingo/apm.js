@@ -168,17 +168,33 @@ return view.extend({
 		if (row && !row.data.online)
 			ui.addNotification(null, E('p', {}, T('该 AP 当前离线，配置将在其上线后由补推/自愈链路送达。', 'AP offline; config will arrive via queue/self-heal.')), 'warning');
 
+		const data = (row && row.data) || {};
+		const lan = data.lan || {};
+		/* 58q4：射频预填——AP 上报现态（htmode 反解 proto/bw） */
+		const rf = {};
+		for (const r of (data.rf || [])) rf[r.band] = r;
+		const unHt = (ht, band) => {
+			const up = String(ht || '').toUpperCase();
+			let proto = 'HE', bw = '80';
+			if (up.indexOf('HE') == 0) { proto = 'HE'; bw = up.slice(2); }
+			else if (up.indexOf('VHT') == 0) { proto = 'VHT'; bw = up.slice(3); }
+			else if (up.indexOf('HT') == 0) { proto = 'HT'; bw = up.slice(2); }
+			else { proto = 'NOHT'; bw = '20'; }
+			return { proto: proto == 'HE' ? '11ax' : proto == 'VHT' ? '11ac' : proto == 'HT' ? '11n' : (band == '2g' ? '11g' : '11a'), bw: bw };
+		};
+		const r2g = rf['2g'] || {}, r5g = rf['5g'] || {};
+		const u2g = unHt(r2g.htmode, '2g'), u5g = unHt(r5g.htmode, '5g');
 		const mkSel = (opts, def) => E('select', { 'class': 'cbi-input-select' },
 			opts.map(c => E('option', { value: c, selected: c == def ? 'selected' : null }, c)));
 		const f = {
-			proto2g: mkSel(['11ax', '11n', '11g'], '11ax'),
-			bw2g:    mkSel(['20', '40'], '40'),
-			chan2g:  mkSel(['auto', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13'], 'auto'),
-			pwr2g:   E('input', { 'class': 'cbi-input-text', type: 'number', min: '1', max: '100', value: '100', placeholder: '1-100' }),
-			proto5g: mkSel(['11ax', '11ac', '11n', '11a'], '11ax'),
-			bw5g:    mkSel(['20', '40', '80', '160'], '80'),
-			chan5g:  mkSel(['auto', '36', '40', '44', '48', '52', '56', '60', '64', '100', '104', '108', '112', '116', '120', '124', '128', '132', '136', '140', '149', '153', '157', '161', '165'], 'auto'),
-			pwr5g:   E('input', { 'class': 'cbi-input-text', type: 'number', min: '1', max: '100', value: '100', placeholder: '1-100' })
+			proto2g: mkSel(['11ax', '11n', '11g'], u2g.proto),
+			bw2g:    mkSel(['20', '40'], u2g.bw),
+			chan2g:  mkSel(['auto', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13'], r2g.channel || 'auto'),
+			pwr2g:   E('input', { 'class': 'cbi-input-text', type: 'number', min: '1', max: '100', value: r2g.txpower || '100', placeholder: '1-100' }),
+			proto5g: mkSel(['11ax', '11ac', '11n', '11a'], u5g.proto),
+			bw5g:    mkSel(['20', '40', '80', '160'], u5g.bw),
+			chan5g:  mkSel(['auto', '36', '40', '44', '48', '52', '56', '60', '64', '100', '104', '108', '112', '116', '120', '124', '128', '132', '136', '140', '149', '153', '157', '161', '165'], r5g.channel || 'auto'),
+			pwr5g:   E('input', { 'class': 'cbi-input-text', type: 'number', min: '1', max: '100', value: r5g.txpower || '100', placeholder: '1-100' })
 		};
 		const grid = (label, ...els) => E('div', { 'class': 'td-item' }, [ E('span', { 'class': 'td-k' }, label), ...els ]);
 		const bandBlock = (title, proto, bw, chan, pwr, bws) => E('div', { 'class': 'td-band' }, [
@@ -197,8 +213,6 @@ return view.extend({
 		]);
 
 		/* 58q：网络配置区——自动获取（只读显示当前 IP/掩码/网关/DNS）或手动指定 */
-		const data = (row && row.data) || {};
-		const lan = data.lan || {};
 		const isDhcp = (lan.proto != 'static');
 		const ro = (v) => { const e = E('input', { 'class': 'cbi-input-text', readonly: 'readonly', value: v || T('未获取', 'n/a') }); return e; };
 		const ed = (v, ph) => E('input', { 'class': 'cbi-input-text', value: v || '', placeholder: ph || '' });
@@ -240,7 +254,7 @@ return view.extend({
 		body.appendChild(tabs);
 		body.appendChild(paneRF);
 		body.appendChild(paneNet);
-		showPane(true);
+		showPane(false);  /* 58q4：默认显示网络页 */
 
 		ui.showModal(T('AP 配置', 'AP Config'), [
 			body,
