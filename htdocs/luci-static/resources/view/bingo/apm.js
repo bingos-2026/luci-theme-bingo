@@ -242,7 +242,7 @@ return view.extend({
 		body.appendChild(paneNet);
 		showPane(true);
 
-		ui.showModal(T('AP 射频配置', 'AP RF Config'), [
+		ui.showModal(T('AP 配置', 'AP Config'), [
 			body,
 			E('div', { 'class': 'right' }, [
 				E('button', { 'class': 'btn', click: ui.hideModal }, T('取消', 'Cancel')),
