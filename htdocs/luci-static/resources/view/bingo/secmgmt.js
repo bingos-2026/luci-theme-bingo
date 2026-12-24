@@ -226,6 +226,9 @@ return view.extend({
 			});
 		});
 
+		/* 58r：被管态全站配置锁 */
+		td.managedLock();
+
 		return E('div', { 'class': 'td-adv' }, [
 			E('div', { 'class': 'td-head' }, [
 				E('h1', {}, [T('管理安全', 'Admin security')]),

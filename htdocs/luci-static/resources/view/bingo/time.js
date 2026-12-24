@@ -32,6 +32,9 @@ const fmtTime = epoch => {
 
 return view.extend({
 	load() {
+		/* 58r：被管态全站配置锁 */
+		td.managedLock();
+
 		return Promise.all([
 			td.uciSection('system', '@system[0]'),
 			td.uciSection('system', 'ntp'),

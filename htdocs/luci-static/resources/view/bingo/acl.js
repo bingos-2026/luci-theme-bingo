@@ -165,6 +165,9 @@ return view.extend({
 		const applyBtn = E('button', { 'class': 'btn primary large', 'style': 'margin-top:14px' }, [T('保存并应用', 'Save and apply')]);
 		applyBtn.addEventListener('click', ui.createHandlerFn(this, 'apply'));
 
+		/* 58r：被管态全站配置锁 */
+		td.managedLock();
+
 		return E('div', { 'class': 'td-acl' }, [
 			E('div', { 'class': 'td-head' }, [
 				E('h1', {}, [T('无线黑白名单', 'MAC Filter')]),

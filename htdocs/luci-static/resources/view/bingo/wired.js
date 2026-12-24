@@ -88,6 +88,9 @@ const speedCls = p => {
 
 return view.extend({
 	load() {
+		/* 58r：被管态全站配置锁 */
+		td.managedLock();
+
 		return Promise.all([
 			L.resolveDefault(callIf(), {}),
 			L.resolveDefault(callBuiltin(), {}),

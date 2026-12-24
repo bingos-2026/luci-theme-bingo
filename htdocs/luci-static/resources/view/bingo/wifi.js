@@ -313,24 +313,13 @@ return view.extend({
 
 		const applyBtn = E('button', { 'class': 'btn primary large', 'style': 'margin-top:14px' }, [T('保存并应用', 'Save and apply')]);
 		applyBtn.addEventListener('click', ui.createHandlerFn(this, 'apply'));
-/* 58r：被 AC 托管时锁本地配置——所有配置由 WAC 下发，本地修改会在同步时被覆盖 */
-		L.resolveDefault(rpc.declare({ object: 'wac-agent', method: 'status' }), null).then(s => {
-			if (s && s.managed) {
-				applyBtn.disabled = true;
-				applyBtn.title = T('已由 AC 管理，配置由 AC 下发', 'Managed by AC');
-				requestAnimationFrame(() => {
-					const lock = E('div', { 'class': 'alert-message info', 'style': 'margin-top:10px' }, [
-						E('h4', {}, [T('本设备已由 AC 统一管理', 'Managed by AC')]),
-						T('所有配置由 AC 下发，本地修改将在同步时被覆盖；请到 AC 的「AP 管理」页修改。', 'All settings are pushed from the AC and local changes will be overwritten. Edit from the AC AP management page.')
-					]);
-					(applyBtn.parentNode || document.body).insertBefore(lock, applyBtn);
-				});
-			}
-		});
 
 
 		/* 首页「设置 ›」带 #wifi-setting / #td-band-2g 进来：等节点进 DOM 后滚到对应区块并高亮 1.6s */
 		requestAnimationFrame(() => this.scrollToHash());
+
+		/* 58r：被管态全站配置锁 */
+		td.managedLock();
 
 		return E('div', { 'class': 'td-wifi' }, [
 			E('div', { 'class': 'td-head' }, [

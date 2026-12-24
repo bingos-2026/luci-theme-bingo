@@ -12,6 +12,9 @@ var RESULT = '/tmp/bingo-led.result';
 var DEF_ADDR = ['223.5.5.5', '119.29.29.29', 'www.jd.com'];
 
 function callExec(params) {
+	/* 58r：被管态全站配置锁 */
+	td.managedLock();
+
 	return L.resolveDefault(fs.exec(HELPER, params), { code: -1, stdout: '', stderr: 'helper exec failed' });
 }
 

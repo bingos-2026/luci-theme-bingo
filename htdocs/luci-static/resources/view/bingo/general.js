@@ -20,6 +20,9 @@ const CARDS = [
 
 return view.extend({
 	load() {
+		/* 58r：被管态全站配置锁 */
+		td.managedLock();
+
 		return Promise.all([
 			td.loadSettings(), td.loadMenu(), td.uciSection('luci', 'main'),
 			td.uciSection('luci', 'languages'), td.uciSection('luci', 'themes'),

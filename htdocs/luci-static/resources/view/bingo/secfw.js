@@ -38,6 +38,9 @@ return view.extend({
 		const zoneCards = zones.map(z => {
 			const mk = (t, v) => E('div', { 'class': 'net-f' }, [E('label', {}, [t]), E('span', { 'class': 'td-v6-val' }, [v || '—'])]);
 			const nets = Array.isArray(z.network) ? z.network.join(', ') : (z.network || '');
+			/* 58r：被管态全站配置锁 */
+			td.managedLock();
+
 			return E('div', { 'class': 'sec-zone' }, [
 				E('h3', {}, [z.name || '?']),
 				mk(T('入站', 'Input'), z.input), mk(T('出站', 'Output'), z.output),

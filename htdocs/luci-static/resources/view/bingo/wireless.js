@@ -30,6 +30,9 @@ const modeName = m => m == 'sta' ? T('客户端', 'Client') : m == 'ap' ? T('接
 
 return view.extend({
 	load() {
+		/* 58r：被管态全站配置锁 */
+		td.managedLock();
+
 		return L.resolveDefault(callWl(), {});
 	},
 
