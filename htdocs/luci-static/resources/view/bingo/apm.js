@@ -141,8 +141,13 @@ return view.extend({
 		tr.appendChild(E('td', {}, a.online_ts ? new Date(a.online_ts * 1000).toLocaleString() : '--'));
 		tr.appendChild(E('td', {}, fmtUp(a.uptime)));
 		const ops = E('td', {});
-		const btn = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(self, 'openCfg', a.sn) }, T('配置', 'Configure'));
-		ops.appendChild(btn);
+		if (!a.self) {
+			const btn = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(self, 'openCfg', a.sn) }, T('配置', 'Configure'));
+			ops.appendChild(btn);
+		} else {
+			/* 58o：本机 AP——配置走「主人网络/射频设置」页，不下发 adopt */
+			ops.appendChild(E('span', { 'class': 'td-dim' }, T('本机', 'Local')));
+		}
 		tr.appendChild(ops);
 		this._rows[a.sn] = { tr: tr, data: a };
 		return tr;
