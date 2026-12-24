@@ -161,8 +161,6 @@ return view.extend({
 
 		const applyBtn = E('button', { 'class': 'btn primary large', 'style': 'margin-top:14px' },
 			[T('保存并应用', 'Save and apply')]);
-			}
-		});
 
 		applyBtn.addEventListener('click', ui.createHandlerFn(this, 'apply'));
 		this._ctx = { proto: proto, dnsMode: dnsMode, proto6: proto6, vlanSw: vlanSw, vlanSid: vlanSid, vlanIn: vlanIn, mac: mac, mtu: mtu };
