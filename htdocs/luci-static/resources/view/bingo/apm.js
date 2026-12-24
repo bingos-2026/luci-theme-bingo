@@ -194,6 +194,36 @@ return view.extend({
 			E('p', { 'class': 'td-dim' }, T('功率为最大发射功率的百分比（1-100）。下发后 AP 约 15–90s 收敛，SSID 与密码保持不变。', 'Power is % of max (1-100). Converges in 15-90s; SSID/key unchanged.'))
 		]);
 
+		/* 58q：网络配置区——自动获取（只读显示当前 IP/掩码/网关/DNS）或手动指定 */
+		const data = (row && row.data) || {};
+		const lan = data.lan || {};
+		const isDhcp = (lan.proto != 'static');
+		const ro = (v) => { const e = E('input', { 'class': 'cbi-input-text', readonly: 'readonly', value: v || T('未获取', 'n/a') }); return e; };
+		const ed = (v, ph) => E('input', { 'class': 'cbi-input-text', value: v || '', placeholder: ph || '' });
+		f.netMode = mkSel([T('自动获取', 'DHCP'), T('手动指定', 'Static')], isDhcp ? T('自动获取', 'DHCP') : T('手动指定', 'Static'));
+		f.lanIp = isDhcp ? ro(lan.ipaddr) : ed(lan.ipaddr);
+		f.lanMask = isDhcp ? ro(lan.netmask) : ed(lan.netmask, '255.255.255.0');
+		f.lanGw = isDhcp ? ro(lan.gateway) : ed(lan.gateway);
+		f.lanDns1 = isDhcp ? ro(lan.dns1) : ed(lan.dns1);
+		f.lanDns2 = isDhcp ? ro(lan.dns2) : ed(lan.dns2);
+		const netFields = [f.lanIp, f.lanMask, f.lanGw, f.lanDns1, f.lanDns2];
+		const netBlock = E('div', { 'class': 'td-band' }, [
+			E('h3', {}, T('网络配置', 'Network')),
+			grid(T('获取方式', 'Mode'), f.netMode),
+			grid(T('IP 地址', 'IP address'), ...netFields.slice(0, 1)),
+			grid(T('子网掩码', 'Netmask'), ...netFields.slice(1, 2)),
+			grid(T('网关', 'Gateway'), ...netFields.slice(2, 3)),
+			grid(T('主 DNS', 'Primary DNS'), ...netFields.slice(3, 4)),
+			grid(T('次 DNS', 'Secondary DNS'), ...netFields.slice(4, 5)),
+			E('p', { 'class': 'td-dim' }, T('自动获取时显示当前 DHCP 获取到的地址（只读）。改错网关/IP 会触发 90s 自动回滚保护。', 'DHCP mode shows the current lease read-only. Bad static settings trigger 90s auto-rollback.'))
+		]);
+		/* 切换模式时只读/可编辑切换 */
+		f.netMode.addEventListener('change', () => {
+			const dhcp = f.netMode.value == T('自动获取', 'DHCP');
+			netFields.forEach(el => { if (dhcp) { el.setAttribute('readonly', 'readonly'); } else { el.removeAttribute('readonly'); } });
+		});
+		body.appendChild(netBlock);
+
 		ui.showModal(T('AP 射频配置', 'AP RF Config'), [
 			body,
 			E('div', { 'class': 'right' }, [
@@ -208,7 +238,15 @@ return view.extend({
 		            proto5g: f.proto5g.value, bw5g: f.bw5g.value, chan5g: f.chan5g.value, pwr5g: f.pwr5g.value };
 		const p = (v, def) => { const n = parseInt(v, 10); return (n >= 1 && n <= 100) ? n : def; };
 		b.pwr2g = p(b.pwr2g, 100); b.pwr5g = p(b.pwr5g, 100);
-		return callAdopt(sn, buildPayload(b)).then(function(res) {
+		/* 58q：网络配置随 payload 下发（lan=auto 只读展示不改动；static 带 5 字段） */
+		const dhcpMode = f.netMode.value == T('自动获取', 'DHCP');
+		const pl = buildPayload(b);
+		if (!dhcpMode) {
+			pl.lan = { mode: 'static', ipaddr: f.lanIp.value.trim(), netmask: f.lanMask.value.trim() || '255.255.255.0',
+			           gateway: f.lanGw.value.trim(), dns1: f.lanDns1.value.trim(), dns2: f.lanDns2.value.trim() };
+			if (!pl.lan.ipaddr) { ui.addNotification(null, E('p', {}, T('手动指定模式需要填写 IP 地址。', 'Static mode requires an IP address.')), 'error'); return; }
+		}
+		return callAdopt(sn, pl).then(function(res) {
 			ui.hideModal();
 			ui.addNotification(null, E('p', {},
 				T('已下发（%s）。AP 后台执行 claim+config，稍后刷新台账核对配置指纹。', 'Dispatched (%s); verify via inventory refresh later.').format((res && res.code) || '?')), 'info');
