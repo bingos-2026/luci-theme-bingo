@@ -214,7 +214,7 @@ return view.extend({
 
 		/* 58q：网络配置区——自动获取（只读显示当前 IP/掩码/网关/DNS）或手动指定 */
 		const isDhcp = (lan.proto != 'static');
-		const ro = (v) => { const e = E('input', { 'class': 'cbi-input-text', readonly: 'readonly', value: v || T('未获取', 'n/a') }); return e; };
+		const ro = (v) => { const e = E('input', { 'class': 'cbi-input-text', readonly: 'readonly', value: v || '--' }); e.style.background = '#f2f3f5'; e.style.color = '#8a8f99'; return e; };
 		const ed = (v, ph) => E('input', { 'class': 'cbi-input-text', value: v || '', placeholder: ph || '' });
 		f.netMode = mkSel([T('自动获取', 'DHCP'), T('手动指定', 'Static')], isDhcp ? T('自动获取', 'DHCP') : T('手动指定', 'Static'));
 		f.lanIp = isDhcp ? ro(lan.ipaddr) : ed(lan.ipaddr);
