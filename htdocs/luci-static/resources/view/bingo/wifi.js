@@ -320,7 +320,7 @@ return view.extend({
 
 		return E('div', { 'class': 'td-wifi' }, [
 			E('div', { 'class': 'td-head' }, [
-				E('h1', {}, [T('Wi-Fi', 'Wi-Fi')]),
+				E('h1', {}, [T('主人网络', 'Main Network')]),
 				E('small', {}, [T('Wi-Fi 名称与密码，高级参数按需调整。', 'Wi-Fi names and passwords; advanced options optional.')])
 			]),
 			gCard,
