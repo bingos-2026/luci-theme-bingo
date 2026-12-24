@@ -18,7 +18,7 @@ const BUILD = 'Bingo_V0';
 /* 主题版本号 <产品线>-V<pkgver>-r<release>，产品线前缀随分支：Bingo_WR / Bingo_WAC / Bingo_WAP。
  * 随 PKG_RELEASE bump 同步改（luci.mk 空 Build/Compile 会覆盖 Makefile 注入，故源文件直写，
  * r100 用户定案 -V1.0.21-rXX 格式总览展示，分支前缀沿用该格式） */
-const THEME_VER = 'BingOS_WAP-V1.0.21-r163';
+const THEME_VER = 'Bingo_WAP-V1.0.21-r164';
 const ACTIVE = /\/bingo$/.test(L.env.media || '');
 
 const callUciGet = rpc.declare({ object: 'uci', method: 'get', params: [ 'config', 'section' ], expect: { values: {} } });
