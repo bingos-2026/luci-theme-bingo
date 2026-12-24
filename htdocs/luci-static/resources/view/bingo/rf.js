@@ -122,7 +122,7 @@ return view.extend({
 		return E('div', { 'class': 'bingo-page' }, [
 			E('div', { 'class': 'card' }, [
 				E('h2', {}, [T('射频设置', 'RF Settings')]),
-				E('p', { 'class': 'td-dim' }, [T('各频段的协议、带宽、信道与发射功率。Wi-Fi 名称与密码请在「主人网络」页调整。', 'Protocol, bandwidth, channel and TX power per band. SSID/key live in Home Network.')]),
+				E('p', { 'class': 'td-dim' }, [T('各频段的协议、带宽、信道与发射功率。', 'Protocol, bandwidth, channel and TX power per band.')]),
 				...cards,
 				E('div', { 'class': 'right' }, [saveBtn]),
 				result
