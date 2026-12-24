@@ -240,9 +240,9 @@ return view.extend({
 		});
 		const paneNet = E('div', {}, [netBlock]);
 		/* tab 栏：射频 | 网络，切换 display */
-		const tabRF = E('button', { 'class': 'btn cbi-button-action important' }, T('射频', 'RF'));
 		const tabNet = E('button', { 'class': 'btn' }, T('网络', 'Network'));
-		const tabs = E('div', { 'class': 'right', style: 'margin-bottom:8px' }, [tabRF, tabNet]);
+		const tabRF = E('button', { 'class': 'btn cbi-button-action important' }, T('射频', 'RF'));
+		const tabs = E('div', { 'class': 'right', style: 'margin-bottom:8px' }, [tabNet, tabRF]);
 		const showPane = (rf) => {
 			paneRF.style.display = rf ? '' : 'none';
 			paneNet.style.display = rf ? 'none' : '';
