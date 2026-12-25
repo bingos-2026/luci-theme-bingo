@@ -161,17 +161,15 @@ return view.extend({
 	render(data) {
 		const self = this;
 
-		/* ================= 主人网络卡 ================= */
+		/* ================= 主人网络卡（全局卡仅双频合一；国家码移至射频设置） ================= */
 		const mergeSw = mkSwitch(data.merge);
-		const ccS = mkSel(COUNTRIES.map(c => ({ v: c, label: c })), data.country);
 		const gCard = E('section', { 'class': 'td-card td-sect' }, [
 			E('div', { 'class': 'td-head' }, [E('h2', {}, [T('双频合一', 'Band merging')])]),
-			E('div', { 'class': 'net-f' }, [E('label', {}, [T('双频合一', 'Band merging')]), mergeSw.btn]),
-			E('div', { 'class': 'net-f' }, [E('label', {}, [T('国家码', 'Country code')]), ccS])
+			E('div', { 'class': 'net-f' }, [E('label', {}, [T('双频合一', 'Band merging')]), mergeSw.btn])
 		]);
 
 		const cards = [];
-		self._ctx = { mergeSw: mergeSw, ccS: ccS, bands: [] };
+		self._ctx = { mergeSw: mergeSw, bands: [] };
 		for (const d of data.bands) {
 			const b = d.b;
 			const onSw = mkSwitch(d.on);
@@ -241,8 +239,14 @@ return view.extend({
 
 		const tabMain = E('div', { 'class': 'wifi-tabpane' }, [gCard, E('div', { id: 'wifi-setting' }, cards)]);
 
-		/* ================= 射频设置卡 ================= */
-		const rfCards = [];
+		/* ================= 射频设置卡（第一卡=全局国家码） ================= */
+		const ccS = mkSel(COUNTRIES.map(c => ({ v: c, label: c })), data.country);
+		const ccCard = E('section', { 'class': 'td-card td-sect' }, [
+			E('div', { 'class': 'td-head' }, [E('h2', {}, [T('射频全局', 'RF Global')])]),
+			E('div', { 'class': 'net-f' }, [E('label', {}, [T('国家码', 'Country code')]), ccS])
+		]);
+		const rfCards = [ccCard];
+		self._ctx.ccS = ccS;
 		self._ctx.rf = [];
 		const pwTab = data.mt ? PW_MTWIFI : PW_MAC80211;
 		for (const d of data.bands) {
