@@ -77,7 +77,6 @@ return view.extend({
 		this.pager = td.makePager({ onChange: () => this.paint() });
 		const btnRef   = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(this, 'refresh') }, T('刷新', 'Refresh'));
 		const toolbar = E('div', { 'class': 'card td-toolbar' }, [ btnRef ]);
-		this.pager.perSelect(toolbar);
 
 		/* —— AP 表格（58b 定稿列 + 58g 去掉 SSID 列 + 58h 勾选列） —— */
 		const tbody = E('tbody', { id: 'apm-tbody' });
