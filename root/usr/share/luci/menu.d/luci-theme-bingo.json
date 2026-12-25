@@ -508,52 +508,12 @@
       }
     }
   },
-  "admin/bingo/iot": {
-    "title": "物联网",
-    "order": 6,
-    "action": {
-      "type": "view",
-      "path": "bingo/iot"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ],
-      "uci": {
-        "luci": {
-          "main": {
-            "mediaurlbase": "/luci-static/bingo"
-          }
-        }
-      }
-    }
-  },
   "admin/bingo/wifi": {
-    "title": "主人网络",
+    "title": "Wi-Fi",
     "order": 4,
     "action": {
       "type": "view",
       "path": "bingo/wifi"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ],
-      "uci": {
-        "luci": {
-          "main": {
-            "mediaurlbase": "/luci-static/bingo"
-          }
-        }
-      }
-    }
-  },
-  "admin/bingo/guest": {
-    "title": "访客网络",
-    "order": 5,
-    "action": {
-      "type": "view",
-      "path": "bingo/guest"
     },
     "depends": {
       "acl": [
@@ -897,26 +857,6 @@
     "action": {
       "type": "view",
       "path": "bingo/apm"
-    },
-    "depends": {
-      "acl": [
-        "luci-theme-bingo"
-      ],
-      "uci": {
-        "luci": {
-          "main": {
-            "mediaurlbase": "/luci-static/bingo"
-          }
-        }
-      }
-    }
-  },
-  "admin/bingo/rf": {
-    "title": "射频设置",
-    "order": 7,
-    "action": {
-      "type": "view",
-      "path": "bingo/rf"
     },
     "depends": {
       "acl": [
