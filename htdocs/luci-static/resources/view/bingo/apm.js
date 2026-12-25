@@ -193,8 +193,10 @@ return view.extend({
 		return window.location.reload();
 	},
 
-	/* 58q9：改名弹层——wacd.rename 写 uci 别名（agent 上报名不覆盖别名） */
-	openRename(sn, cur, ev) {
+	/* 58q9：改名弹层——wacd.rename 写 uci 别名（agent 上报名不覆盖别名）
+	 * LuCI createHandlerFn 实测约定：fn(argsArray, ev)——params 数组整体为第一参，event 为第二参（修 isTrusted 坑） */
+	openRename(params, ev) {
+		const sn = params[0], cur = params[1];
 		const inp = E('input', { 'class': 'cbi-input-text', type: 'text', value: cur, maxlength: '64' });
 		ui.showModal(T('修改名称', 'Rename'), [
 			E('p', { 'class': 'td-dim' }, T('名称仅用于本页台账显示，存储在 AC 侧，不影响 AP 自身配置。', 'Display-only alias stored on the AC; does not affect the AP itself.')),
@@ -207,7 +209,8 @@ return view.extend({
 		setTimeout(() => inp.focus(), 50);
 	},
 
-	doRename(sn, inp, ev) {
+	doRename(params, ev) {
+		const sn = params[0], inp = params[1];
 		const name = String(inp.value || '').trim();
 		/* 兜底：Event 被 JSON.stringify 后只剩 isTrusted——拒绝序列化对象被当成名称写入 */
 		if (/^\{.*"isTrusted".*\}$/.test(name) || (/^[\[{].*[\]}]$/.test(name) && name.length > 2)) {
@@ -228,8 +231,9 @@ return view.extend({
 		});
 	},
 
-	/* 58q9：批量重启/复位——作用于勾选的远端 AP（本机不可勾选）；逐台 send，reboot=整机重启、reset=解除纳管+无线恢复出厂+重启 */
-	batchOp(cmd, ev) {
+	/* 58q9：批量重启/复位（同 createHandlerFn 约定：params 数组第一参） */
+	batchOp(params, ev) {
+		const cmd = params[0];
 		const sns = Object.keys(this._sel || {}).filter(sn => this._sel[sn]);
 		if (!sns.length) {
 			ui.addNotification(null, E('p', {}, T('请先勾选要操作的 AP。', 'Select APs first.')), 'warning');
