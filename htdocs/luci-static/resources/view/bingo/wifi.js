@@ -368,6 +368,9 @@ return view.extend({
 		const applyBtn = E('button', { 'class': 'btn primary large', 'style': 'margin-top:14px' }, [T('保存并应用', 'Save and apply')]);
 		applyBtn.addEventListener('click', ui.createHandlerFn(this, 'apply'));
 
+		/* 被管锁（WAP 线定案：被 AC 管理后整页锁定；helper 仅 WAP 线 common.js 导出，防御式调用保持双线同源） */
+		if (td.managedLock) td.managedLock();
+
 		/* 首页「设置 ›」深链：#td-band-2g → 主人卡；#wifi-tab-guest → 切到访客卡 */
 		requestAnimationFrame(() => {
 			const id = (location.hash || '').replace(/^#/, '');
