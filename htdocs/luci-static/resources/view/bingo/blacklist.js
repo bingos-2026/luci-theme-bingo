@@ -8,9 +8,12 @@
 'require dom';
 'require ui';
 'require fs';
+'require rpc';
 'require bingo.common as td';
 
 const T = td.T, esc = td.esc;
+/* 58q10：黑白名单属模板 profile（firewall.bingo_blacklist 段）——增删后即时同步到所有 AP */
+const callSync = rpc.declare({ object: 'wacd', method: 'sync', params: ['force'], expect: { '': {} } });
 
 return view.extend({
 	root: null,
@@ -64,7 +67,11 @@ return view.extend({
 			if (d) {
 				if (confirm(T('从黑名单移除该设备？', 'Remove this device from blacklist?'))) {
 					d.disabled = true;
-					this.callBl([ 'delblack', d.dataset.del ]).then(() => this.refresh());
+					this.callBl([ 'delblack', d.dataset.del ]).then(() => {
+						this.refresh();
+						/* 58q10：名单变化即时同步（等脚本 uci 落盘后） */
+						window.setTimeout(() => L.resolveDefault(callSync('1'), null), 3000);
+					});
 				}
 			}
 		});
@@ -113,6 +120,8 @@ return view.extend({
 				: T('添加失败：', 'Failed: ') + esc(out)), out.indexOf('ok') == 0 ? 'info' : 'error');
 			if (out.indexOf('ok') == 0) inp.value = '';
 			this.refresh();
+			/* 58q10：名单变化即时同步（等脚本 uci 落盘后） */
+			if (out.indexOf('ok') == 0) window.setTimeout(() => L.resolveDefault(callSync('1'), null), 3000);
 		});
 	},
 

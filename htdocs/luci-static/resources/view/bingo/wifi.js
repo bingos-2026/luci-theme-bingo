@@ -19,6 +19,8 @@
 const T = td.T, esc = td.esc;
 const callWlStatus = rpc.declare({ object: 'network.wireless', method: 'status', expect: { '': {} } });
 const callExec = rpc.declare({ object: 'file', method: 'exec', params: ['command', 'params'], expect: {} });
+/* 58q10：模板即时同步——保存成功后主动触发 wacd sync（绕过 selfheal 300s/600s 周期） */
+const callSync = rpc.declare({ object: 'wacd', method: 'sync', params: ['force'], expect: { '': {} } });
 
 const SEC2 = 'wifi_guest2g', SEC5 = 'wifi_guest5g', IOT = 'wifi_iot';
 const GUEST_DEF = { ssid: 'Openwrt-Guest', key: '9876543210' };
@@ -578,6 +580,8 @@ return view.extend({
 				}
 				document.getElementById('wifi-result').innerHTML =
 					'<div class="alert-message info"><h4>' + esc(T('已保存，正在应用…', 'Saved, applying…')) + '</h4></div>';
+				/* 58q10：uci 落盘后延迟触发模板即时同步（等 wireless reload 后 profile 稳定） */
+				window.setTimeout(() => { L.resolveDefault(callSync('1'), null); }, 8000);
 				if (td.refreshChangesIndicator) td.refreshChangesIndicator();
 			}).catch(e => td.toast(T('应用失败：', 'Apply failed: ') + (e && e.message ? e.message : e)));
 		});

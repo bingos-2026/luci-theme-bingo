@@ -20,6 +20,8 @@ const T = td.T, esc = td.esc;
 const callLeases = rpc.declare({ object: 'luci-rpc', method: 'getDHCPLeases', expect: { '': {} } });
 const callAssoc = rpc.declare({ object: 'iwinfo', method: 'assoclist', params: ['device'], expect: { results: [] } });
 const callWlStatus = rpc.declare({ object: 'network.wireless', method: 'status', expect: { '': {} } });
+/* 58q10：家长控制属模板 profile——保存后即时同步到所有 AP */
+const callSync = rpc.declare({ object: 'wacd', method: 'sync', params: ['force'], expect: { '': {} } });
 
 function rules() {
 	const out = [];
@@ -279,6 +281,8 @@ return view.extend({
 		}).then(() => uci.apply(120, false)).then(() => {
 			document.getElementById('pc-result').innerHTML =
 				'<div class="alert-message info"><h4>' + esc(T('已保存并应用，管控即时生效。', 'Saved and applied.')) + '</h4></div>';
+			/* 58q10：家长控制属模板 profile 的一部分——保存后即时同步到所有 AP */
+			window.setTimeout(() => { L.resolveDefault(callSync('1'), null); }, 8000);
 		}).catch(e => td.toast(T('应用失败：', 'Apply failed: ') + (e && e.message ? e.message : e)));
 		return sync;
 	}
