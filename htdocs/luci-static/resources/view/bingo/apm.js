@@ -72,10 +72,12 @@ return view.extend({
 			E('p', { 'class': 'td-dim' }, T('这里可以看到所有路由器/AP 的在线状态。点「配置」可以直接修改它的 Wi-Fi 射频和上网参数，改完点「保存并下发」就会自动应用到设备上，无需到设备旁边操作。', 'See all APs here. Tap Configure to change Wi-Fi radio and network settings, then Dispatch to apply remotely.'))
 		]);
 
-		/* —— 工具条 —— */
 		/* —— 工具条（58d 定案：漂移检查/自愈为 WAC↔WAP 内部自动机制，不暴露按钮；保留刷新） —— */
+		/* 58q7：全站统一分页——每页条数下拉入工具条，表格右下角分页条 */
+		this.pager = td.makePager({ onChange: () => this.paint() });
 		const btnRef   = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(this, 'refresh') }, T('刷新', 'Refresh'));
 		const toolbar = E('div', { 'class': 'card td-toolbar' }, [ btnRef ]);
+		this.pager.perSelect(toolbar);
 
 		/* —— AP 表格（58b 定稿列 + 58g 去掉 SSID 列 + 58h 勾选列） —— */
 		const tbody = E('tbody', { id: 'apm-tbody' });
@@ -106,21 +108,35 @@ return view.extend({
 		// 58f：表格并入 AP 管理主卡（去掉独立「AP 列表」卡）
 		// 58i：外层横向滚动容器+表格 width:100%——默认铺满整页，列多时容器滚动
 		const tableWrap = E('div', { 'class': 'apm-wrap' }, [ table ]);
+		const pagerEl = E('div', { id: 'apm-pager' });
 		head.appendChild(tableWrap);
+		head.appendChild(pagerEl);
 
 		// 58o：本机条目恒置顶（ubus aps 顺序不保证，WAC 自身永远第一行）
-		const ordered = [...list].sort((a, b) => (b.self ? 1 : 0) - (a.self ? 1 : 0));
-		for (const a of ordered)
-			tbody.appendChild(this.row(a));
-
-		if (!list.length)
-			tbody.appendChild(E('tr', {}, E('td', { colspan: '10', 'class': 'td-mute' },
-				T('暂无被管 AP：请确认 AP 已上电并接入本机 LAN。', 'No managed APs yet.'))));
+		this._list = [...list].sort((a, b) => (b.self ? 1 : 0) - (a.self ? 1 : 0));
+		this._tbody = tbody;
+		this._pagerEl = pagerEl;
+		this._emptyRow = () => E('tr', {}, E('td', { colspan: '10', 'class': 'td-mute' },
+			T('暂无被管 AP：请确认 AP 已上电并接入本机 LAN。', 'No managed APs yet.')));
+		this.pager.bindPager(pagerEl);
+		this.paint();
 
 		/* —— 配置弹层挂载点 —— */
 		const modalHost = E('div', { id: 'apm-modal-host' });
 
 		return E('div', { 'class': 'bingo-page' }, [ head, toolbar, modalHost ]);
+	},
+
+	/* 58q7：分页渲染——slice 当前页行，翻页/改每页条数重建 tbody */
+	paint() {
+		const tbody = this._tbody;
+		tbody.innerHTML = '';
+		const r = this.pager.slice(this._list);
+		if (r.view.length)
+			for (const a of r.view) tbody.appendChild(this.row(a));
+		else
+			tbody.appendChild(this._emptyRow());
+		this.pager.render(this._pagerEl, r);
 	},
 
 	row(a) {
