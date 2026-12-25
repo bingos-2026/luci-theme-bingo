@@ -375,7 +375,7 @@ return view.extend({
 						+ `</dd>`);
 			guestHtml = `<dl class="td-kv td-wifilist"><div class="td-wifiband td-wifiguest${guest.up ? '' : ' off'}">`
 				+ `<dt><span class="td-chip">${esc(T('访客', 'Guest'))}</span><b class="td-kv-ssid">${esc(guest.ssid || '')}</b>`
-				+ `<a class="td-icon-btn" href="${L.url('admin/bingo/guest')}" aria-label="${esc(T('分享访客网络', 'Share guest network'))}">${icon('grid')}</a></dt>`
+				+ `<a class="td-icon-btn" href="${L.url('admin/bingo/wifi')}#wifi-tab-guest" aria-label="${esc(T('分享访客网络', 'Share guest network'))}">${icon('grid')}</a></dt>`
 				+ gpw
 				+ `<dd class="td-wifimeta">${esc(guest.up ? devs(guest.stations.length) + ' · ' + T('与家里网络隔离，看不到你家电脑和 NAS', 'Isolated from your home network') : '')}</dd></div></dl>`;
 		}
@@ -387,7 +387,7 @@ return view.extend({
 			guestHtml = `<div class="td-wifiempty">`
 				+ `<p>${esc(T('访客网络还没开启', 'Guest network is off'))}</p>`
 				+ `<p class="s">${esc(T('开了以后，朋友能上网，但看不到你家电脑和 NAS。', 'Turn it on so guests get online without seeing your devices.'))}</p>`
-				+ `<a class="btn primary" href="${L.url('admin/bingo/guest')}">${esc(T('开启访客网络', 'Turn on guest Wi-Fi'))}</a>`
+				+ `<a class="btn primary" href="${L.url('admin/bingo/wifi')}#wifi-tab-guest">${esc(T('开启访客网络', 'Turn on guest Wi-Fi'))}</a>`
 				+ `</div>`;
 		}
 		this.put(box, guestHtml);
