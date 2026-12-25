@@ -199,7 +199,7 @@ return view.extend({
 		const sn = params[0], cur = params[1];
 		const inp = E('input', { 'class': 'cbi-input-text', type: 'text', value: cur, maxlength: '64' });
 		ui.showModal(T('修改名称', 'Rename'), [
-			E('p', { 'class': 'td-dim' }, T('名称仅用于本页台账显示，存储在 AC 侧，不影响 AP 自身配置。', 'Display-only alias stored on the AC; does not affect the AP itself.')),
+			E('p', { 'class': 'td-dim' }, T('名称写入 AC 台账并下发到设备（落地为设备 hostname，重启保持）。设备离线时仅记台账别名，设备上线后再次改名即同步。', 'The name is stored on the AC and pushed to the device as its hostname (persists across reboot). Offline APs get an alias only; it syncs on the next rename once back online.')),
 			inp,
 			E('div', { 'class': 'right', 'style': 'margin-top:10px' }, [
 				E('button', { 'class': 'btn', click: ui.hideModal }, T('取消', 'Cancel')),
