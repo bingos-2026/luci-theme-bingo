@@ -18,6 +18,9 @@ const callStatus = rpc.declare({ object: 'wacd', method: 'status', expect: { '':
 const callAps    = rpc.declare({ object: 'wacd', method: 'aps', expect: { '': {} } });
 /* 58d：check/selfheal 已撤出 UI——wacd 周期自动化接管，页面不再直调 */
 const callAdopt  = rpc.declare({ object: 'wacd', method: 'adopt', params: ['sn', 'payload'], expect: { '': {} } });
+/* 58q9：改名/重启/复位（reboot=整机重启；reset=解除纳管+无线恢复出厂+重启，agent 语义） */
+const callRename = rpc.declare({ object: 'wacd', method: 'rename', params: ['sn', 'name'], expect: { '': {} } });
+const callSend   = rpc.declare({ object: 'wacd', method: 'send', params: ['sn', 'payload', 'cmd'], expect: { '': {} } });
 
 /* drift → 展示文案 */
 function driftLabel(d) {
@@ -72,11 +75,13 @@ return view.extend({
 			E('p', { 'class': 'td-dim' }, T('这里可以看到所有路由器/AP 的在线状态。点「配置」可以直接修改它的 Wi-Fi 射频和上网参数，改完点「保存并下发」就会自动应用到设备上，无需到设备旁边操作。', 'See all APs here. Tap Configure to change Wi-Fi radio and network settings, then Dispatch to apply remotely.'))
 		]);
 
-		/* —— 工具条（58d 定案：漂移检查/自愈为 WAC↔WAP 内部自动机制，不暴露按钮；保留刷新） —— */
-		/* 58q7：全站统一分页——每页条数下拉入工具条，表格右下角分页条 */
+		/* —— 工具条（58d 定案：漂移检查/自愈为 WAC↔WAP 内部自动机制，不暴露按钮） —— */
+		/* 58q9：重启/复位（作用于勾选 AP 的批量操作）在刷新之前；58q7：统一分页 */
 		this.pager = td.makePager({ onChange: () => this.paint() });
-		const btnRef   = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(this, 'refresh') }, T('刷新', 'Refresh'));
-		const toolbar = E('div', { 'class': 'card td-toolbar' }, [ btnRef ]);
+		const btnReboot = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(this, 'batchOp', ['reboot']) }, T('重启', 'Reboot'));
+		const btnReset  = E('button', { 'class': 'btn cbi-button-negative', click: ui.createHandlerFn(this, 'batchOp', ['reset']) }, T('复位', 'Reset'));
+		const btnRef    = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(this, 'refresh') }, T('刷新', 'Refresh'));
+		const toolbar = E('div', { 'class': 'card td-toolbar' }, [ btnReboot, btnReset, btnRef ]);
 
 		/* —— AP 表格（58b 定稿列 + 58g 去掉 SSID 列 + 58h 勾选列；58q8 结构对齐 DHCP 列表页：td-tablecard 卡内 td-pager 右下角 + td-empty-row 空态） —— */
 		const tbody = E('tbody', { id: 'apm-tbody' });
@@ -84,7 +89,8 @@ return view.extend({
 		const self = this;
 		const selAll = E('input', { type: 'checkbox', id: 'apm-sel-all', change: function() {
 			const on = this.checked;
-			tbody.querySelectorAll('input[type=checkbox].apm-sel').forEach(cb => {
+			/* 58q9：本机行 checkbox disabled，全选跳过 */
+			tbody.querySelectorAll('input[type=checkbox].apm-sel:not(:disabled)').forEach(cb => {
 				cb.checked = on;
 				self._sel[cb.dataset.sn] = on;
 			});
@@ -92,6 +98,7 @@ return view.extend({
 		const table = E('table', { 'class': 'table apm-table' }, [
 			E('thead', {}, E('tr', {}, [
 				E('th', { 'class': 'apm-sel-col' }, selAll),
+				E('th', { 'class': 'apm-idx-col' }, '#'),
 				E('th', {}, T('名称', 'Name')),
 				E('th', {}, T('用户数', 'Users')),
 				E('th', {}, T('IP', 'IP')),
@@ -134,21 +141,32 @@ return view.extend({
 		tbody.innerHTML = '';
 		const r = this.pager.slice(this._list);
 		if (r.view.length)
-			for (const a of r.view) tbody.appendChild(this.row(a));
+			r.view.forEach((a, i) => tbody.appendChild(this.row(a, r.start + i + 1)));
 		this._emptyEl.hidden = r.total > 0;
 		this.pager.render(this._pagerEl, r);
 	},
 
-	row(a) {
+	row(a, idx) {
 		const self = this;
 		const tr = E('tr', { 'data-sn': a.sn });
-		/* 58h：勾选列（每行 AP 可勾选，供批量操作；全选表头联动） */
+		/* 58h：勾选列（58q9：本机默认置灰不可选，批量操作只作用于勾选的远端 AP） */
 		const sel = E('input', { type: 'checkbox', 'class': 'apm-sel', 'data-sn': a.sn, change: function() {
 			self._sel[a.sn] = this.checked;
 		} });
+		if (a.self) sel.disabled = true;
 		tr.appendChild(E('td', { 'class': 'apm-sel-col' }, sel));
-		/* 名称（SN 作 title 提示完整序列号） */
-		tr.appendChild(E('td', { title: a.sn || '' }, a.name || a.sn || '--'));
+		/* 58q9：序号列（跨页连续：全局行号） */
+		tr.appendChild(E('td', { 'class': 'apm-idx-col td-mute' }, String(idx)));
+		/* 58q9：名称可修改——名称文本 + ✎ 改名按钮（wacd.rename 别名持久化） */
+		const nameTd = E('td', { title: a.sn || '' }, [
+			E('span', {}, a.name || a.sn || '--'),
+			E('button', {
+				'class': 'btn small apm-rename', 'style': 'margin-left:6px;padding:0 6px',
+				title: T('修改名称', 'Rename'),
+				click: ui.createHandlerFn(self, 'openRename', [a.sn, a.name || ''])
+			}, '✎')
+		]);
+		tr.appendChild(nameTd);
 		/* 58g：SSID 列已去掉——SSID 详情在「配置 Wi-Fi」弹层与 Wi-Fi 配置页体现 */
 		tr.appendChild(E('td', {}, a.clients != null ? String(a.clients) : '--'));
 		tr.appendChild(E('td', { 'class': 'td-mono' }, a.ip || '--'));
@@ -173,6 +191,66 @@ return view.extend({
 
 	refresh(ev) {
 		return window.location.reload();
+	},
+
+	/* 58q9：改名弹层——wacd.rename 写 uci 别名（agent 上报名不覆盖别名） */
+	openRename(sn, cur, ev) {
+		const inp = E('input', { 'class': 'cbi-input-text', type: 'text', value: cur, maxlength: '64' });
+		ui.showModal(T('修改名称', 'Rename'), [
+			E('p', { 'class': 'td-dim' }, T('名称仅用于本页台账显示，存储在 AC 侧，不影响 AP 自身配置。', 'Display-only alias stored on the AC; does not affect the AP itself.')),
+			inp,
+			E('div', { 'class': 'right', 'style': 'margin-top:10px' }, [
+				E('button', { 'class': 'btn', click: ui.hideModal }, T('取消', 'Cancel')),
+				E('button', { 'class': 'btn cbi-button-positive important', click: ui.createHandlerFn(this, 'doRename', [sn, inp]) }, T('保存', 'Save'))
+			])
+		]);
+		setTimeout(() => inp.focus(), 50);
+	},
+
+	doRename(sn, inp, ev) {
+		const name = String(inp.value || '').trim();
+		/* 兜底：Event 被 JSON.stringify 后只剩 isTrusted——拒绝序列化对象被当成名称写入 */
+		if (/^\{.*"isTrusted".*\}$/.test(name) || (/^[\[{].*[\]}]$/.test(name) && name.length > 2)) {
+			ui.addNotification(null, E('p', {}, T('名称包含非法内容，请输入纯文本。', 'Name contains invalid content; plain text only.')), 'error');
+			return;
+		}
+		if (!name) { ui.addNotification(null, E('p', {}, T('名称不能为空。', 'Name cannot be empty.')), 'error'); return; }
+		callRename(sn, name).then(res => {
+			ui.hideModal();
+			if (res && res.code == 'ok') {
+				ui.addNotification(null, E('p', {}, T('已改名。', 'Renamed.')), 'info');
+				window.location.reload();
+			} else
+				ui.addNotification(null, E('p', {}, T('改名失败：', 'Rename failed: ') + ((res && res.code) || '?')), 'error');
+		}).catch(e => {
+			ui.hideModal();
+			ui.addNotification(null, E('p', {}, T('改名失败：', 'Rename failed: ') + (e && e.message || e)), 'error');
+		});
+	},
+
+	/* 58q9：批量重启/复位——作用于勾选的远端 AP（本机不可勾选）；逐台 send，reboot=整机重启、reset=解除纳管+无线恢复出厂+重启 */
+	batchOp(cmd, ev) {
+		const sns = Object.keys(this._sel || {}).filter(sn => this._sel[sn]);
+		if (!sns.length) {
+			ui.addNotification(null, E('p', {}, T('请先勾选要操作的 AP。', 'Select APs first.')), 'warning');
+			return;
+		}
+		const msg = cmd == 'reboot'
+			? T('将对 %d 台 AP 执行重启（整机断电重启，约 1–2 分钟恢复），确认？', 'Reboot %d AP(s)? They will be offline for 1-2 minutes.')
+			: T('将对 %d 台 AP 执行复位（解除纳管并恢复无线出厂设置，需重新认领），确认？', 'Reset %d AP(s)? Managed config is wiped and factory wireless restored; re-claim required.');
+		if (!confirm(msg.format(sns.length))) return;
+		Promise.all(sns.map(sn =>
+			L.resolveDefault(callSend(sn, '{}', cmd), { code: 'rpc_error' }).then(r => ({ sn: sn, code: (r && r.code) || '?' }))
+		)).then(results => {
+			const ok = results.filter(r => r.code == 'ok' || r.code == 'queued_offline');
+			const bad = results.filter(r => !(r.code == 'ok' || r.code == 'queued_offline'));
+			td.toast(ok.length ? T('%d 台已接受 %s 命令。', '%d AP(s) accepted %s.') .format(ok.length, cmd == 'reboot' ? T('重启', 'reboot') : T('复位', 'reset'))
+				: T('没有 AP 接受命令。', 'No AP accepted the command.'));
+			if (bad.length)
+				ui.addNotification(null, E('p', {}, T('以下 AP 下发失败：', 'Failed: ') + bad.map(r => `${r.sn}(${r.code})`).join(', ')), 'error');
+			/* 复位后 AP 将解纳管重启——1s 后刷新台账 */
+			setTimeout(() => window.location.reload(), 1500);
+		});
 	},
 
 	/* 58d：doCheck/doSelfheal 已删——漂移检查与自愈由 wacd 周期自动化（tick 每 300s 扫描、600s 防抖），

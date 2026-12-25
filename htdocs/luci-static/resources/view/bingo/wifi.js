@@ -385,7 +385,7 @@ return view.extend({
 		return E('div', { 'class': 'td-wifi' }, [
 			E('div', { 'class': 'td-head' }, [
 				E('h1', {}, [T('Wi-Fi', 'Wi-Fi')]),
-				E('small', {}, [T('主人网络、访客网络、物联网与射频设置集中管理，改完点底部「保存并应用」。', 'Main, guest and IoT Wi-Fi plus RF settings in one place — save once at the bottom.')])
+				E('small', {}, [T('主人网络、访客网络、物联网与射频设置集中管理，改完点底部「保存并应用」。本页为 Wi-Fi 模板配置，保存后自动同步到所有 AP。', 'Main, guest and IoT Wi-Fi plus RF settings in one place — save once at the bottom. This is the Wi-Fi template; changes sync to all APs automatically.')])
 			]),
 			tabBar,
 			...panes,
