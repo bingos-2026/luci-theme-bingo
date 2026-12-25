@@ -67,7 +67,7 @@ return view.extend({
 		const st = data.st || {}, list = (data.ap && data.ap.aps) || [];
 
 		/* —— 顶部卡（58k 定案：去掉 AP 数量卡片，说明文案并入主卡标题下） —— */
-		const head = E('div', { 'class': 'card' }, [
+		const head = E('div', { 'class': 'card td-card td-tablecard' }, [
 			E('h2', {}, T('AP 管理', 'AP Manager')),
 			E('p', { 'class': 'td-dim' }, T('这里可以看到所有路由器/AP 的在线状态。点「配置」可以直接修改它的 Wi-Fi 射频和上网参数，改完点「保存并下发」就会自动应用到设备上，无需到设备旁边操作。', 'See all APs here. Tap Configure to change Wi-Fi radio and network settings, then Dispatch to apply remotely.'))
 		]);
@@ -78,7 +78,7 @@ return view.extend({
 		const btnRef   = E('button', { 'class': 'btn cbi-button', click: ui.createHandlerFn(this, 'refresh') }, T('刷新', 'Refresh'));
 		const toolbar = E('div', { 'class': 'card td-toolbar' }, [ btnRef ]);
 
-		/* —— AP 表格（58b 定稿列 + 58g 去掉 SSID 列 + 58h 勾选列） —— */
+		/* —— AP 表格（58b 定稿列 + 58g 去掉 SSID 列 + 58h 勾选列；58q8 结构对齐 DHCP 列表页：td-tablecard 卡内 td-pager 右下角 + td-empty-row 空态） —— */
 		const tbody = E('tbody', { id: 'apm-tbody' });
 		this._sel = {};
 		const self = this;
@@ -107,16 +107,18 @@ return view.extend({
 		// 58f：表格并入 AP 管理主卡（去掉独立「AP 列表」卡）
 		// 58i：外层横向滚动容器+表格 width:100%——默认铺满整页，列多时容器滚动
 		const tableWrap = E('div', { 'class': 'apm-wrap' }, [ table ]);
-		const pagerEl = E('div', { id: 'apm-pager' });
+		const emptyRow = E('p', { 'class': 'td-empty-row', id: 'apm-empty', hidden: 'hidden' },
+			T('暂无被管 AP：请确认 AP 已上电并接入本机 LAN。', 'No managed APs yet.'));
+		const pagerEl = E('div', { 'class': 'td-pager', id: 'apm-pager' });
 		head.appendChild(tableWrap);
+		head.appendChild(emptyRow);
 		head.appendChild(pagerEl);
 
 		// 58o：本机条目恒置顶（ubus aps 顺序不保证，WAC 自身永远第一行）
 		this._list = [...list].sort((a, b) => (b.self ? 1 : 0) - (a.self ? 1 : 0));
 		this._tbody = tbody;
 		this._pagerEl = pagerEl;
-		this._emptyRow = () => E('tr', {}, E('td', { colspan: '10', 'class': 'td-mute' },
-			T('暂无被管 AP：请确认 AP 已上电并接入本机 LAN。', 'No managed APs yet.')));
+		this._emptyEl = emptyRow;
 		this.pager.bindPager(pagerEl);
 		this.paint();
 
@@ -126,15 +128,14 @@ return view.extend({
 		return E('div', { 'class': 'bingo-page' }, [ head, toolbar, modalHost ]);
 	},
 
-	/* 58q7：分页渲染——slice 当前页行，翻页/改每页条数重建 tbody */
+	/* 58q7：分页渲染——slice 当前页行，翻页/改每页条数重建 tbody（58q8 空态同 DHCP 页：td-empty-row 段 hidden 切换） */
 	paint() {
 		const tbody = this._tbody;
 		tbody.innerHTML = '';
 		const r = this.pager.slice(this._list);
 		if (r.view.length)
 			for (const a of r.view) tbody.appendChild(this.row(a));
-		else
-			tbody.appendChild(this._emptyRow());
+		this._emptyEl.hidden = r.total > 0;
 		this.pager.render(this._pagerEl, r);
 	},
 
